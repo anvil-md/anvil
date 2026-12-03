@@ -87,9 +87,12 @@ function payload(block: AnvilBlock, answer: AnvilAnswer, opts: StampOptions): Ma
 function pick(block: AnvilBlock, values: string[], opts: StampOptions): Made {
   if (!PICKED.has(block.kind)) return { refused: `@${block.kind} has no rows to pick` }
   const rows = opts.offered ? opts.offered.rows : block.options
+  // One Set of the offered values, not a `some` over the rows per value: the
+  // answer is untrusted, and twenty thousand picks took 1.1 s.
+  const offered = new Set(rows.map(r => r.value))
   const chosen = new Set(values)
   if (chosen.size !== values.length) return { refused: 'the same row was picked twice' }
-  const unknown = values.find(v => !rows.some(r => r.value === v))
+  const unknown = values.find(v => !offered.has(v))
   if (unknown !== undefined) return { refused: `"${unknown}" was not one of the rows offered` }
   // Row order, not click order: the same answer is the same stamp.
   const picked = rows.filter(r => chosen.has(r.value))
@@ -115,7 +118,7 @@ function pick(block: AnvilBlock, values: string[], opts: StampOptions): Made {
   // §4.1.3: only the defaults the human was actually SHOWN count, so a live
   // block whose function did not return a defaulted row arrived with nothing
   // checked and carries no marker.
-  const preset = defaulted(block).filter(v => rows.some(r => r.value === v))
+  const preset = defaulted(block).filter(v => offered.has(v))
   const verdict = preset.length ? defaultVerdict(preset, picked.map(r => r.value)) : null
   if (verdict) attrs.push(['default', verdict])
   const children: StampChild[] = []
@@ -164,7 +167,8 @@ function offeredChild(row: AnvilOption): StampChild {
 
 function input(block: AnvilBlock, fields: Record<string, string>): Made {
   if (block.kind !== 'input') return { refused: `@${block.kind} has no fields` }
-  const stray = Object.keys(fields).find(name => !block.fields.some(f => f.name === name))
+  const names = new Set(block.fields.map(f => f.name))
+  const stray = Object.keys(fields).find(name => !names.has(name))
   if (stray !== undefined) return { refused: `"${stray}" is not a field of this block` }
   const preset = new Set(defaulted(block))
   const children: StampChild[] = []
@@ -189,7 +193,8 @@ function input(block: AnvilBlock, fields: Record<string, string>): Made {
 
 function scale(block: AnvilBlock, values: Record<string, number>): Made {
   if (block.kind !== 'scale') return { refused: `@${block.kind} has no dials` }
-  const stray = Object.keys(values).find(name => !block.dials.some(d => d.name === name))
+  const names = new Set(block.dials.map(d => d.name))
+  const stray = Object.keys(values).find(name => !names.has(name))
   if (stray !== undefined) return { refused: `"${stray}" is not a dial of this block` }
   const steps = attrNumber(block, 'steps', 5)
   const children: StampChild[] = []

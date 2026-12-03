@@ -765,6 +765,26 @@ describe('totality contract', () => {
     expect(ratio).toBeLessThan(LINEAR_MARGIN)
   })
 
+  test('default= is matched against the rows in one pass, not one scan per name', () => {
+    // 600 KB of default= over as many rows took 11 s: a find per name.
+    const reads = (kind: 'choice' | 'input') => (n: number): number => {
+      const names = Array.from({ length: n }, (_, i) => `v${i}`)
+      const src =
+        kind === 'choice'
+          ? `@choice id=c select=many max=${n} default=${names.join(',')}\n${names.map(v => `- ${v} | V`).join('\n')}`
+          : `@input id=i default=${names.join(',')}\n${names.map(v => `_ ${v} | bool`).join('\n')}`
+      const b = parseAnvil(src).blocks[0] as AnvilBlock
+      let count = 0
+      const tick = () => count++
+      b.options = b.options.map(o => countReads(o, 'value', tick))
+      b.fields = b.fields.map(f => countReads(f, 'name', tick))
+      expect(defaulted(b)).toHaveLength(n)
+      return count
+    }
+    expect(growth(reads('choice'), 500)).toBeLessThan(LINEAR_GROWTH)
+    expect(growth(reads('input'), 500)).toBeLessThan(LINEAR_GROWTH)
+  })
+
   test('a prototype key never reaches a value slot', () => {
     // `gap=constructor` substituted a function's source into the track formula.
     for (const src of [

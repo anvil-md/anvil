@@ -4,6 +4,7 @@
  * same bytes. The body is passed where the SPEC's sentence is prose.
  */
 import { describe, expect, test } from 'bun:test'
+import { countReads, growth, LINEAR_GROWTH } from '../test/cost'
 import { liveRows } from './live'
 import { parseAnvil } from './parse'
 import { type AnvilAnswer, type StampOptions, stampAnswer, stampXml } from './stamp'
@@ -236,6 +237,35 @@ describe('an answer the block could not have produced is refused', () => {
     expect(refused(TONE, { kind: 'scale', values: { formal: 6 } })).toContain('from 1 to 5')
     expect(refused(TONE, { kind: 'scale', values: { formal: 2.5 } })).toContain('from 1 to 5')
     expect(refused(TONE, { kind: 'scale', values: { volume: 2 } })).toContain('"volume"')
+  })
+
+  test('an answer is checked against the block in one pass, not a scan per value', () => {
+    // The answer is untrusted (§8.1) and the server checks it: a `some` over
+    // the rows per submitted value made twenty thousand picks take 1.1 s.
+    const reads = (shape: 'pick' | 'input' | 'scale') => (n: number): number => {
+      const names = Array.from({ length: n }, (_, i) => `v${i}`)
+      const fence = {
+        pick: `@choice id=c select=many max=${n}\n${names.map(v => `- ${v} | V`).join('\n')}`,
+        input: `@input id=i\n${names.map(v => `_ ${v} | text`).join('\n')}`,
+        scale: `@scale id=s\n${names.map(v => `% ${v} | Lo | Hi`).join('\n')}`,
+      }[shape]
+      const b = block(fence)
+      let count = 0
+      const tick = () => count++
+      b.options = b.options.map(o => countReads(o, 'value', tick))
+      b.fields = b.fields.map(f => countReads(f, 'name', tick))
+      b.dials = b.dials.map(d => countReads(d, 'name', tick))
+      const answer: AnvilAnswer = {
+        pick: { kind: 'pick' as const, values: names },
+        input: { kind: 'input' as const, fields: Object.fromEntries(names.map(v => [v, 'x'])) },
+        scale: { kind: 'scale' as const, values: Object.fromEntries(names.map(v => [v, 1])) },
+      }[shape]
+      expect(stampAnswer(b, answer).ok).toBe(true)
+      return count
+    }
+    for (const shape of ['pick', 'input', 'scale'] as const) {
+      expect(growth(reads(shape), 500), shape).toBeLessThan(LINEAR_GROWTH)
+    }
   })
 
   test('an answer of the wrong shape for the block', () => {

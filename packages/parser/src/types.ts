@@ -677,42 +677,58 @@ function settleDefaults(block: AnvilBlock): Settled {
   }
   if (!names.length) return { kept: [], problems: ['default= names no option; nothing is pre-checked'] }
 
-  const kept: string[] = []
+  const rows = firstBy(block.options, o => o.value)
+  const kept = new Set<string>()
   const problems: string[] = []
   for (const name of names) {
-    const row = block.options.find(o => o.value === name)
+    const row = rows.get(name)
     if (!row) problems.push(`default="${name}" names no option; it is not pre-checked`)
     else if (row.danger) problems.push(`default="${name}" is a destructive row; a destructive row is never pre-checked`)
-    else kept.push(name)
+    else kept.add(name)
   }
-  if (!kept.length) return { kept, problems }
+  if (!kept.size) return { kept: [], problems }
 
   const min = attrNumber(block, 'min', 1)
   const max = attrNumber(block, 'max', block.options.length)
-  if (kept.length < min || kept.length > max) {
-    const bound = kept.length > max ? `max=${max}` : `min=${min}`
+  if (kept.size < min || kept.size > max) {
+    const bound = kept.size > max ? `max=${max}` : `min=${min}`
     problems.push(
-      `default= checks ${kept.length} row${kept.length === 1 ? '' : 's'} and ${bound} refuses that; defaults the submit button would refuse cannot be accepted, so nothing is pre-checked`,
+      `default= checks ${kept.size} row${kept.size === 1 ? '' : 's'} and ${bound} refuses that; defaults the submit button would refuse cannot be accepted, so nothing is pre-checked`,
     )
     return { kept: [], problems }
   }
   // Row order, not the order written: the stamp's values= is in row order too,
   // and "accepted" compares the two.
-  return { kept: block.options.filter(o => kept.includes(o.value)).map(o => o.value), problems }
+  return { kept: block.options.filter(o => kept.has(o.value)).map(o => o.value), problems }
 }
 
 function settleSwitches(block: AnvilBlock, names: string[]): Settled {
   if (!names.length) return { kept: [], problems: ['default= names no field; nothing is switched on'] }
-  const kept: string[] = []
+  const fields = firstBy(block.fields, f => f.name)
+  const kept = new Set<string>()
   const problems: string[] = []
   for (const name of names) {
-    const field = block.fields.find(f => f.name === name)
+    const field = fields.get(name)
     if (!field) problems.push(`default="${name}" names no field; it is not switched on`)
     else if (field.type !== 'bool') problems.push(`default="${name}" is a ${field.type} field; only a bool switch can arrive on`)
     else if (field.required) problems.push(`default="${name}" is a required switch, which is consent; consent is never pre-checked`)
-    else kept.push(name)
+    else kept.add(name)
   }
-  return { kept: block.fields.filter(f => kept.includes(f.name)).map(f => f.name), problems }
+  return { kept: block.fields.filter(f => kept.has(f.name)).map(f => f.name), problems }
+}
+
+/**
+ * Each item by its key, the FIRST one winning, as the `find` this replaced did.
+ * One pass: a `find` per default= name was a scan per name, and 600 KB of
+ * default= over as many rows took 11 s.
+ */
+function firstBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T> {
+  const out = new Map<string, T>()
+  for (const item of items) {
+    const k = key(item)
+    if (!out.has(k)) out.set(k, item)
+  }
+  return out
 }
 
 /** What is wrong with `default=`, one entry per thing dropped. Empty when every name stood. */
