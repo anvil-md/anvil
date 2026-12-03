@@ -2073,6 +2073,23 @@
           "xml": "<stamp block=\"i\" kind=\"input\">\n  <field name=\"e\u0301\">two</field>\nI filled it in.\n</stamp>"
         }
       }
+    },
+    {
+      "id": "stamp-refuses-offer-naming-no-function",
+      "spec": "6.5",
+      "title": "rows offered with no function named, to a block with no query=: notQueried, never a stamp with no query= source",
+      "source": "@choice id=c\n? Q\n- a | A",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["a"] },
+          "offered": {
+            "rows": [
+              { "value": "a", "label": "A" }
+            ]
+          },
+          "refused": "notQueried"
+        }
+      }
     }
   ]
 }

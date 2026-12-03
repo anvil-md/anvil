@@ -114,8 +114,12 @@ export interface OfferedRow {
 export interface StampExpectation {
   /** Exactly one key: the values picked, a value per field, a notch per dial. */
   answer: { picks?: string[]; fields?: Record<string, string>; dials?: Record<string, number> }
-  /** The rows a live block showed, and the function they came from. Absent: the written rows. */
-  offered?: { fn: string; rows: OfferedRow[] }
+  /**
+   * The rows a live block showed, and the function they came from. Absent:
+   * the written rows. `fn` absent: a host that named no function, which is
+   * refused like any function the block does not call.
+   */
+  offered?: { fn?: string; rows: OfferedRow[] }
   /** The whole stamp, byte for byte, written with no `at=`, `by=` or body of the host's own. */
   xml?: string
   /** A refusal, by its §6.5 code. Never the sentence: that may be reworded. */

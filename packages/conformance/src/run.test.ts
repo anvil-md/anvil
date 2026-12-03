@@ -170,9 +170,9 @@ function checkStamp(block: AnvilBlock | undefined, want: StampExpectation, where
   expect(block, `${where}: no block to stamp`).toBeDefined()
   expect(Object.keys(want.answer).length, `${where}: an answer has exactly one key`).toBe(1)
   expect((want.xml === undefined) !== (want.refused === undefined), `${where}: exactly one of xml and refused`).toBe(true)
-  // The offered rows arrive as a host hands them over: typed JSON, `fn`
-  // possibly missing. The runner passes them on as they are.
-  const offered = want.offered && { fn: want.offered.fn, rows: want.offered.rows.map(r => ({ ...r })) }
+  // The offered rows arrive as a host hands them over: untyped JSON, `fn`
+  // possibly missing. The runner passes them on as they are, past the type.
+  const offered = want.offered && { fn: want.offered.fn as string, rows: want.offered.rows.map(r => ({ ...r })) }
   const got = stampAnswer(block as AnvilBlock, answerOf(want.answer), offered ? { offered } : {})
   if (want.refused !== undefined) {
     expect(STAMP_REFUSALS as readonly string[], `${where}: "${want.refused}" is no §6.5 code`).toContain(want.refused)

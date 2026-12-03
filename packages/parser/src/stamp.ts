@@ -119,8 +119,11 @@ function payload(block: AnvilBlock, answer: AnvilAnswer, opts: StampOptions): Ma
 function pick(block: AnvilBlock, values: string[], opts: StampOptions): Made {
   if (!PICKED.has(block.kind)) return refuse('wrongKind', `@${block.kind} has no rows to pick`)
   // The stamp writes query= as the rows' source: only the function the agent
-  // asked for can have offered them, and a block with no query= was offered none.
-  if (opts.offered && liveSource(block)?.fn !== opts.offered.fn) {
+  // asked for can have offered them, and a block with no query= was offered
+  // none. Both halves said apart: an untyped host that names no function
+  // matched a block that calls none (undefined === undefined) and stamped.
+  const source = liveSource(block)
+  if (opts.offered && (!source || source.fn !== opts.offered.fn)) {
     return refuse('notQueried', `"${opts.offered.fn}" is not this block's query=`)
   }
   // One row per value, the first winning, as the parser holds written rows to:
