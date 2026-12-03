@@ -150,6 +150,34 @@ _ token  | secret | API key`
   })
 })
 
+describe('a field or a dial named __proto__ is one like any other', () => {
+  // Assigned, the agent's name hit Object.prototype's setter: the data model
+  // never held the field, and the bridge dropped the renderer's value, so the
+  // dial stamped its default over the notch the human set.
+  test('the export puts it in the data model', () => {
+    const input = open('@input id=p\n? Q\n_ __proto__ | text | Odd')
+    expect(Object.entries(input.r.get('/b0/fields') as object)).toEqual([['__proto__', '']])
+    const scale = open('@scale id=s\n? Q\n% __proto__ | Lo | Hi | 2')
+    expect(Object.entries(scale.r.get('/b0/dials') as object)).toEqual([['__proto__', 2]])
+  })
+
+  test('the bridge stamps the value a renderer sent for it', () => {
+    // JSON.parse is what a renderer's message arrives through, and it keeps
+    // an own __proto__ key.
+    const input = open('@input id=p\n? Q\n_ __proto__ | text | Odd')
+    const typed = input.r.press('b0_submit', AT)
+    typed.action.context.fields = JSON.parse('{"__proto__": "v"}')
+    const a = input.bridge.receive(typed)
+    expect(a.ok && a.stamp).toContain('<field name="__proto__">v</field>')
+
+    const scale = open('@scale id=s\n? Q\n% __proto__ | Lo | Hi | 2')
+    const moved = scale.r.press('b0_submit', AT)
+    moved.action.context.dials = JSON.parse('{"__proto__": 4}')
+    const b = scale.bridge.receive(moved)
+    expect(b.ok && b.stamp).toContain('<dial name="__proto__" value="4"')
+  })
+})
+
 describe('live rows (§4.1.2)', () => {
   const SLOT = `@choice id=slot query="calendar.free date=2026-11-20"
 ? When on Friday?

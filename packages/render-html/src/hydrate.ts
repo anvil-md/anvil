@@ -42,8 +42,10 @@ function rows(block: HTMLElement): HTMLElement[] {
 const COLLECT: Record<string, (block: HTMLElement) => AnvilAnswer | null> = {
   choice: pickedRows,
   gallery: pickedRows,
+  // Entries, then fromEntries, which DEFINES each key: assigned, a field or dial
+  // the agent named `__proto__` hit Object.prototype's setter and was lost.
   input: block => {
-    const fields: Record<string, string> = {}
+    const fields: [string, string][] = []
     for (const el of all<HTMLInputElement | HTMLTextAreaElement>(block, '.anvil-input[name]')) {
       // Native constraint validation for what the browser understands
       // (required, min/max length); `pattern=` is the server's (§4.3.1).
@@ -51,17 +53,16 @@ const COLLECT: Record<string, (block: HTMLElement) => AnvilAnswer | null> = {
         el.reportValidity()
         return null
       }
-      fields[el.name] = el.value
+      fields.push([el.name, el.value])
     }
     for (const sw of all<HTMLElement>(block, '[role="switch"][data-anvil-field]')) {
-      fields[sw.dataset.anvilField ?? ''] = sw.getAttribute('aria-checked') === 'true' ? 'true' : 'false'
+      fields.push([sw.dataset.anvilField ?? '', sw.getAttribute('aria-checked') === 'true' ? 'true' : 'false'])
     }
-    return { kind: 'input', fields }
+    return { kind: 'input', fields: Object.fromEntries(fields) }
   },
   scale: block => {
-    const values: Record<string, number> = {}
-    for (const r of all<HTMLInputElement>(block, 'input.anvil-range[name]')) values[r.name] = Number(r.value)
-    return { kind: 'scale', values }
+    const dials = all<HTMLInputElement>(block, 'input.anvil-range[name]')
+    return { kind: 'scale', values: Object.fromEntries(dials.map(r => [r.name, Number(r.value)])) }
   },
 }
 

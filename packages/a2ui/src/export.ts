@@ -199,9 +199,10 @@ class Build {
   }
 
   private input(b: AnvilBlock, s: string, head: string[]): [string[], string[]] {
-    const fields: Record<string, unknown> = {}
     const preset = new Set(defaulted(b))
-    this.data[s] = { fields }
+    // fromEntries DEFINES each key: assigned, a field the agent named
+    // `__proto__` hit Object.prototype's setter and never reached the model.
+    this.data[s] = { fields: Object.fromEntries(b.fields.map(f => [f.name, f.type === 'bool' ? preset.has(f.name) : ''])) }
     const all: CheckRule[] = []
     const controls = b.fields.map((f, i) => {
       const path = `/${s}/fields/${ptr(f.name)}`
@@ -210,16 +211,13 @@ class Build {
       const c: Component = { id: `${s}_f${i}`, component: 'TextField', label: f.label, value: { '@path': path } }
       if (f.type === 'bool') {
         c.component = 'CheckBox'
-        fields[f.name] = preset.has(f.name)
       } else if (f.type === 'date') {
         Object.assign(c, { component: 'DateTimeInput', enableDate: true, enableTime: false })
         if (f.checks.min) c.min = f.checks.min
         if (f.checks.max) c.max = f.checks.max
-        fields[f.name] = ''
       } else {
         c.variant = f.type === 'longtext' ? 'longText' : f.type === 'number' ? 'number' : f.type === 'secret' ? 'obscured' : 'shortText'
         if (f.placeholder) c.placeholder = f.placeholder
-        fields[f.name] = ''
       }
       if (checks.length) c['@checks'] = checks
       return this.add(c)
@@ -232,10 +230,8 @@ class Build {
 
   private scale(b: AnvilBlock, s: string, head: string[]): [string[], string[]] {
     const steps = attrNumber(b, 'steps', 5)
-    const dials: Record<string, number> = {}
-    this.data[s] = { dials }
+    this.data[s] = { dials: Object.fromEntries(b.dials.map(d => [d.name, d.value])) }
     const controls = b.dials.map((d, i) => {
-      dials[d.name] = d.value
       return this.add({
         id: `${s}_d${i}`,
         component: 'Slider',

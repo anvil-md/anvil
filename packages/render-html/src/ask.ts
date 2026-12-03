@@ -11,7 +11,7 @@
  * A host that passes no `stamping` gets exactly the old display-only output,
  * every control `disabled`.
  */
-import { type AnvilAnswer, type AnvilBlock, type AnvilStamp, defaulted, isMulti } from '@anvil-md/parser'
+import { type AnvilAnswer, type AnvilBlock, type AnvilStamp, defaulted, isMulti, type StampChild } from '@anvil-md/parser'
 
 /** What the server says happened to one block. */
 export type BlockState =
@@ -73,15 +73,14 @@ export function askFor(block: AnvilBlock, partial: boolean, stamping: AnvilStamp
  */
 export function answerOf(stamp: AnvilStamp): AnvilAnswer {
   const attr = (k: string): string => stamp.attrs.find(([key]) => key === k)?.[1] ?? ''
-  if (stamp.kind === 'input') {
-    const fields: Record<string, string> = {}
-    for (const c of stamp.children) if (c.name === 'field') fields[childAttr(c.attrs, 'name')] = c.text ?? ''
-    return { kind: 'input', fields }
-  }
+  // fromEntries DEFINES each key. Assigned, a field or dial the agent named
+  // `__proto__` hit Object.prototype's setter, and the stamped block redrew
+  // the default instead of what the stamp said.
+  const named = (child: string, value: (c: StampChild) => string | number) =>
+    Object.fromEntries(stamp.children.filter(c => c.name === child).map(c => [childAttr(c.attrs, 'name'), value(c)]))
+  if (stamp.kind === 'input') return { kind: 'input', fields: named('field', c => c.text ?? '') as Record<string, string> }
   if (stamp.kind === 'scale') {
-    const values: Record<string, number> = {}
-    for (const c of stamp.children) if (c.name === 'dial') values[childAttr(c.attrs, 'name')] = Number(childAttr(c.attrs, 'value'))
-    return { kind: 'scale', values }
+    return { kind: 'scale', values: named('dial', c => Number(childAttr(c.attrs, 'value'))) as Record<string, number> }
   }
   const many = attr('values')
   return { kind: 'pick', values: many ? many.split(',') : [attr('value')].filter(Boolean) }

@@ -181,6 +181,18 @@ describe('answerOf reads a stamp back into the answer that made it', () => {
   ])('%s', (_name, src, answer) => {
     expect(answerOf(stampOf(src, answer))).toEqual(answer)
   })
+
+  test('a field or a dial named __proto__ reads back like any other', () => {
+    // Assigned, the name hit Object.prototype's setter and the value was lost:
+    // the stamp said 4, the stamped block redrew the default. Entries, not
+    // toEqual, because object equality is where an own __proto__ goes missing.
+    const fields = JSON.parse('{"__proto__": "v"}') as Record<string, string>
+    const input = answerOf(stampOf('@input id=p\n_ __proto__ | text | Odd', { kind: 'input', fields }))
+    expect(input.kind === 'input' && Object.entries(input.fields)).toEqual([['__proto__', 'v']])
+    const values = JSON.parse('{"__proto__": 4}') as Record<string, number>
+    const scale = answerOf(stampOf('@scale id=s\n% __proto__ | Lo | Hi', { kind: 'scale', values }))
+    expect(scale.kind === 'scale' && Object.entries(scale.values)).toEqual([['__proto__', 4]])
+  })
 })
 
 describe('the hydrator', () => {
@@ -234,6 +246,24 @@ describe('the hydrator', () => {
     expect(root.querySelector<HTMLElement>('.anvil-knob')?.style.left).toBe('0.0%')
     click(root.querySelector('[data-anvil-submit]'))
     expect(got).toEqual([['tone', { kind: 'scale', values: { formal: 1 } }]])
+  })
+
+  test('a field, a switch or a dial named __proto__ is collected like any other', () => {
+    const input = hydrate('@input id=p\n_ __proto__ | text | Odd\n_ x | bool | X')
+    const el = input.root.querySelector<HTMLInputElement>('[name="__proto__"]') as HTMLInputElement
+    el.value = 'v'
+    click(input.root.querySelector('[data-anvil-submit]'))
+    const fields = input.got[0]?.[1]
+    expect(fields?.kind === 'input' && Object.entries(fields.fields)).toEqual([['__proto__', 'v'], ['x', 'false']])
+    const sw = hydrate('@input id=q\n_ __proto__ | bool | Odd')
+    click(sw.root.querySelector('[role="switch"]'))
+    click(sw.root.querySelector('[data-anvil-submit]'))
+    const on = sw.got[0]?.[1]
+    expect(on?.kind === 'input' && Object.entries(on.fields)).toEqual([['__proto__', 'true']])
+    const scale = hydrate('@scale id=s\n% __proto__ | Lo | Hi')
+    click(scale.root.querySelector('[data-anvil-submit]'))
+    const dial = scale.got[0]?.[1]
+    expect(dial?.kind === 'scale' && Object.entries(dial.values)).toEqual([['__proto__', 3]])
   })
 
   test('default=: submitting untouched answers the defaults, and that stamps accepted', () => {

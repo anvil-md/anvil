@@ -128,26 +128,29 @@ function readAnswer(b: AnvilBlock, c: Record<string, unknown>): AnvilAnswer | st
     if (!Array.isArray(values) || !values.every(v => typeof v === 'string')) return 'the action names no rows'
     return { kind: 'pick', values }
   }
+  // Entries, then fromEntries, which DEFINES each key: assigned, a field or dial
+  // the agent named `__proto__` hit Object.prototype's setter, so the renderer's
+  // value was dropped and the dial stamped its default instead.
   if (b.kind === 'input') {
     const raw = record(c.fields)
     if (!raw) return 'the action carries no fields'
-    const fields: Record<string, string> = {}
+    const fields: [string, string][] = []
     for (const [k, v] of Object.entries(raw)) {
-      if (typeof v === 'string') fields[k] = v
-      else if (typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) fields[k] = String(v)
+      if (typeof v === 'string') fields.push([k, v])
+      else if (typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) fields.push([k, String(v)])
       else if (v !== null && v !== undefined) return `${k} is not a value`
     }
-    return { kind: 'input', fields }
+    return { kind: 'input', fields: Object.fromEntries(fields) }
   }
   if (b.kind === 'scale') {
     const raw = record(c.dials)
     if (!raw) return 'the action carries no dials'
-    const values: Record<string, number> = {}
+    const values: [string, number][] = []
     for (const [k, v] of Object.entries(raw)) {
       if (typeof v !== 'number') return `${k} is not a number`
-      values[k] = v
+      values.push([k, v])
     }
-    return { kind: 'scale', values }
+    return { kind: 'scale', values: Object.fromEntries(values) }
   }
   return `@${b.kind} is not answered through A2UI`
 }
