@@ -17,13 +17,13 @@ Run it:
 swift test
 ```
 
-| What the corpus checks (141 cases, 2026-12-03) | State |
+| What the corpus checks (143 cases, 2026-12-03) | State |
 |---|---|
-| **Totality** -- no throw on every prefix of every source | **141 / 141** |
-| **Block model** -- kinds, ids, derived ids, prompts, options, defaults, fields and their checks, dial names and values, `steps`, task states, refs and labels, chart data and deltas, flow edges, domain, a11y, live rows | **100 / 100** |
-| **Layout** -- `topLevelKinds`, `tree`, `maxDepth` | **7 / 7** |
-| **Warnings** -- `warningsContain` | **52 / 52** |
-| **Warnings** -- the exact list (`warnings`, today always `[]`) | **40 / 40** |
+| **Totality** -- no throw on every prefix of every source | **143 / 143** |
+| **Block model** -- kinds, ids, derived ids, prompts, options, defaults, fields and their checks, dial names and values, `steps`, task states, refs and labels, chart data and deltas, flow edges, domain, a11y, live rows | **101 / 101** |
+| **Layout** -- `topLevelKinds`, `tree`, `maxDepth` | **8 / 8** |
+| **Warnings** -- `warningsContain` | **53 / 53** |
+| **Warnings** -- the exact list (`warnings`) | **41 / 41** |
 
 `AnvilParser.parse` has no throwing path at all, so totality is enforced by the
 type system rather than by discipline. That is the rule CLAUDE.md cares about
@@ -48,8 +48,10 @@ transcript.ledger["deploy"]?.refused             // later ones, kept and inert
 ```
 
 A stamp is refused, as the reference refuses it, with an `AnvilRefusal`: for a
-block of a fence still streaming (`.streaming`, SPEC 5), and for rows offered by
-a function the block's `query=` does not call (`.notQueried`).
+block of a fence still streaming (`.streaming`, SPEC 5), for rows offered by
+a function the block's `query=` does not call (`.notQueried`), for the same row
+picked twice (`.pickedTwice`), and for a dial name the block lacks or a notch
+off its track (`.notADial`, `.notANotch`, SPEC 8.1).
 
 Tested against SPEC 6.2's own literals (`StampSerializerTests`). Derived ids
 are the reference parser's, hash for hash (`DerivedIdTests`), because the id
@@ -62,8 +64,8 @@ They are a renderer's contract, not a parser's, and this package draws nothing.
 
 Some `blocks` keys are NOT asserted yet: `taskMeta`, `taskDetails`,
 `taskRollups`, `progress`, `meta`, `nodeIds`, `nodeStates`, `ranks` and
-`backEdges` (AnvilKit has no flow layout to rank nodes with). The 100 / 100
-above is 100 of the cases that pin a block model, judged on the keys listed in
+`backEdges` (AnvilKit has no flow layout to rank nodes with). The 101 / 101
+above is 101 of the cases that pin a block model, judged on the keys listed in
 its row -- not every key those cases pin. `derivedId` was in this list until
 2026-09-23, and the ids were wrong the whole time it was. `tree`,
 `topLevelKinds` and `maxDepth` were in it until 2026-12-03, while a flattened
@@ -71,6 +73,10 @@ container's `@end` closed its real parent here and the case written to catch
 that stayed green. `taskStates`, `taskRefs`, `taskLabels` and the exact
 `warnings` list left it the same day; meanwhile a card row with no box was an
 option here and not a task.
+
+Follow-up: a flow layout for AnvilKit (nodes resolved and ranked as the
+reference's `flowGraph` does), so `nodeIds`, `nodeStates`, `ranks` and
+`backEdges` can be asserted.
 
 ## Why `Package.swift` is at the repository root
 
