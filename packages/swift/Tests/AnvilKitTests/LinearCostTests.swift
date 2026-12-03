@@ -80,4 +80,21 @@ struct LinearCostTests {
         )
         #expect(ratio < Cost.margin, "\(ratio)")
     }
+
+    /// Every switch left out of the answer looked itself up in the list of
+    /// defaults, twice. The ordinary side types every switch in, so both
+    /// write the same fields.
+    @Test("SPEC 4.1.3: the switches an @input answer leaves at their default are found in one pass")
+    func inputDefaultsAreIndexed() throws {
+        let rows = Self.names.map { "_ \($0) | bool | V" }.joined(separator: "\n")
+        let preset = try #require(AnvilParser.parse("@input id=i default=\(Self.names.joined(separator: ","))\n\(rows)").blocks.first)
+        let plain = try #require(AnvilParser.parse("@input id=i\n\(rows)").blocks.first)
+        let typed = AnvilAnswer.input(fields: Dictionary(uniqueKeysWithValues: Self.names.map { ($0, "true") }))
+        #expect(try AnvilAnswer.input(fields: [:]).stamp(for: preset).attribute("default") == "accepted")
+        let ratio = try Cost.ratio(
+            hostile: { _ = try AnvilAnswer.input(fields: [:]).stamp(for: preset) },
+            ordinary: { _ = try typed.stamp(for: plain) }
+        )
+        #expect(ratio < Cost.margin, "\(ratio)")
+    }
 }

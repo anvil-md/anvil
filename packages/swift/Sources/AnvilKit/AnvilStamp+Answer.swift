@@ -84,8 +84,9 @@ public extension AnvilAnswer {
             // cannot put it in the transcript.
             //
             // SPEC 4.1.3: a pre-set switch the answer leaves out keeps its
-            // default, the way a dial left alone keeps its notch.
-            let preset = block.defaulted
+            // default, the way a dial left alone keeps its notch. A Set, not
+            // a scan of the defaults per field: quadratic in the agent's list.
+            let preset = Set(block.defaulted)
             func value(of field: AnvilDocument.Field) -> String? {
                 values[field.name] ?? (preset.contains(field.name) ? "true" : nil)
             }
@@ -100,7 +101,7 @@ public extension AnvilAnswer {
             // Only the switches are compared: typing a name is never
             // "changing a default".
             let on = block.fields.filter { $0.fieldType == .bool && value(of: $0) == "true" }.map(\.name)
-            let verdict = Self.defaultVerdict(preset: preset, submitted: on)
+            let verdict = Self.defaultVerdict(preset: block.defaulted, submitted: on)
             return (verdict.map { [.init("default", $0)] } ?? [], children, "I filled it in.")
 
         case let .scale(values):
