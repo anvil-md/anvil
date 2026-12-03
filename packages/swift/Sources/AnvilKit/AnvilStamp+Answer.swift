@@ -8,8 +8,9 @@ public extension AnvilAnswer {
     ///     back days later still knows which day.
     ///   - by: who answered, where more than one human can act.
     ///   - body: the courtesy sentence. Nil writes the default one.
-    /// - Throws: ``AnvilRefusal/streaming`` for a block of a fence still
-    ///   arriving (SPEC 5).
+    /// - Throws: ``AnvilRefusal``, as the reference refuses: a block of a fence
+    ///   still arriving (SPEC 5), the same row picked twice, a dial name the
+    ///   block lacks, or a notch off the track (SPEC 8.1).
     func stamp(
         for block: AnvilDocument.Parsed, at: Date? = nil, by: String? = nil, body: String? = nil
     ) throws(AnvilRefusal) -> AnvilStamp {
@@ -23,6 +24,7 @@ public extension AnvilAnswer {
     ) throws(AnvilRefusal) -> AnvilStamp {
         if block.isPartial { throw .streaming }
         if case let .choices(picked) = self, Set(picked.map(\.id)).count != picked.count { throw .pickedTwice }
+        if case let .scale(values) = self { try Self.checkDials(values, of: block) }
         let (attributes, children, courtesy) = payload(for: block, shown: shown)
         var tail: [AnvilStamp.Attribute] = []
         if let at { tail.append(.init("at", at.ISO8601Format())) }
@@ -34,6 +36,21 @@ public extension AnvilAnswer {
             children: children,
             body: body ?? courtesy
         )
+    }
+
+    /// SPEC 8.1, the reference's order and words: a name the block has no
+    /// dial for first, then each dial's notch in row order. Several strays
+    /// name the first in sorted order, so the refusal does not depend on a
+    /// dictionary's iteration order.
+    private static func checkDials(_ values: [String: Int], of block: AnvilDocument.Parsed) throws(AnvilRefusal) {
+        let names = Set(block.scales.map(\.name))
+        if let stray = values.keys.filter({ !names.contains($0) }).min() { throw .notADial(name: stray) }
+        let steps = steps(of: block)
+        for dial in block.scales {
+            if let notch = values[dial.name] ?? dial.value, !(1 ... steps).contains(notch) {
+                throw .notANotch(dial: dial.name, value: notch, steps: steps)
+            }
+        }
     }
 
     /// SPEC 7.6: "replaced by `••••••` in the stamp record, the rendered
@@ -106,8 +123,9 @@ public extension AnvilAnswer {
 
         case let .scale(values):
             let steps = Self.steps(of: block)
+            // Every notch is on the track: `checkDials` refused the rest.
             let dials = block.scales.compactMap { dial -> (AnvilDocument.Scale, Int)? in
-                (values[dial.name] ?? dial.value).map { (dial, min(max($0, 1), steps)) }
+                (values[dial.name] ?? dial.value).map { (dial, $0) }
             }
             let children = dials.map { dial, notch in
                 AnvilStamp.Child("dial", [

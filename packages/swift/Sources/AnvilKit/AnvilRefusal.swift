@@ -11,12 +11,20 @@ public enum AnvilRefusal: Error, Sendable, Hashable, CustomStringConvertible {
     /// SPEC 8.1: a pick is untrusted input, and one row picked twice is an
     /// answer no human could give.
     case pickedTwice
+    /// SPEC 8.1: a dial name the block does not have. Dropping it and stamping
+    /// the rest would record an answer the human did not give.
+    case notADial(name: String)
+    /// SPEC 4.8, 8.1: a notch off the track, refused rather than clamped into
+    /// one the human never chose.
+    case notANotch(dial: String, value: Int, steps: Int)
 
     public var description: String {
         switch self {
         case .streaming: "the fence is still streaming; nothing can be answered yet"
         case let .notQueried(function): "\"\(function)\" is not this block's query="
         case .pickedTwice: "the same row was picked twice"
+        case let .notADial(name): "\"\(name)\" is not a dial of this block"
+        case let .notANotch(dial, value, steps): "\(dial): \(value) is not a notch from 1 to \(steps)"
         }
     }
 }
