@@ -2318,6 +2318,30 @@
         "blocks": [{ "kind": "note", "id": "n", "a11y": { "label": "", "description": "" } }],
         "warnings": ["alt= needs words; it is ignored", "desc= needs words; it is ignored"]
       }
+    },
+    {
+      "id": "stamp-norm-rounds-half-up",
+      "spec": "6.2",
+      "title": "norm= rounds the exact ratio half up to two places: on 9 steps notch 2 is 1/8 = 0.125, so 0.13, and notch 6 is 0.625, so 0.63",
+      "source": "@scale id=t steps=9\n? T\n% a | Lo | Hi | 2\n% b | Lo | Hi | 6\n% c | Lo | Hi | 5",
+      "expect": {
+        "stamp": {
+          "answer": { "dials": {} },
+          "xml": "<stamp block=\"t\" kind=\"scale\" steps=\"9\">\n  <dial name=\"a\" value=\"2\" norm=\"0.13\" poles=\"Lo|Hi\"/>\n  <dial name=\"b\" value=\"6\" norm=\"0.63\" poles=\"Lo|Hi\"/>\n  <dial name=\"c\" value=\"5\" norm=\"0.5\" poles=\"Lo|Hi\"/>\nI set a to 2 of 9, b to 6 of 9 and c to 5 of 9.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "stamp-norm-rounds-thirds",
+      "spec": "6.2",
+      "title": "norm= on 7 steps: sixths round to the nearer hundredth, 0.17 and 0.67, and the ends are 0 and 1",
+      "source": "@scale id=t steps=7\n? T\n% a | Lo | Hi | 2\n% b | Lo | Hi | 5\n% c | Lo | Hi | 1\n% d | Lo | Hi | 7",
+      "expect": {
+        "stamp": {
+          "answer": { "dials": {} },
+          "xml": "<stamp block=\"t\" kind=\"scale\" steps=\"7\">\n  <dial name=\"a\" value=\"2\" norm=\"0.17\" poles=\"Lo|Hi\"/>\n  <dial name=\"b\" value=\"5\" norm=\"0.67\" poles=\"Lo|Hi\"/>\n  <dial name=\"c\" value=\"1\" norm=\"0\" poles=\"Lo|Hi\"/>\n  <dial name=\"d\" value=\"7\" norm=\"1\" poles=\"Lo|Hi\"/>\nI set a to 2 of 7, b to 5 of 7, c to 1 of 7 and d to 7 of 7.\n</stamp>"
+        }
+      }
     }
   ]
 }

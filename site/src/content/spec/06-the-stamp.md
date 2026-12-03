@@ -128,6 +128,13 @@ thing the click proves (§4.15.5). The outcome arrives afterwards as a separate
 `<sent>` tag written by the **host**, once, terminally. An agent that writes
 `state="sent"` is claiming a delivery it did not witness.
 
+A dial's `norm` is `(value - 1) / (steps - 1)` to two places with no trailing
+zeros (`0`, `0.5`, `0.25`, `1`), rounded half up on the exact ratio. Compute
+it in integers, `hundredths = floor((200 * (value - 1) + d) / (2 * d))` with
+`d = steps - 1`: on `steps=9` notch 2 is exactly `0.125` and stamps `0.13`.
+A float formatted to two places rounds that tie to even in some languages
+and stamps `0.12`.
+
 Every tag may also carry `at=` and, where more than one human can act, `by=`.
 Always include `label`/`labels` alongside `value`/`values` -- whoever summarises
 this conversation later will not remember what `br` meant.

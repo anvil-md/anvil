@@ -259,9 +259,19 @@ function scale(block: AnvilBlock, values: Record<string, number>): Made {
   return { attrs: [['steps', String(steps)]], children, body: `I set ${list(said)}.` }
 }
 
-/** The notch as 0..1, two places at most, no trailing zeros: `0.25`, `0.5`, `1`. */
+/**
+ * The notch as 0..1, two places at most, no trailing zeros: `0.25`, `0.5`, `1`.
+ * Half up on the exact ratio, in integers (§6.2). toFixed on the float agreed
+ * only because every tie on 2..11 steps is exact in binary; Swift's `%.2f`
+ * rounded the same ties to even.
+ */
 function norm(notch: number, steps: number): string {
-  return String(Number(((notch - 1) / Math.max(steps - 1, 1)).toFixed(2)))
+  const d = Math.max(steps - 1, 1)
+  const hundredths = Math.floor((200 * (notch - 1) + d) / (2 * d))
+  const whole = Math.floor(hundredths / 100)
+  const cents = hundredths % 100
+  if (cents === 0) return String(whole)
+  return `${whole}.${String(cents).padStart(2, '0').replace(/0$/, '')}`
 }
 
 function list(items: string[]): string {

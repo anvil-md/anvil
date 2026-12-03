@@ -246,12 +246,14 @@ public extension AnvilAnswer {
     }
 
     /// The notch as `0..1`, two places at most and no trailing zeros: `0.25`,
-    /// `0.5`, `1`.
+    /// `0.5`, `1`. Half up on the exact ratio, in integers (SPEC 6.2): `%.2f`
+    /// rounded the tie `0.125` to even, `0.12`, where the reference says `0.13`.
     static func norm(_ notch: Int, steps: Int) -> String {
-        let value = Double(notch - 1) / Double(max(steps - 1, 1))
-        return (value * 100).rounded() / 100 == value.rounded()
-            ? "\(Int(value.rounded()))"
-            : String(format: "%.2f", value).replacingOccurrences(of: "0+$", with: "", options: .regularExpression)
+        let d = max(steps - 1, 1)
+        let hundredths = (200 * (notch - 1) + d) / (2 * d)
+        let (whole, cents) = hundredths.quotientAndRemainder(dividingBy: 100)
+        if cents == 0 { return String(whole) }
+        return cents % 10 == 0 ? "\(whole).\(cents / 10)" : "\(whole).\(cents < 10 ? "0" : "")\(cents)"
     }
 
     private static func list(_ items: [String]) -> String {
