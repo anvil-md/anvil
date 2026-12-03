@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { costRatio, countReads, growth, LINEAR_GROWTH, LINEAR_MARGIN, timeGrowth } from '../../../test/cost'
+import { costRatio, countReads, countScans, growth, LINEAR_GROWTH, LINEAR_MARGIN } from '../../../test/cost'
 import { liveRows } from './live'
 import { parseAnvil } from './parse'
 import { type AnvilBlock, chartDomain, chartNumber, chartPct, defaulted, flowGraph, taskProgress } from './types'
@@ -802,17 +802,12 @@ describe('totality contract', () => {
       const tick = () => count++
       b.options = b.options.map(o => countReads(o, 'value', tick))
       b.fields = b.fields.map(f => countReads(f, 'name', tick))
-      expect(defaulted(b)).toHaveLength(n)
+      // A scan over the names themselves reads no row: the arrays are counted too.
+      expect(countScans(() => defaulted(b), k => (count += k))).toHaveLength(n)
       return count
     }
     for (const kind of ['choice', 'input'] as const) {
       expect(growth(reads(kind), 500), kind).toBeLessThan(LINEAR_GROWTH)
-      // A scan over the names themselves reads no row, so it is timed.
-      const settle = (n: number) => {
-        const b = block(kind, n)
-        return () => defaulted(b)
-      }
-      expect(timeGrowth(settle, 20_000), kind).toBeLessThan(LINEAR_GROWTH)
     }
   })
 

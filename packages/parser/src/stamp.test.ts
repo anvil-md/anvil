@@ -4,7 +4,7 @@
  * same bytes. The body is passed where the SPEC's sentence is prose.
  */
 import { describe, expect, test } from 'bun:test'
-import { countReads, growth, LINEAR_GROWTH, timeGrowth } from '../../../test/cost'
+import { countReads, countScans, growth, LINEAR_GROWTH } from '../../../test/cost'
 import { liveRows } from './live'
 import { parseAnvil } from './parse'
 import { type AnvilAnswer, type StampOptions, stampAnswer, stampXml } from './stamp'
@@ -271,17 +271,12 @@ describe('an answer the block could not have produced is refused', () => {
       b.options = b.options.map(o => countReads(o, 'value', tick))
       b.fields = b.fields.map(f => countReads(f, 'name', tick))
       b.dials = b.dials.map(d => countReads(d, 'name', tick))
-      expect(stampAnswer(b, answer).ok).toBe(true)
+      // A scan over the submitted values themselves reads no row: the arrays are counted too.
+      expect(countScans(() => stampAnswer(b, answer), k => (count += k)).ok).toBe(true)
       return count
     }
     for (const shape of ['pick', 'input', 'scale'] as const) {
       expect(growth(reads(shape), 500), shape).toBeLessThan(LINEAR_GROWTH)
-      // A scan over the submitted values themselves reads no row, so it is timed.
-      const stamp = (n: number) => {
-        const [b, answer] = answered(shape, n)
-        return () => stampAnswer(b, answer)
-      }
-      expect(timeGrowth(stamp, 20_000), shape).toBeLessThan(LINEAR_GROWTH)
     }
   })
 

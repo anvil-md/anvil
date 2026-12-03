@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 import { liveRows } from '@anvil-md/parser'
-import { countReads, growth, LINEAR_GROWTH, timeGrowth } from '../../../test/cost'
+import { countReads, countScans, growth, LINEAR_GROWTH } from '../../../test/cost'
 import { A2UIBridge } from './bridge'
 import { a2uiSafe, fieldChecks } from './checks'
 import { toA2UI } from './export'
@@ -246,17 +246,12 @@ describe('live rows (§4.1.2)', () => {
       const { names, fence, rows } = live(n)
       let count = 0
       const offered = rows.map(o => countReads(o, 'value', () => count++))
-      const { r } = open(fence, { offered: { c: { fn: 'x.y', rows: offered } } })
-      expect(r.get('/b0/picked')).toEqual(names)
+      // A scan over the values themselves reads no row: the arrays are counted too.
+      const out = countScans(() => toA2UI(fence, { offered: { c: { fn: 'x.y', rows: offered } } }), k => (count += k))
+      expect(out.surfaces[0]?.message).toMatchObject({ createSurface: { dataModel: { b0: { picked: names } } } })
       return count
     }
     expect(growth(reads, 500)).toBeLessThan(LINEAR_GROWTH)
-    // A scan over the values themselves reads no row, so it is timed.
-    const exported = (n: number) => {
-      const { fence, rows } = live(n)
-      return () => toA2UI(fence, { offered: { c: { fn: 'x.y', rows } } })
-    }
-    expect(timeGrowth(exported, 20_000)).toBeLessThan(LINEAR_GROWTH)
   })
 })
 
