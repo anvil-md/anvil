@@ -176,7 +176,7 @@ matched by its **code**; the sentence beside it is for people and may change.
 | `wrongKind` | the answer is for another kind of block: rows picked on a block with none (only `@choice` and `@gallery` have them), fields on anything but an `@input`, dials on anything but a `@scale` |
 | `notQueried` | rows were offered by a function other than the block's `query=`, or the block has no `query=` (§4.1.2) |
 | `pickedTwice` | the same row was picked twice |
-| `notOffered` | a picked value is not one of the rows shown: the written ones, or the offered ones when rows were offered |
+| `notOffered` | a picked value is not one of the rows shown: the written ones, or the offered ones when rows were offered. A value holding a comma is never one (§4.1), even in a host's offered rows |
 | `wrongCount` | `select=one` got other than exactly one pick |
 | `outOfRange` | `select=many` got fewer picks than `min=` (default 1) or more than `max=` (default: every row) |
 | `notAField` | a field the `@input` does not have |

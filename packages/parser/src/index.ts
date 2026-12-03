@@ -29,6 +29,7 @@ export {
   MESSAGE_CHANNELS,
   MESSAGE_STATES,
   PICK_KINDS,
+  pickableValue,
   STAMP_KINDS,
   TASK_STATES,
   attrNumber,

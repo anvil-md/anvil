@@ -416,6 +416,8 @@ public enum AnvilParser {
         private var fieldRepeats: [AnvilWarning] = []
         private var dialRepeats: [AnvilWarning] = []
         private var rowRepeats: [AnvilWarning] = []
+        private var unpickableValues: Set<AnvilKey> = []
+        private var unpickableRows: [AnvilWarning] = []
         private var scales: [AnvilDocument.Scale] = []
         private var tasks: [AnvilDocument.Task] = []
         private var data: [AnvilDatum] = []
@@ -607,7 +609,7 @@ public enum AnvilParser {
             let destructive = value.starts(withScalar: "!")
             if destructive { value = value.droppingFirstScalar.jsTrimmed }
             guard !value.isEmpty else { return [AnvilWarning("option row with no value", line: line)] }
-            if isRepeat(value, line: line) { return [] }
+            if isUnpickable(value, line: line) || isRepeat(value, line: line) { return [] }
 
             // `- value | Label | hint | img= swatch= font= sample=`. The
             // key=value cells are unordered and never positional: read as the
@@ -642,12 +644,27 @@ public enum AnvilParser {
             return true
         }
 
+        /// SPEC 4.1: a row whose value holds a comma, where options are drawn,
+        /// is dropped (true): a stamp would read it back as two picks. Said
+        /// once per value with `repeatWarnings`, before the repeats, as the
+        /// reference says it: "only the first is drawn" over a row none of
+        /// whose copies is drawn would be false.
+        private func isUnpickable(_ value: String, line: Int) -> Bool {
+            guard resolvedKind?.drawsOptionRows == true, !AnvilParser.pickableValue(value) else { return false }
+            if unpickableValues.insert(AnvilKey(value)).inserted {
+                unpickableRows.append(AnvilWarning(
+                    "option \"\(value)\" is not drawn: a comma in a value reads as two picks", line: line
+                ))
+            }
+            return true
+        }
+
         /// SPEC 11: every repeated field name, dial name and row value, said
         /// once the block is read and before anything else is said of it,
         /// after the rows' own warnings, as the reference says them. Said
         /// inline, the same block warned in another order.
         func repeatWarnings() -> [AnvilWarning] {
-            fieldRepeats + dialRepeats + rowRepeats
+            fieldRepeats + dialRepeats + unpickableRows + rowRepeats
         }
 
         /// SPEC 11: parsed and drawn by nothing is a silent drop. Said once

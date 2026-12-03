@@ -64,6 +64,10 @@ public struct AnvilLiveRows: Sendable, Hashable {
                 warnings.append("a row with no value was skipped")
                 continue
             }
+            guard AnvilParser.pickableValue(value) else {
+                warnings.append("a row valued \"\(value)\" was skipped: a comma in a value reads as two picks")
+                continue
+            }
             if let repeated = values.repeated(value) {
                 repeats.append(contentsOf: repeated)
                 continue

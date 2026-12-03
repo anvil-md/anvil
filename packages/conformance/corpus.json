@@ -2515,6 +2515,50 @@
       }
     },
     {
+      "id": "a-comma-in-a-row-value-is-never-drawn",
+      "spec": "4.1",
+      "title": "a stamp lists picks with commas, so `- a,b` picked would read as `a` and `b`: the row is not drawn, and said once",
+      "source": "@choice id=c select=many\n? Q\n- a,b | A and B\n- a | A\n- b | B\n- a,b | again",
+      "expect": {
+        "blocks": [{ "kind": "choice", "optionValues": ["a", "b"] }],
+        "warnings": ["option \"a,b\" is not drawn: a comma in a value reads as two picks"]
+      }
+    },
+    {
+      "id": "a-comma-in-a-live-row-value-is-skipped",
+      "spec": "4.1.2",
+      "title": "a function's row whose value holds a comma is skipped and said, like a row with no value",
+      "source": "@choice id=c query=slots.free\n? Q\n- a | A",
+      "expect": {
+        "blocks": [
+          {
+            "kind": "choice",
+            "liveRows": [
+              {
+                "result": [{ "value": "a,b", "label": "A and B" }, { "value": "a" }],
+                "values": ["a"],
+                "warnings": ["a row valued \"a,b\" was skipped: a comma in a value reads as two picks"]
+              }
+            ]
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "stamp-refuses-to-pick-a-value-holding-a-comma",
+      "spec": "6.5",
+      "title": "a pick of a value holding a comma is notOffered, even when the host offered that row, so no stamp writes values=\"a,b\" for one row",
+      "source": "@choice id=c select=many query=slots.free\n? Q\n- a | A",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["a,b"] },
+          "offered": { "fn": "slots.free", "rows": [{ "value": "a,b", "label": "A and B" }, { "value": "a", "label": "A" }, { "value": "b", "label": "B" }] },
+          "refused": "notOffered"
+        }
+      }
+    },
+    {
       "id": "bare-steps-is-said-as-true",
       "spec": "11",
       "title": "a bare `steps` is no number and the warning quotes it as `true`",

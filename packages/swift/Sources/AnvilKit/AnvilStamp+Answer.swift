@@ -149,7 +149,11 @@ public extension AnvilAnswer {
         let shown = Set(rows.map { AnvilKey($0.id) })
         let chosen = Set(values.map { AnvilKey($0) })
         if chosen.count != values.count { throw .pickedTwice }
-        if let unknown = values.first(where: { !shown.contains(AnvilKey($0)) }) { throw .notOffered(value: unknown) }
+        // SPEC 4.1: a value holding a comma is offered for nothing, even by a
+        // host that skipped AnvilLiveRows: values="a,b" for one row reads back as two.
+        if let unknown = values.first(where: { !AnvilParser.pickableValue($0) || !shown.contains(AnvilKey($0)) }) {
+            throw .notOffered(value: unknown)
+        }
         // Row order, not click order, and the row's own label: the same answer
         // is the same stamp, from the phone or from a bridge on a server.
         let picked = rows.filter { chosen.contains(AnvilKey($0.id)) }

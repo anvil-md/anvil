@@ -441,6 +441,16 @@ export function scaleSteps(block: AnvilBlock): number {
  */
 export const PICK_KINDS: ReadonlySet<AnvilKind> = new Set<AnvilKind>(['choice', 'gallery'])
 
+/**
+ * §4.1: whether a stamp can name this row. A stamp lists picks with commas
+ * (`values="a,b"`), so a value holding one reads back as two rows: `- a,b`
+ * picked was `a` and `b` picked. Such a row is never drawn, never taken from
+ * a function, and never picked.
+ */
+export function pickableValue(value: string): boolean {
+  return !value.includes(',')
+}
+
 /** The kind that draws a `_` field row, and the kind that draws a `%` dial row (§3.1). */
 export const FIELD_KINDS: ReadonlySet<AnvilKind> = new Set<AnvilKind>(['input'])
 export const DIAL_KINDS: ReadonlySet<AnvilKind> = new Set<AnvilKind>(['scale'])

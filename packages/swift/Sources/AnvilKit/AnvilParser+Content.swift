@@ -37,6 +37,14 @@ extension AnvilParser {
         return spaced.prefix(1).uppercased() + spaced.dropFirst()
     }
 
+    /// SPEC 4.1: whether a stamp can name this row, the reference's
+    /// `pickableValue`. A stamp lists picks with commas (`values="a,b"`), so a
+    /// value holding one reads back as two rows. Such a row is never drawn,
+    /// never taken from a function, and never picked.
+    static func pickableValue(_ value: String) -> Bool {
+        !value.unicodeScalars.contains(",")
+    }
+
     /// The keys an option row may carry as trailing `key=value` cells.
     static let optionKeys: Set = ["img", "swatch", "font", "sample", "alt"]
 

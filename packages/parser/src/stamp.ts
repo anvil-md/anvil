@@ -16,7 +16,7 @@ import { checkField } from './checks'
 import { firstOfEach } from './first'
 import { liveSource } from './live'
 import type { AnvilBlock, AnvilOption } from './types'
-import { attrNumber, DIAL_KINDS, defaulted, FIELD_KINDS, isMulti, PICK_KINDS, scaleSteps } from './types'
+import { attrNumber, DIAL_KINDS, defaulted, FIELD_KINDS, isMulti, PICK_KINDS, pickableValue, scaleSteps } from './types'
 
 export type StampAttr = readonly [key: string, value: string]
 
@@ -132,7 +132,9 @@ function pick(block: AnvilBlock, values: string[], opts: StampOptions): Made {
   const { kept: rows, byKey: offered } = firstOfEach(opts.offered ? opts.offered.rows : block.options, r => r.value)
   const chosen = new Set(values)
   if (chosen.size !== values.length) return refuse('pickedTwice', 'the same row was picked twice')
-  const unknown = values.find(v => !offered.has(v))
+  // §4.1: a value holding a comma is offered for nothing, even by a host that
+  // skipped liveRows: values="a,b" for one row reads back as two.
+  const unknown = values.find(v => !pickableValue(v) || !offered.has(v))
   if (unknown !== undefined) return refuse('notOffered', `"${unknown}" was not one of the rows offered`)
   // Row order, not click order: the same answer is the same stamp.
   const picked = rows.filter(r => chosen.has(r.value))

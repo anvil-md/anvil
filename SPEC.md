@@ -277,6 +277,11 @@ Every ASK block shares these attributes:
 
 Prefix a value with `!` to mark that single row destructive.
 
+A value never holds a comma. A stamp lists picks with commas (`values="a,b"`),
+so `- a,b` picked would read back as `a` and `b` picked. Such a row is not
+drawn and is warned about (§11), a function's row with one is skipped
+(§4.1.2), and a stamp refuses to pick one (`notOffered`, §6.5).
+
 ```
    ╭─ ? What are we actually building? ─────────────────────────╮
    │  If it is more than one, pick the one that pays for the    │
@@ -402,7 +407,8 @@ Five rules keep it inside the axiom:
 - **What comes back is data, read field by field.** A JSON list of rows with
   `value`, `label`, `hint`, `img`, `swatch`, `font`, `sample`, `alt` and
   `danger`. Each is a string or a whole number, `swatch` a list of strings and
-  `danger` a boolean. A row with no value is skipped, a second row with the same
+  `danger` a boolean. A row with no value is skipped, a row whose value holds a
+  comma is skipped (§4.1), a second row with the same
   value is skipped, and the allowlists of §8.3 apply as they do to written
   rows. Past twelve rows the host warns, like it would for written ones.
   `recommend=` is matched against the rows actually shown; when the function's
@@ -1955,7 +1961,7 @@ matched by its **code**; the sentence beside it is for people and may change.
 | `wrongKind` | the answer is for another kind of block: rows picked on a block with none (only `@choice` and `@gallery` have them), fields on anything but an `@input`, dials on anything but a `@scale` |
 | `notQueried` | rows were offered by a function other than the block's `query=`, or the block has no `query=` (§4.1.2) |
 | `pickedTwice` | the same row was picked twice |
-| `notOffered` | a picked value is not one of the rows shown: the written ones, or the offered ones when rows were offered |
+| `notOffered` | a picked value is not one of the rows shown: the written ones, or the offered ones when rows were offered. A value holding a comma is never one (§4.1), even in a host's offered rows |
 | `wrongCount` | `select=one` got other than exactly one pick |
 | `outOfRange` | `select=many` got fewer picks than `min=` (default 1) or more than `max=` (default: every row) |
 | `notAField` | a field the `@input` does not have |
@@ -2323,6 +2329,7 @@ takes down far more than the block.
 | two `@input` fields with one name | the first is kept and every later one dropped, with one warning naming it: `more than one field is named "x"; only the first is drawn` |
 | two `@scale` dials with one name | the first is kept and every later one dropped, with one warning naming it: `more than one dial is named "x"; only the first is drawn` |
 | two `@choice`/`@gallery` rows with one value, written or returned by a `query=` function | the first is kept and every later one dropped, with one warning naming it: `more than one row answers to "a"; only the first is drawn` |
+| a `@choice`/`@gallery` row whose value holds a comma (§4.1) | dropped before the repeat check, one warning per value: `option "a,b" is not drawn: a comma in a value reads as two picks`; returned by a `query=` function, `a row valued "a,b" was skipped: a comma in a value reads as two picks` |
 | `-` option rows on a block that draws none (`@note`, `@input`, `@scale`, `@message`) | parsed, not drawn, warn once per block |
 | `_` field rows on a block other than `@input`, `%` dial rows on a block other than `@scale` | parsed, not drawn, never checked for repeats, warn once per block: `_ rows are not drawn on @card`, `% rows are not drawn on @choice` |
 | missing `id` | derive from content (see below) |

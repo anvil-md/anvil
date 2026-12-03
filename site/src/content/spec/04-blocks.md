@@ -34,6 +34,11 @@ Every ASK block shares these attributes:
 
 Prefix a value with `!` to mark that single row destructive.
 
+A value never holds a comma. A stamp lists picks with commas (`values="a,b"`),
+so `- a,b` picked would read back as `a` and `b` picked. Such a row is not
+drawn and is warned about (§11), a function's row with one is skipped
+(§4.1.2), and a stamp refuses to pick one (`notOffered`, §6.5).
+
 ```
    ╭─ ? What are we actually building? ─────────────────────────╮
    │  If it is more than one, pick the one that pays for the    │
@@ -159,7 +164,8 @@ Five rules keep it inside the axiom:
 - **What comes back is data, read field by field.** A JSON list of rows with
   `value`, `label`, `hint`, `img`, `swatch`, `font`, `sample`, `alt` and
   `danger`. Each is a string or a whole number, `swatch` a list of strings and
-  `danger` a boolean. A row with no value is skipped, a second row with the same
+  `danger` a boolean. A row with no value is skipped, a row whose value holds a
+  comma is skipped (§4.1), a second row with the same
   value is skipped, and the allowlists of §8.3 apply as they do to written
   rows. Past twelve rows the host warns, like it would for written ones.
   `recommend=` is matched against the rows actually shown; when the function's

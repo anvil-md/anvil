@@ -29,6 +29,7 @@ import {
   type AnvilBlock,
   type AnvilDoc,
   type AnvilKind,
+  type AnvilOption,
   chartBetter,
   chartClip,
   chartNumber,
@@ -42,6 +43,7 @@ import {
   MAX_FLOW_NODES,
   MAX_LAYOUT_DEPTH,
   PICK_KINDS,
+  pickableValue,
   recommendProblem,
   statusConflict,
   wholeNumber,
@@ -271,6 +273,21 @@ function keepFirst<T>(block: AnvilBlock, items: T[], key: (item: T) => string, w
   return kept
 }
 
+/**
+ * The rows a stamp can name (§4.1), each refused value said once. Before the
+ * repeat check: "only the first is drawn" over a row none of whose copies is
+ * drawn would be false.
+ */
+function pickableRows(block: AnvilBlock): AnvilOption[] {
+  const said = new Set<string>()
+  return block.options.filter(o => {
+    if (pickableValue(o.value)) return true
+    if (!said.has(o.value)) block.warnings.push(`option "${o.value}" is not drawn: a comma in a value reads as two picks`)
+    said.add(o.value)
+    return false
+  })
+}
+
 function finish(block: AnvilBlock, body: string[]): AnvilBlock {
   // Only where the rows are drawn: a warning about a repeat nobody sees is
   // noise, and "only the first is drawn" over rows none of which is drawn is
@@ -282,7 +299,7 @@ function finish(block: AnvilBlock, body: string[]): AnvilBlock {
   const options = PICK_KINDS.has(block.kind)
   if (fields) block.fields = keepFirst(block, block.fields, f => f.name, 'field')
   if (dials) block.dials = keepFirst(block, block.dials, d => d.name, 'dial')
-  if (options) block.options = keepFirst(block, block.options, o => o.value, 'row')
+  if (options) block.options = keepFirst(block, pickableRows(block), o => o.value, 'row')
 
   // `subject=` is an alias for the `?` line on a @message, because that is what
   // everyone reaches for first. The `?` line wins when both are present: it is

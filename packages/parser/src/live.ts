@@ -23,7 +23,7 @@
  */
 import { firstOfEach, onlyTheFirst } from './first'
 import type { AnvilBlock, AnvilOption } from './types'
-import { attrString, PICK_KINDS } from './types'
+import { attrString, PICK_KINDS, pickableValue } from './types'
 
 export interface LiveSource {
   /** Dotted lowercase name: `calendar.free`. */
@@ -144,6 +144,10 @@ export function liveRows(result: unknown): { options: AnvilOption[]; warnings: s
     const value = get('value')?.trim()
     if (!value) {
       warnings.push('a row with no value was skipped')
+      continue
+    }
+    if (!pickableValue(value)) {
+      warnings.push(`a row valued "${value}" was skipped: a comma in a value reads as two picks`)
       continue
     }
     const opt: AnvilOption = { value, label: get('label')?.trim() || value }
