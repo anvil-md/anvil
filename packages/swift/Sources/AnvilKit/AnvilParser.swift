@@ -254,7 +254,14 @@ public enum AnvilParser {
                     if flattened > 0 {
                         flattened -= 1
                     } else if containers.isEmpty {
-                        warnings.append(AnvilWarning("stray @end with no open layout", line: lineNumber))
+                        // SPEC 11, as the reference: a warned note where the
+                        // line stood. A document warning alone was drawn by
+                        // nothing between the blocks either side of it.
+                        let stray = Builder(header: "note tone=warn", line: lineNumber)
+                        stray.prose = [line]
+                        stray.anonymous = true
+                        blocks.append(stray.build())
+                        warnings.append(AnvilWarning("stray @end with no open @grid or @stack", line: lineNumber))
                     } else {
                         closeContainer()
                     }
@@ -358,6 +365,9 @@ public enum AnvilParser {
         var attributes: [String: String] = [:]
         /// The notch count, resolved from `steps=` once (SPEC 11).
         private(set) var steps = 5
+        /// No id at all, as the reference leaves the note a stray `@end`
+        /// becomes: it has no content to derive one from.
+        var anonymous = false
         var prompt: [String] = []
         var subtext: String?
         var prose: [String] = []
@@ -849,7 +859,7 @@ public enum AnvilParser {
             let container = resolvedKind?.isContainer == true
             let authored = attributes["id"].flatMap { $0.isEmpty ? nil : $0 }
             return AnvilDocument.Parsed(
-                id: container ? "" : authored ?? AnvilParser.deriveID(kind: kind, body: body),
+                id: container || anonymous ? "" : authored ?? AnvilParser.deriveID(kind: kind, body: body),
                 derivedId: !container && authored == nil,
                 kind: kind,
                 attributes: attributes,

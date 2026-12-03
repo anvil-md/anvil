@@ -787,9 +787,9 @@
     {
       "id": "layout-stray-end",
       "spec": "4.14",
-      "title": "an @end with nothing open is visible, not silent",
-      "source": "@end",
-      "expect": { "warningsContain": ["stray @end"] }
+      "title": "an @end with nothing open is a warned note where it stood, not silent",
+      "source": "@note\n> before\n@end\n@choice id=c\n? Q\n- a | A",
+      "expect": { "topLevelKinds": ["note", "note", "choice"], "warningsContain": ["stray @end with no open @grid or @stack"] }
     },
     {
       "id": "layout-emits-no-breakpoint",
