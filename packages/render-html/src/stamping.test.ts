@@ -92,13 +92,13 @@ describe('what each state draws', () => {
   })
 
   test('stamped input shows the answered values, the secret masked (7.6)', () => {
-    const stamp = stampOf(INPUT, { kind: 'input', fields: { name: 'Acme', token: 'sk-live-123', agree: 'true' } })
+    const stamp = stampOf(INPUT, { kind: 'input', fields: { name: 'Acme', token: 'fake-key-for-tests', agree: 'true' } })
     const root = draw(INPUT, stamping({ state: 'stamped', stamp }))
     const value = (n: string) => root.querySelector<HTMLInputElement>(`[name="${n}"]`)?.value
     expect(value('name')).toBe('Acme')
     expect(value('token')).toBe(STAMP_MASK)
     expect(root.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true')
-    expect(root.innerHTML.includes('sk-live-123')).toBe(false)
+    expect(root.innerHTML.includes('fake-key-for-tests')).toBe(false)
   })
 
   test('stamped scale puts the knob on the answered notch', () => {

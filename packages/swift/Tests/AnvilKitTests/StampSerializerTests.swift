@@ -63,7 +63,7 @@ struct StampSerializerTests {
         _ token   | secret   | API key
         _ context | longtext | Anything I should know
         """)
-        let stamp = try AnvilAnswer.input(fields: ["token": "sk-live-9f8e7d", "legal": "Acme Ltd", "context": ""])
+        let stamp = try AnvilAnswer.input(fields: ["token": "fake-key-for-tests", "legal": "Acme Ltd", "context": ""])
             .stamp(for: block, body: "I filled in the company details.")
         #expect(stamp.xml == """
         <stamp block="company" kind="input">
@@ -72,7 +72,7 @@ struct StampSerializerTests {
         I filled in the company details.
         </stamp>
         """)
-        #expect(!stamp.xml.contains("sk-live"), "a secret reached the transcript")
+        #expect(!stamp.xml.contains("fake-key-for-tests"), "a secret reached the transcript")
     }
 
     @Test("@scale")
