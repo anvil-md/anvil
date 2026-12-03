@@ -61,7 +61,8 @@ impl Block {
 
     fn pick(&self, values: &[String], offered: Option<&Offered>) -> Result<Made, Refusal> {
         let rows = offered.map_or(self.options.as_slice(), |o| o.rows.as_slice());
-        let picked = self.picked(values, rows)?;
+        let shown: HashSet<&str> = rows.iter().map(|r| r.value.as_str()).collect();
+        let picked = self.picked(values, rows, &shown)?;
         let labels: Vec<&str> = picked.iter().map(|r| r.label.as_str()).collect();
         let values: Vec<&str> = picked.iter().map(|r| r.value.as_str()).collect();
         let mut attrs: Pairs = if self.is_multi() {
@@ -74,7 +75,7 @@ impl Block {
         let preset: Vec<&str> = self
             .defaulted()
             .into_iter()
-            .filter(|v| rows.iter().any(|r| r.value == *v))
+            .filter(|v| shown.contains(v))
             .collect();
         let verdict = (!preset.is_empty()).then(|| verdict(&preset, &values));
         if let Some(verdict) = verdict {
@@ -105,6 +106,7 @@ impl Block {
         &self,
         values: &[String],
         rows: &'r [OptionRow],
+        shown: &HashSet<&str>,
     ) -> Result<Vec<&'r OptionRow>, Refusal> {
         if !matches!(self.kind, Kind::Choice | Kind::Gallery) {
             return Err(Refusal::NoRows { kind: self.kind });
@@ -113,7 +115,7 @@ impl Block {
         if chosen.len() != values.len() {
             return Err(Refusal::PickedTwice);
         }
-        if let Some(value) = values.iter().find(|v| !rows.iter().any(|r| &r.value == *v)) {
+        if let Some(value) = values.iter().find(|v| !shown.contains(v.as_str())) {
             return Err(Refusal::NotOffered {
                 value: value.clone(),
             });
@@ -144,15 +146,14 @@ impl Block {
         if self.kind != Kind::Input {
             return Err(Refusal::NoFields { kind: self.kind });
         }
-        if let Some(stray) = fields
-            .keys()
-            .find(|name| !self.fields.iter().any(|f| &f.name == *name))
-        {
+        let names: HashSet<&str> = self.fields.iter().map(|f| f.name.as_str()).collect();
+        if let Some(stray) = fields.keys().find(|name| !names.contains(name.as_str())) {
             return Err(Refusal::NotAField {
                 name: stray.clone(),
             });
         }
         let preset = self.preset_switches();
+        let switched: HashSet<&str> = preset.iter().copied().collect();
         let mut children = Vec::new();
         let mut on = Vec::new();
         for field in &self.fields {
@@ -160,7 +161,7 @@ impl Block {
                 Some(value) => value.as_str(),
                 // A pre-set switch left out keeps its default, as a dial left
                 // alone keeps its notch: the client did not move it.
-                None if preset.contains(&field.name.as_str()) => "true",
+                None if switched.contains(field.name.as_str()) => "true",
                 None => "",
             };
             field.check(value).map_err(|source| Refusal::Field {
@@ -203,10 +204,8 @@ impl Block {
         if self.kind != Kind::Scale {
             return Err(Refusal::NoDials { kind: self.kind });
         }
-        if let Some(stray) = notches
-            .keys()
-            .find(|name| !self.dials.iter().any(|d| &d.name == *name))
-        {
+        let names: HashSet<&str> = self.dials.iter().map(|d| d.name.as_str()).collect();
+        if let Some(stray) = notches.keys().find(|name| !names.contains(name.as_str())) {
             return Err(Refusal::NotADial {
                 name: stray.clone(),
             });

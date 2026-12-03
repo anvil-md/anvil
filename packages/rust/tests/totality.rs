@@ -4,7 +4,7 @@
 
 mod fixtures;
 
-use anvil_md::{Fence, parse};
+use anvil_md::{Answer, Fence, StampOptions, parse};
 
 /// Every prefix, cut on a character boundary.
 fn prefixes(source: &str) -> impl Iterator<Item = &str> {
@@ -70,6 +70,44 @@ fn a_fence_far_bigger_than_anyone_should_write_still_parses() {
     ] {
         let _ = parse(&source, Fence::Complete);
     }
+}
+
+/// One line per name.
+fn lines(names: &[String], line: impl Fn(&str) -> String) -> String {
+    names.iter().map(|n| line(n)).collect::<Vec<_>>().join("\n")
+}
+
+fn stamps(source: &str, answer: &Answer) -> bool {
+    let doc = parse(source, Fence::Complete);
+    doc.blocks[0].stamp(answer, &StampOptions::new()).is_ok()
+}
+
+/// An answer as big as its block, each kind once. Each was once checked
+/// name by name against every row, field or dial: 40,000 rows took 1.5 s.
+#[test]
+fn a_huge_answer_stamps_in_one_pass() {
+    const N: usize = 40_000;
+    let names = |prefix: &str| -> Vec<String> { (0..N).map(|i| format!("{prefix}{i}")).collect() };
+    let (rows, fields, dials) = (names("v"), names("f"), names("d"));
+    let choice = format!(
+        "@choice id=s select=many max={N} default={}\n{}",
+        rows.join(","),
+        lines(&rows, |v| format!("- {v}"))
+    );
+    assert!(stamps(&choice, &Answer::Pick(rows)));
+    let input = format!(
+        "@input id=i default={}\n{}",
+        fields.join(","),
+        lines(&fields, |f| format!("_ {f} | bool"))
+    );
+    let on = fields.iter().map(|f| (f.clone(), "true".to_owned()));
+    assert!(stamps(&input, &Answer::Input(on.collect())));
+    let scale = format!(
+        "@scale id=s\n{}",
+        lines(&dials, |d| format!("% {d} | L | R"))
+    );
+    let notches = dials.iter().map(|d| (d.clone(), 2));
+    assert!(stamps(&scale, &Answer::Scale(notches.collect())));
 }
 
 #[test]

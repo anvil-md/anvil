@@ -1,6 +1,8 @@
 //! The pieces a stamp is written from: the elements under the tag, the
 //! default= verdict, and the words of the default sentence.
 
+use std::collections::HashSet;
+
 use super::{Child, Pairs, STAMP_MASK};
 use crate::row::{Dial, Field, FieldType, OptionRow};
 
@@ -10,7 +12,8 @@ pub(super) const ACCEPTED: &str = "accepted";
 /// otherwise (§4.1.3). Derived from the answer and the block, so no renderer
 /// can claim the human accepted something they edited.
 pub(super) fn verdict(preset: &[&str], submitted: &[&str]) -> &'static str {
-    let same = preset.len() == submitted.len() && preset.iter().all(|v| submitted.contains(v));
+    let submitted_set: HashSet<&str> = submitted.iter().copied().collect();
+    let same = preset.len() == submitted.len() && preset.iter().all(|v| submitted_set.contains(v));
     if same { ACCEPTED } else { "changed" }
 }
 
