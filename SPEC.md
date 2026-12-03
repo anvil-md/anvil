@@ -2244,7 +2244,9 @@ takes down far more than the block.
 | unknown leading sigil | treat as prose, append to the prompt |
 | line before any `@` | implicit `@note` |
 | duplicate `id` in one doc | kept as written: the parser reads each block alone and never renames an id. `anvil-lint` reports it as an error (`no-duplicate-id`). A host keeps the first answer to an id (§7.3), so a later block reusing it shows that answer and cannot be answered |
-| two `@input` fields with one name, two `@scale` dials with one name, or two `@choice`/`@gallery` rows with one value | the first is drawn, the rest are not, warn |
+| two `@input` fields with one name | the first is kept and every later one dropped, with one warning naming it: `more than one field is named "x"; only the first is drawn` |
+| two `@scale` dials with one name | the first is kept and every later one dropped, with one warning naming it: `more than one dial is named "x"; only the first is drawn` |
+| two `@choice`/`@gallery` rows with one value, written or returned by a `query=` function | the first is kept and every later one dropped, with one warning naming it: `more than one row answers to "a"; only the first is drawn` |
 | `-` option rows on a block that draws none (`@note`, `@input`, `@scale`, `@message`) | parsed, not drawn, warn once per block |
 | missing `id` | derive from content (see below) |
 | unknown field type | fall back to `text`, warn |
