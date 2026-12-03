@@ -328,6 +328,7 @@ describe('an answer the block could not have produced is refused', () => {
     const cases: [string, AnvilBlock | undefined, AnvilAnswer, StampOptions?][] = [
       ['streaming', parseAnvil(KIND, { partial: true }).blocks[0], pick('site')],
       ['noId', parseAnvil(`@grid\n${KIND}\n@end`).blocks[0], pick('site')],
+      ['badShape', block(KIND), { kind: 'pick', values: 'site' } as unknown as AnvilAnswer],
       ['wrongKind', block(TONE), pick('x')],
       ['wrongKind', block(KIND), { kind: 'input', fields: {} }],
       ['wrongKind', block(KIND), { kind: 'scale', values: {} }],
@@ -346,5 +347,51 @@ describe('an answer the block could not have produced is refused', () => {
     for (const [want, b, answer, opts] of cases) expect(code(b, answer, opts), want).toBe(want)
     const codes: string[] = [...STAMP_REFUSALS]
     expect(codes.sort()).toEqual([...new Set(cases.map(c => c[0]))].sort())
+  })
+
+  // §6.5, §8.1: what a host hands over arrives as JSON from an untrusted
+  // renderer. Each of these threw (`values.find is not a function`,
+  // `Object.keys(undefined)`, `s.replace is not a function`).
+  test('a malformed answer or option is refused badShape, never thrown', () => {
+    const shapes: [string, AnvilBlock, unknown, unknown?][] = [
+      ['a string of values', block(KIND), { kind: 'pick', values: 'site' }],
+      ['no values', block(KIND), { kind: 'pick' }],
+      ['a value that is no string', block(KIND), { kind: 'pick', values: [1] }],
+      ['no fields', block(COMPANY), { kind: 'input' }],
+      ['fields as a list', block(COMPANY), { kind: 'input', fields: ['Acme'] }],
+      ['a field that is no string', block(COMPANY), { kind: 'input', fields: { legal: 5 } }],
+      ['no dials', block(TONE), { kind: 'scale' }],
+      ['dials as null', block(TONE), { kind: 'scale', values: null }],
+      ['an unknown kind', block(KIND), { kind: 'vote', values: ['site'] }],
+      ['a kind that is no string', block(KIND), { kind: { toString: 1 } }],
+      ['no answer', block(KIND), null],
+      ['an answer that is a list', block(KIND), [{ kind: 'pick', values: ['site'] }]],
+      ['options that are null', block(KIND), { kind: 'pick', values: ['site'] }, null],
+      ['at= that is no string', block(KIND), { kind: 'pick', values: ['site'] }, { at: 5 }],
+      ['by= that is no string', block(KIND), { kind: 'pick', values: ['site'] }, { by: {} }],
+      ['body that is no string', block(KIND), { kind: 'pick', values: ['site'] }, { body: 7 }],
+      ['offered rows as an object', block(SLOT), { kind: 'pick', values: ['x'] }, { offered: { fn: 'calendar.free', rows: {} } }],
+      ['an offered row with no value', block(SLOT), { kind: 'pick', values: ['x'] }, { offered: { fn: 'calendar.free', rows: [{ label: 'X' }] } }],
+      ['an offered fn that is no string', block(SLOT), { kind: 'pick', values: ['x'] }, { offered: { fn: 1, rows: [] } }],
+      [
+        'an offered swatch that is no list',
+        block(SLOT),
+        { kind: 'pick', values: ['x'] },
+        { offered: { fn: 'calendar.free', rows: [{ value: 'x', label: 'X', swatch: 'red' }] } },
+      ],
+      [
+        'an offered img that is no string',
+        block(SLOT),
+        { kind: 'pick', values: ['x'] },
+        { offered: { fn: 'calendar.free', rows: [{ value: 'x', label: 'X', img: 5 }] } },
+      ],
+    ]
+    for (const [what, b, answer, opts] of shapes) {
+      let r: ReturnType<typeof stampAnswer> | undefined
+      expect(() => {
+        r = stampAnswer(b, answer as AnvilAnswer, opts as StampOptions)
+      }, what).not.toThrow()
+      expect(r?.ok === false && r.code, what).toBe('badShape')
+    }
   })
 })

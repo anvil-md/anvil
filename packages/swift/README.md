@@ -64,6 +64,7 @@ A stamp is refused, as the reference refuses it, with an `AnvilRefusal`. Its
 |---|---|
 | `.streaming` | the block is from a fence still arriving (SPEC 5) |
 | `.noId` | the block has no id: a `@grid`, a `@stack`, the note a stray `@end` becomes |
+| `.badShape` | the answer is not shaped as one: here, a `.connect` state other than `connected`, `partial` or `declined` |
 | `.wrongKind` | picks on a block with no rows, fields on anything but `@input`, dials on anything but `@scale` |
 | `.notQueried` | offered rows came from a function other than the block's `query=`, or the block has none |
 | `.pickedTwice` | the same row picked twice |
@@ -76,8 +77,9 @@ A stamp is refused, as the reference refuses it, with an `AnvilRefusal`. Its
 | `.notANotch` | a notch outside 1...`steps` (SPEC 8.1) |
 
 Match a refusal on `code`; the description is for people and may change. The
-corpus pins every code (`expect.stamp`), so the same bad answer gets the same
-code from both ports.
+corpus pins every code but `badShape` (`expect.stamp`), so the same bad answer
+gets the same code from both ports; the corpus's answers are typed, so a
+malformed one cannot be written there.
 
 Tested against SPEC 6.2's own literals (`StampSerializerTests`). Derived ids
 are the reference parser's, hash for hash (`DerivedIdTests`), because the id

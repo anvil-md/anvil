@@ -10,6 +10,11 @@ public enum AnvilRefusal: Error, Sendable, Hashable, CustomStringConvertible {
     /// A `@grid`, a `@stack` or the note a stray `@end` becomes: the stamp's
     /// `block=` would name nothing.
     case noId
+    /// SPEC 6.5, 8.1: the answer or its options are not shaped as an answer
+    /// at all. A typed Swift answer reaches it only where a value is a string
+    /// the type cannot narrow: a `.connect` state other than `connected`,
+    /// `partial` or `declined`.
+    case badShape(reason: String)
     /// The answer is for another kind of block: rows picked on a block with
     /// none to pick, fields on anything but an `@input`, dials on anything but
     /// a `@scale`. `lacks` says which.
@@ -47,6 +52,7 @@ public enum AnvilRefusal: Error, Sendable, Hashable, CustomStringConvertible {
         switch self {
         case .streaming: "streaming"
         case .noId: "noId"
+        case .badShape: "badShape"
         case .wrongKind: "wrongKind"
         case .notQueried: "notQueried"
         case .pickedTwice: "pickedTwice"
@@ -64,6 +70,7 @@ public enum AnvilRefusal: Error, Sendable, Hashable, CustomStringConvertible {
         switch self {
         case .streaming: "the fence is still streaming; nothing can be answered yet"
         case .noId: "a block with no id cannot stamp"
+        case let .badShape(reason): reason
         case let .wrongKind(kind, lacks): "@\(kind) has no \(lacks)"
         case let .notQueried(function): "\"\(function)\" is not this block's query="
         case .pickedTwice: "the same row was picked twice"

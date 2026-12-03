@@ -65,6 +65,7 @@ export interface StampOptions {
 export const STAMP_REFUSALS = [
   'streaming',
   'noId',
+  'badShape',
   'wrongKind',
   'notQueried',
   'pickedTwice',
@@ -109,9 +110,60 @@ function refuse(code: StampRefusal, refused: string): Refused {
 
 function payload(block: AnvilBlock, answer: AnvilAnswer, opts: StampOptions): Made {
   if (!block.id) return refuse('noId', 'a block with no id cannot stamp')
+  const shape = shapeProblem(answer, opts)
+  if (shape) return refuse('badShape', shape)
   if (answer.kind === 'pick') return pick(block, answer.values, opts)
   if (answer.kind === 'input') return input(block, answer.fields)
   return scale(block, answer.values)
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const isText = (v: unknown): boolean => typeof v === 'string'
+const allText = (list: unknown[]): boolean => list.every(isText)
+
+/**
+ * §6.5 `badShape`: the answer and options arrive as JSON from a renderer the
+ * server does not trust (§8.1), so their SHAPE is checked before anything
+ * reads them. Unchecked, `values: 'a'` threw `values.find is not a function`
+ * and `{ kind: 'input' }` threw on `Object.keys(undefined)`; a refusal is
+ * the only answer the totality contract allows. A dial's notch is left to
+ * `notANotch`, which already refuses anything but a whole number.
+ */
+function shapeProblem(answer: unknown, opts: unknown): string | null {
+  if (!isRecord(answer)) return 'the answer is not an object'
+  if (answer.kind === 'pick') {
+    if (!Array.isArray(answer.values) || !allText(answer.values)) return "a pick's values must be a list of strings"
+  } else if (answer.kind === 'input') {
+    if (!isRecord(answer.fields) || !allText(Object.values(answer.fields))) return "an input's fields must map names to strings"
+  } else if (answer.kind === 'scale') {
+    if (!isRecord(answer.values)) return "a scale's values must map dial names to notches"
+  } else {
+    return `"${typeof answer.kind === 'string' ? answer.kind : typeof answer.kind}" is not a kind of answer`
+  }
+  if (!isRecord(opts)) return 'the options are not an object'
+  for (const key of ['at', 'by', 'body'] as const) {
+    if (opts[key] !== undefined && !isText(opts[key])) return `${key} must be a string`
+  }
+  const offered = opts.offered
+  if (offered !== undefined) {
+    // An absent fn is a host that named no function: notQueried, below.
+    const fnOk = isRecord(offered) && (offered.fn === undefined || isText(offered.fn))
+    if (!fnOk || !Array.isArray(offered.rows) || !offered.rows.every(offeredRowOk)) {
+      return 'offered must list rows with a string value and label, and name its function with a string'
+    }
+  }
+  return null
+}
+
+/** A row as `offeredChild` writes it: every face it carries a string, a swatch a list of them. */
+function offeredRowOk(r: unknown): boolean {
+  if (!isRecord(r) || !isText(r.value) || !isText(r.label)) return false
+  for (const key of ['hint', ...FACE_KEYS] as const) {
+    const v = r[key]
+    if (v === undefined) continue
+    if (key === 'swatch' ? !Array.isArray(v) || !allText(v) : !isText(v)) return false
+  }
+  return true
 }
 
 function pick(block: AnvilBlock, values: string[], opts: StampOptions): Made {
