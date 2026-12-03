@@ -33,7 +33,9 @@ struct StampSerializerTests {
         """)
     }
 
-    @Test("@gallery select=many stamps as a gallery, not a choice")
+    /// Row order, whatever the click order: the same answer is the same stamp,
+    /// byte for byte with the reference's (`stampAnswer` in @anvil-md/parser).
+    @Test("@gallery select=many stamps as a gallery, in row order whatever the click order")
     func galleryMany() throws {
         let block = try Self.block("""
         @gallery id=mood select=many
@@ -42,7 +44,7 @@ struct StampSerializerTests {
         - br | Brutal
         - so | Soft
         """)
-        let stamp = AnvilAnswer.choices([block.options[0], block.options[1]])
+        let stamp = AnvilAnswer.choices([block.options[1], block.options[0]])
             .stamp(for: block, body: "I picked Editorial and Brutal.")
         #expect(stamp.xml == """
         <stamp block="mood" kind="gallery" values="ed,br" labels="Editorial,Brutal">
@@ -188,8 +190,8 @@ struct StampSerializerTests {
         #expect(block.defaulted == ["email", "push"])
         let stamp = AnvilAnswer.choices([block.options[1], block.options[0]]).stamp(for: block)
         #expect(stamp.xml == """
-        <stamp block="alerts" kind="choice" values="push,email" labels="Push,Email" default="accepted">
-        I kept the defaults: Push and Email.
+        <stamp block="alerts" kind="choice" values="email,push" labels="Email,Push" default="accepted">
+        I kept the defaults: Email and Push.
         </stamp>
         """)
     }

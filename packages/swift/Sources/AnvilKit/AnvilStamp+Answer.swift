@@ -45,7 +45,15 @@ public extension AnvilAnswer {
                 "I picked \(option.title)."
             )
 
-        case let .choices(options):
+        case let .choices(picked):
+            // Row order, whatever the click order, as the reference writes it
+            // (`stampAnswer`): the same answer is the same stamp, byte for byte,
+            // from the phone or from a bridge on a server. A pick the shown rows
+            // do not hold keeps its place after them.
+            let rank = Dictionary(shown.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let options = picked.enumerated()
+                .sorted { (rank[$0.element.id] ?? Int.max, $0.offset) < (rank[$1.element.id] ?? Int.max, $1.offset) }
+                .map(\.element)
             var attributes: [AnvilStamp.Attribute] = [
                 .init("values", options.map(\.id).joined(separator: ",")),
                 .init("labels", options.map(\.title).joined(separator: ",")),
