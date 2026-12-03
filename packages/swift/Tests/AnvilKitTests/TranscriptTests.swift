@@ -146,6 +146,48 @@ struct TranscriptTests {
         #expect(transcript.ledger["deploy"]?.stamp?.picked == ["prod"])
     }
 
+    /// Ids are compared as the reference compares them, scalar for scalar:
+    /// `é` written as one scalar and as `e` plus a combining accent are two
+    /// ids. Keyed by `String`, which compares canonically, they were one: the
+    /// second block's own stamp was refused as a repeat of the first's, its
+    /// turn and the first were "a shared id" and neither was folded, and a
+    /// stamp for a block nobody asked counted as asked and was folded away.
+    /// Literals throughout, so this reads the same against either key type.
+    @Test("canonically equivalent ids are two blocks and two turns, as in the reference")
+    func idsAreComparedScalarForScalar() throws {
+        func stamp(_ block: String) -> String {
+            "<stamp block=\"\(block)\" kind=\"choice\" value=\"a\" label=\"A\">A</stamp>"
+        }
+        #expect("caf\u{E9}" == "cafe\u{301}", "Swift's String says these are one; the reference says two")
+        let transcript = AnvilTranscript([
+            .agent(id: "1", fences: ["@choice id=caf\u{E9}\n? Q\n- a | A"]),
+            .human(id: "caf\u{E9}", text: "One.\n" + stamp("caf\u{E9}")),
+            .human(id: "cafe\u{301}", text: "Two.\n" + stamp("cafe\u{301}")),
+        ])
+        #expect(transcript.ledger["caf\u{E9}"]?.refused.isEmpty == true, "another block's stamp was refused here")
+        #expect(transcript.ledger["cafe\u{301}"]?.stamp?.block.isExactly("cafe\u{301}") == true)
+        #expect(transcript.asked.contains("caf\u{E9}"))
+        #expect(!transcript.asked.contains("cafe\u{301}"), "a block nobody asked counted as asked")
+        #expect(transcript.folds["caf\u{E9}"]?.prose == "One.")
+        #expect(transcript.folds["caf\u{E9}"]?.orphans.isEmpty == true)
+        #expect(transcript.folds["cafe\u{301}"]?.prose == "Two.")
+        #expect(transcript.folds["cafe\u{301}"]?.orphans.count == 1, "its block is not on screen, so its stamp stays")
+        #expect(transcript.warnings.isEmpty)
+    }
+
+    /// The same rule for the rows a stamp picked. A block can hold both
+    /// spellings as two rows (S1); a `Set<String>` of picked ids held one, and
+    /// `role(of:)` drew the row nobody picked as picked.
+    @Test("a picked row is the row with that exact id, not one canonically equal to it")
+    func pickedRowsAreExact() {
+        let one = AnvilOption(id: "caf\u{E9}", title: "One")
+        let two = AnvilOption(id: "cafe\u{301}", title: "Two")
+        #expect(AnvilAnswer.choices([one, two]).pickedIDs.count == 2, "two picked rows became one")
+        let state = AnvilState.stamped(picked: AnvilAnswer.choice(one).pickedIDs, time: "2026-12-03T10:00:00Z")
+        #expect(state.role(of: one) == .picked)
+        #expect(state.role(of: two) == .rejected, "the row nobody picked was drawn as picked")
+    }
+
     @Test("blocks inside a layout are asked too")
     func nestedBlocksAreAsked() {
         let transcript = AnvilTranscript([

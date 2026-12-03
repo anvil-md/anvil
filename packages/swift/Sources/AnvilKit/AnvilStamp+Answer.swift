@@ -147,7 +147,7 @@ public extension AnvilAnswer {
         // answering to `a` stamped `values="a,a"` with two `<offered value="a">`.
         let rows = AnvilFirstOfEach.kept(offered?.rows ?? block.options, by: \.id)
         let shown = Set(rows.map { AnvilKey($0.id) })
-        let chosen = Set(values.map(AnvilKey.init))
+        let chosen = Set(values.map { AnvilKey($0) })
         if chosen.count != values.count { throw .pickedTwice }
         if let unknown = values.first(where: { !shown.contains(AnvilKey($0)) }) { throw .notOffered(value: unknown) }
         // Row order, not click order, and the row's own label: the same answer
@@ -198,7 +198,7 @@ public extension AnvilAnswer {
         // The first stray in sorted order, so the refusal does not depend on
         // a dictionary's iteration order.
         if let stray = values.keys.filter({ !names.contains(AnvilKey($0)) }).min() { throw .notAField(name: stray) }
-        let preset = Set(block.defaulted.map(AnvilKey.init))
+        let preset = Set(block.defaulted.map { AnvilKey($0) })
         let given = exactly(values)
         var children: [AnvilStamp.Child] = []
         var on: [String] = []
@@ -235,7 +235,7 @@ public extension AnvilAnswer {
     /// untouched answer into `changed` on a count.
     static func defaultVerdict(preset: [String], submitted: [String]) -> String? {
         guard !preset.isEmpty else { return nil }
-        return Set(preset.map(AnvilKey.init)) == Set(submitted.map(AnvilKey.init)) ? "accepted" : "changed"
+        return Set(preset.map { AnvilKey($0) }) == Set(submitted.map { AnvilKey($0) }) ? "accepted" : "changed"
     }
 
     /// SPEC 4.8: the notch count the parser settled and wrote back onto

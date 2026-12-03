@@ -27,14 +27,15 @@ public enum AnvilAnswer: Sendable, Equatable {
     /// consent screen answers (SPEC 4.18.3). `granted` are scope ids.
     case connect(state: String, granted: [String], account: String?)
 
-    /// The option ids this answer picked, for driving a block's stamped state.
-    public var pickedIDs: Set<String> {
+    /// The option ids this answer picked, for driving a block's stamped
+    /// state. Compared scalar for scalar, as the rows themselves are.
+    public var pickedIDs: Set<AnvilKey> {
         switch self {
-        case let .choice(option): [option.id]
-        case let .choices(options): Set(options.map(\.id))
-        case let .scale(values): Set(values.values.map(String.init))
+        case let .choice(option): [AnvilKey(option.id)]
+        case let .choices(options): Set(options.map { AnvilKey($0.id) })
+        case let .scale(values): Set(values.values.map { AnvilKey(String($0)) })
         case .input: []
-        case let .connect(_, granted, _): Set(granted)
+        case let .connect(_, granted, _): Set(granted.map { AnvilKey($0) })
         }
     }
 }

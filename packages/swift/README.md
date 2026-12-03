@@ -51,6 +51,12 @@ transcript.ledger["deploy"]?.stamp               // decided, frozen
 transcript.ledger["deploy"]?.refused             // later ones, kept and inert
 ```
 
+Ids are compared as the reference compares them, scalar for scalar: `é` as one
+scalar and as `e` plus a combining accent are two blocks, two turns, two rows.
+Swift's `String` calls them one, so `folds`, `asked`, `ledger.entries` and a
+state's picked rows are keyed by `AnvilKey`. A literal is a key
+(`folds["h"]`); a `String` in hand is `AnvilKey(id)`.
+
 A stamp is refused, as the reference refuses it, with an `AnvilRefusal`. Its
 `code` is the SPEC 6.5 code, and the checks run in the same order:
 

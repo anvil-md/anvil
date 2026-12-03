@@ -1,16 +1,35 @@
-/// A key the language compares (a row's value, a field's or a dial's name, a
-/// pick, a `default=` or `recommend=` name), compared as the reference compares
-/// it: scalar for scalar.
+/// A key the language compares (a block's id, a turn's id, a row's value, a
+/// field's or a dial's name, a pick, a `default=` or `recommend=` name),
+/// compared as the reference compares it: scalar for scalar.
 ///
 /// Swift's `==`, `Set` and `Dictionary` treat canonically equivalent strings
 /// (`é` and `e` + U+0301) as one; JavaScript, and so the reference and every
 /// stamp it writes, as two. Keyed on the String, AnvilKit dropped the second
-/// spelling's row as a repeat and refused a pick of both as the same row twice.
-struct AnvilKey: Hashable {
-    let scalars: [Unicode.Scalar]
+/// spelling's row as a repeat, refused a pick of both as the same row twice,
+/// and refused one block's stamp as a repeat of another block's.
+///
+/// Public because the transcript and the ledger are keyed by it. A literal
+/// is a key (`ledger.entries["deploy"]`); a String in hand is `AnvilKey(id)`.
+public struct AnvilKey: Hashable, Sendable, ExpressibleByStringLiteral, CustomStringConvertible {
+    /// The id as written.
+    public let string: String
 
-    init(_ string: String) {
-        scalars = Array(string.unicodeScalars)
+    public init(_ string: String) {
+        self.string = string
+    }
+
+    public init(stringLiteral value: String) {
+        self.init(value)
+    }
+
+    public var description: String { string }
+
+    public static func == (a: AnvilKey, b: AnvilKey) -> Bool {
+        a.string.isExactly(b.string)
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        for scalar in string.unicodeScalars { hasher.combine(scalar) }
     }
 }
 

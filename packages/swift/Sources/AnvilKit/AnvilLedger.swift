@@ -33,27 +33,30 @@ public struct AnvilLedger: Sendable, Equatable {
         }
     }
 
-    public private(set) var entries: [String: Entry] = [:]
+    /// Keyed by block id, compared scalar for scalar (`AnvilKey`).
+    public private(set) var entries: [AnvilKey: Entry] = [:]
 
     public init() {}
 
-    public subscript(block: String) -> Entry? { entries[block] }
+    public subscript(block: String) -> Entry? { entries[AnvilKey(block)] }
 
     /// Records a stamp. Returns true when it decided the block, false when
     /// the block was already decided and this one was refused.
     @discardableResult
     public mutating func record(_ stamp: AnvilStamp) -> Bool {
-        if entries[stamp.block] != nil {
-            entries[stamp.block]?.refused.append(stamp)
+        let block = AnvilKey(stamp.block)
+        if entries[block] != nil {
+            entries[block]?.refused.append(stamp)
             return false
         }
-        entries[stamp.block] = Entry(resolution: .stamped(stamp), refused: [])
+        entries[block] = Entry(resolution: .stamped(stamp), refused: [])
         return true
     }
 
     /// `@void id=… reason=…`: withdraws an unanswered block. Too late for a
     /// block already decided, which is exactly what "absorbing" means.
     public mutating func void(_ block: String, reason: String) {
+        let block = AnvilKey(block)
         guard entries[block] == nil else { return }
         entries[block] = Entry(resolution: .void(reason: reason), refused: [])
     }

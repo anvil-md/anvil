@@ -51,9 +51,9 @@ public enum AnvilState: Sendable, Hashable {
     /// no unstamp: pending is on its way to `stamped`, never back to `open`
     /// on the human's say-so. Only a refusal from the other end (a nak)
     /// returns a block to open.
-    case pending(picked: Set<String>)
+    case pending(picked: Set<AnvilKey>)
     /// Answered at `time`. Rows are history, and nothing is a control.
-    case stamped(picked: Set<String>, time: String)
+    case stamped(picked: Set<AnvilKey>, time: String)
     /// Offered, never answered, and the window has closed.
     case expired(time: String)
     /// Withdrawn by the sender before it was answered.
@@ -82,7 +82,7 @@ public enum AnvilState: Sendable, Hashable {
         switch self {
         case .open: .answerable
         case let .stamped(picked, _), let .pending(picked):
-            picked.contains(option.id) ? .picked : .rejected
+            picked.contains(AnvilKey(option.id)) ? .picked : .rejected
         case .expired, .void: .rejected
         }
     }
