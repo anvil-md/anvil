@@ -25,8 +25,8 @@ public struct AnvilTranscript: Sendable {
     public let asked: Set<String>
     /// Per human turn that carried a stamp: what is left to draw.
     public let folds: [String: Fold]
-    /// What the turns got wrong. Today one thing: two human turns with stamps
-    /// that share an id, where only the first one's fold is kept.
+    /// What the turns got wrong. Today one thing: human turns that share an
+    /// id, none of which is folded.
     public let warnings: [AnvilWarning]
 
     /// What a human turn with stamps in it renders as (SPEC 6.3).
@@ -46,6 +46,10 @@ public struct AnvilTranscript: Sendable {
         var ledger = AnvilLedger()
         var asked: Set<String> = []
         var stamped: [(turn: String, read: AnvilStampRead)] = []
+        // Every human turn's id, stamped or not: a host finds a fold by its
+        // turn's id, so a turn with no stamp sharing one would be drawn with
+        // another turn's fold.
+        var humans: [String] = []
 
         for turn in turns {
             switch turn {
@@ -61,6 +65,7 @@ public struct AnvilTranscript: Sendable {
                     }
                 }
             case let .human(id, text, by, at):
+                humans.append(id)
                 let read = AnvilStamp.read(text)
                 guard !read.stamps.isEmpty else { continue }
                 for stamp in read.stamps { ledger.record(Self.attributed(stamp, by: by, at: at)) }
@@ -70,19 +75,27 @@ public struct AnvilTranscript: Sendable {
 
         self.ledger = ledger
         self.asked = asked
-        // A fold is found by its turn's id, so a host that reuses one gets
-        // the first turn's fold, said, rather than a trap: building this with
-        // `uniqueKeysWithValues` crashed on the repeated key. Every stamp is
-        // in the ledger either way; it is keyed by block, not by turn.
-        var turns = AnvilFirstOfEach(.turn)
+        // A fold is found by its turn's id, so an id two human turns share
+        // finds one fold for both. Kept, the first turn's fold drew the second
+        // in the first one's words; built with `uniqueKeysWithValues`, it
+        // trapped. So a shared id gets no fold: each of its turns is drawn as
+        // sent, and that is said once per id. Every stamp is in the ledger
+        // either way; it is keyed by block, not by turn.
+        //
+        // Compared as `folds` looks them up, as Strings (not `AnvilKey`): two
+        // ids the dictionary cannot tell apart are one id here too.
+        var seen: Set<String> = []
+        var unfolded: Set<String> = []
+        var shared: [String] = []
+        for id in humans where !seen.insert(id).inserted {
+            if unfolded.insert(id).inserted { shared.append(id) }
+        }
         var folds: [String: Fold] = [:]
-        var warnings: [AnvilWarning] = []
-        for (turn, read) in stamped {
-            if let repeated = turns.repeated(turn) {
-                warnings += repeated.map { AnvilWarning($0) }
-                continue
-            }
+        for (turn, read) in stamped where !unfolded.contains(turn) {
             folds[turn] = Fold(prose: read.prose, orphans: read.stamps.filter { !asked.contains($0.block) })
+        }
+        let warnings = shared.map {
+            AnvilWarning("more than one turn has the id \"\($0)\"; none of them is folded, each is drawn as sent")
         }
         self.folds = folds
         self.warnings = warnings
