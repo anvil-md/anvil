@@ -106,6 +106,17 @@ struct LiveStampTests {
         #expect(json == .array([.number(1), .bool(true), .string("1"), .null, .number(2.5)]))
     }
 
+    /// One rule, so one sentence, the reference's word for word: a function's
+    /// rows said "the second was skipped" once per repeat while written rows
+    /// said "only the first is drawn" once per value.
+    @Test("a repeated value is said one way, written or returned by a function, once per value")
+    func repeatedValueIsSaidOneWay() throws {
+        let live = try Self.rows(#"[{"value": "a"}, {"value": "a"}, {"value": "a"}]"#).warnings
+        #expect(live == ["more than one row answers to \"a\"; only the first is drawn"])
+        let written = AnvilParser.parse("@choice id=c\n? Q\n- a | A\n- a | Again\n- a | Third").warnings.map(\.message)
+        #expect(written == live)
+    }
+
     @Test("the rows a function returns are warned about, never dropped in silence")
     func rowProblemsAreSaid() throws {
         let rows = try Self.rows(#"[{"label": "no value"}, {"value": "a"}, {"value": "a"}, 7]"#)

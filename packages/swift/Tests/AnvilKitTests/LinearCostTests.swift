@@ -4,28 +4,33 @@ import Testing
 @testable import AnvilKit
 
 /// Bounded work over agent-sized lists, the Swift side of the reference's
-/// `packages/parser/test/cost.ts`.
+/// repo-level `test/cost.ts`.
 ///
 /// A Swift struct's property has no getter to count reads through, so these
 /// time a hostile input against an ordinary one of the same size and shape,
 /// differing only in the feature that set off a scan per item, on the same
-/// machine in the same run. Below a millisecond the timer is what gets
-/// measured, so that is the floor. Every hostile input below cost the
-/// quadratic code well past the margin.
+/// machine in the same run. Best of three, the two sides interleaved so a
+/// pause lands on both rather than on whichever ran second. Below a
+/// millisecond the timer is what gets measured, so that is the floor. Every
+/// hostile input below cost the quadratic code well past the margin.
 enum Cost {
     /// How many times the ordinary input's cost a hostile one may take.
     static let margin = 10.0
 
-    /// The hostile run's cost over the ordinary run's, best of three each.
+    /// The hostile run's cost over the ordinary run's.
     static func ratio(hostile: () -> Void, ordinary: () -> Void) -> Double {
-        func best(_ run: () -> Void) -> Double {
-            let clock = ContinuousClock()
-            return (0..<3).map { _ in
-                let elapsed = clock.measure(run).components
-                return Double(elapsed.seconds) * 1000 + Double(elapsed.attoseconds) / 1e15
-            }.min() ?? 0
+        let clock = ContinuousClock()
+        func time(_ run: () -> Void) -> Double {
+            let elapsed = clock.measure(run).components
+            return Double(elapsed.seconds) * 1000 + Double(elapsed.attoseconds) / 1e15
         }
-        return best(hostile) / max(best(ordinary), 1)
+        var bestHostile = Double.infinity
+        var bestOrdinary = Double.infinity
+        for _ in 0..<3 {
+            bestHostile = min(bestHostile, time(hostile))
+            bestOrdinary = min(bestOrdinary, time(ordinary))
+        }
+        return bestHostile / max(bestOrdinary, 1)
     }
 }
 

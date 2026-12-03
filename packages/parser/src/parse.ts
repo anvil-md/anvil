@@ -11,6 +11,7 @@
  * assembly, nothing else.
  */
 import { a11yProblems } from './a11y'
+import { firstOfEach, onlyTheFirst } from './first'
 import { liveProblems } from './live'
 import {
   parseDatum,
@@ -251,25 +252,15 @@ function openBlock(line: string): Cursor {
  * row's repeated value does (live.ts). A Set, not a scan per item: an
  * agent-sized block must stay linear.
  */
-function keepFirst<T>(block: AnvilBlock, items: T[], key: (item: T) => string, said: (key: string) => string): T[] {
-  const seen = new Set<string>()
-  const twice = new Set<string>()
-  const kept = items.filter(item => {
-    const k = key(item)
-    if (seen.has(k)) {
-      twice.add(k)
-      return false
-    }
-    seen.add(k)
-    return true
-  })
-  for (const k of twice) block.warnings.push(said(k))
+function keepFirst<T>(block: AnvilBlock, items: T[], key: (item: T) => string, what: 'row' | 'field' | 'dial'): T[] {
+  const { kept, repeated } = firstOfEach(items, key)
+  for (const k of repeated) block.warnings.push(onlyTheFirst(what, k))
   return kept
 }
 
 function finish(block: AnvilBlock, body: string[]): AnvilBlock {
-  block.fields = keepFirst(block, block.fields, f => f.name, n => `more than one field is named "${n}"; only the first is drawn`)
-  block.options = keepFirst(block, block.options, o => o.value, v => `more than one row answers to "${v}"; only the first is drawn`)
+  block.fields = keepFirst(block, block.fields, f => f.name, 'field')
+  block.options = keepFirst(block, block.options, o => o.value, 'row')
 
   // `subject=` is an alias for the `?` line on a @message, because that is what
   // everyone reaches for first. The `?` line wins when both are present: it is

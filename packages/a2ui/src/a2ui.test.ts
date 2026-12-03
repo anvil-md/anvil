@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 import { liveRows } from '@anvil-md/parser'
-import { countReads, growth, LINEAR_GROWTH } from '../../parser/test/cost'
+import { countReads, growth, LINEAR_GROWTH, timeGrowth } from '../../../test/cost'
 import { A2UIBridge } from './bridge'
 import { a2uiSafe, fieldChecks } from './checks'
 import { toA2UI } from './export'
@@ -212,16 +212,26 @@ describe('live rows (§4.1.2)', () => {
   test('default= is matched against the offered rows in one pass, not a scan per name', () => {
     // A `some` over the offered rows per default made the export quadratic in
     // an agent-sized list, the shape §11's totality rule exists to bound.
-    const reads = (n: number): number => {
+    const live = (n: number) => {
       const names = Array.from({ length: n }, (_, i) => `v${i}`)
       const fence = `@choice id=c select=many max=${n} default=${names.join(',')} query="x.y"\n${names.map(v => `- ${v} | V`).join('\n')}`
+      return { names, fence, rows: liveRows(names.map(value => ({ value, label: 'V' }))).options }
+    }
+    const reads = (n: number): number => {
+      const { names, fence, rows } = live(n)
       let count = 0
-      const offered = liveRows(names.map(value => ({ value, label: 'V' }))).options.map(o => countReads(o, 'value', () => count++))
+      const offered = rows.map(o => countReads(o, 'value', () => count++))
       const { r } = open(fence, { offered: { c: { fn: 'x.y', rows: offered } } })
       expect(r.get('/b0/picked')).toEqual(names)
       return count
     }
     expect(growth(reads, 500)).toBeLessThan(LINEAR_GROWTH)
+    // A scan over the values themselves reads no row, so it is timed.
+    const exported = (n: number) => {
+      const { fence, rows } = live(n)
+      return () => toA2UI(fence, { offered: { c: { fn: 'x.y', rows } } })
+    }
+    expect(timeGrowth(exported, 20_000)).toBeLessThan(LINEAR_GROWTH)
   })
 })
 

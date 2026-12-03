@@ -37,8 +37,8 @@ public struct AnvilLiveRows: Sendable, Hashable {
     /// Past this many rows a human stops scanning. All are still drawn.
     static let warnAt = 12
 
-    /// Read field by field. A row with no value is skipped, a second row with
-    /// the same value is skipped (a stamp names a row by its value), and the
+    /// Read field by field. A row with no value is skipped, a repeated value
+    /// keeps its first row (a stamp names a row by its value), and the
     /// allowlists of SPEC 8.3 still apply where a renderer uses `img` or `swatch`.
     public init(_ result: AnvilJSON) {
         var warnings: [String] = []
@@ -46,7 +46,7 @@ public struct AnvilLiveRows: Sendable, Hashable {
             self.init(options: [], warnings: ["the function did not return a list of rows"])
             return
         }
-        var seen: Set<String> = []
+        var values = AnvilFirstOfEach(.row)
         var options: [AnvilOption] = []
         for item in list {
             guard case let .object(row) = item else {
@@ -60,8 +60,8 @@ public struct AnvilLiveRows: Sendable, Hashable {
                 warnings.append("a row with no value was skipped")
                 continue
             }
-            guard seen.insert(value).inserted else {
-                warnings.append("two rows answer to \"\(value)\"; the second was skipped")
+            if let repeated = values.repeated(value) {
+                warnings.append(contentsOf: repeated)
                 continue
             }
             var attributes: [String: String] = [:]

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { costRatio, countReads, growth, LINEAR_GROWTH, LINEAR_MARGIN } from '../test/cost'
+import { costRatio, countReads, growth, LINEAR_GROWTH, LINEAR_MARGIN, timeGrowth } from '../../../test/cost'
+import { liveRows } from './live'
 import { parseAnvil } from './parse'
 import { type AnvilBlock, chartDomain, chartNumber, chartPct, defaulted, flowGraph, taskProgress } from './types'
 
@@ -88,6 +89,16 @@ describe('parseAnvil', () => {
     expect(b?.options.map(o => `${o.value}:${o.label}`)).toEqual(['a:A', 'b:B'])
     expect(b?.warnings.filter(w => w.includes('"a"'))).toEqual(['more than one row answers to "a"; only the first is drawn'])
     expect(defaulted(b as AnvilBlock)).toEqual(['a'])
+  })
+
+  test('a repeated value is said one way, written or returned by a function, once per value', () => {
+    // One rule, so one sentence: a function's rows said "the second was
+    // skipped" once per repeat while written rows said "only the first is
+    // drawn" once per value.
+    const written = parseAnvil('@choice id=c\n? Q\n- a | A\n- a | Again\n- a | Third').blocks[0]?.warnings
+    const live = liveRows([{ value: 'a' }, { value: 'a' }, { value: 'a' }]).warnings
+    expect(live).toEqual(['more than one row answers to "a"; only the first is drawn'])
+    expect(written).toEqual(live)
   })
 
   test('dial default is clamped into the step range', () => {
@@ -777,13 +788,16 @@ describe('totality contract', () => {
 
   test('default= is matched against the rows in one pass, not one scan per name', () => {
     // 600 KB of default= over as many rows took 11 s: a find per name.
-    const reads = (kind: 'choice' | 'input') => (n: number): number => {
+    const block = (kind: 'choice' | 'input', n: number): AnvilBlock => {
       const names = Array.from({ length: n }, (_, i) => `v${i}`)
       const src =
         kind === 'choice'
           ? `@choice id=c select=many max=${n} default=${names.join(',')}\n${names.map(v => `- ${v} | V`).join('\n')}`
           : `@input id=i default=${names.join(',')}\n${names.map(v => `_ ${v} | bool`).join('\n')}`
-      const b = parseAnvil(src).blocks[0] as AnvilBlock
+      return parseAnvil(src).blocks[0] as AnvilBlock
+    }
+    const reads = (kind: 'choice' | 'input') => (n: number): number => {
+      const b = block(kind, n)
       let count = 0
       const tick = () => count++
       b.options = b.options.map(o => countReads(o, 'value', tick))
@@ -791,8 +805,15 @@ describe('totality contract', () => {
       expect(defaulted(b)).toHaveLength(n)
       return count
     }
-    expect(growth(reads('choice'), 500)).toBeLessThan(LINEAR_GROWTH)
-    expect(growth(reads('input'), 500)).toBeLessThan(LINEAR_GROWTH)
+    for (const kind of ['choice', 'input'] as const) {
+      expect(growth(reads(kind), 500), kind).toBeLessThan(LINEAR_GROWTH)
+      // A scan over the names themselves reads no row, so it is timed.
+      const settle = (n: number) => {
+        const b = block(kind, n)
+        return () => defaulted(b)
+      }
+      expect(timeGrowth(settle, 20_000), kind).toBeLessThan(LINEAR_GROWTH)
+    }
   })
 
   test('a prototype key never reaches a value slot', () => {

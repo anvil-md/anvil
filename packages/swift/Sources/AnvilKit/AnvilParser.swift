@@ -328,23 +328,6 @@ public enum AnvilParser {
         String(line.dropFirst()).trimmingCharacters(in: .whitespaces)
     }
 
-    /// SPEC 11: the first item of each key wins. A field is answered by its
-    /// name and a row by its value, so a second `x` is a control whose answer
-    /// cannot be told from the first's. The repeat is said once per key, as
-    /// the reference says it.
-    private struct FirstOfEach {
-        private var seen: Set<String> = []
-        private var said: Set<String> = []
-
-        /// Nil when `key` is new and the item is kept; otherwise the item is
-        /// dropped, with a warning the first time its key repeats.
-        mutating func repeated(_ key: String, line: Int, said phrase: String) -> [AnvilWarning]? {
-            if seen.insert(key).inserted { return nil }
-            guard said.insert(key).inserted else { return [] }
-            return [AnvilWarning("\(phrase) \"\(key)\"; only the first is drawn", line: line)]
-        }
-    }
-
     // MARK: - builder
 
     private final class Builder {
@@ -362,8 +345,8 @@ public enum AnvilParser {
         private(set) var headerWarnings: [AnvilWarning] = []
         private var options: [AnvilOption] = []
         private var fields: [AnvilDocument.Field] = []
-        private var fieldNames = FirstOfEach()
-        private var rowValues = FirstOfEach()
+        private var fieldNames = AnvilFirstOfEach(.field)
+        private var rowValues = AnvilFirstOfEach(.row)
         private var scales: [AnvilDocument.Scale] = []
         private var tasks: [AnvilDocument.Task] = []
         private var data: [AnvilDatum] = []
@@ -494,9 +477,8 @@ public enum AnvilParser {
                 }
                 // Off a card or board the box is ignored and the row is an
                 // option, so it answers to its value like any other.
-                if resolvedKind?.usesBoxRows != true,
-                   let repeated = rowValues.repeated(ref, line: line, said: "more than one row answers to") {
-                    return warnings + repeated
+                if resolvedKind?.usesBoxRows != true, let repeated = rowValues.repeated(ref) {
+                    return warnings + repeated.map { AnvilWarning($0, line: line) }
                 }
                 let label = cells.cell(1) ?? ref
                 let meta = cells.cell(2)
@@ -526,8 +508,8 @@ public enum AnvilParser {
 
             let all = AnvilParser.cells(text)
             guard let value = all.cell(0) else { return [AnvilWarning("option row with no value", line: line)] }
-            if let repeated = rowValues.repeated(value, line: line, said: "more than one row answers to") {
-                return repeated
+            if let repeated = rowValues.repeated(value) {
+                return repeated.map { AnvilWarning($0, line: line) }
             }
 
             // `- value | Label | hint | img= swatch= font= sample=`. The
@@ -615,8 +597,8 @@ public enum AnvilParser {
             let warnings = (fellBack ? [AnvilWarning("unknown field type \(raw), fell back to text", line: line)] : [])
                 + complaints
 
-            if let repeated = fieldNames.repeated(name, line: line, said: "more than one field is named") {
-                return warnings + repeated
+            if let repeated = fieldNames.repeated(name) {
+                return warnings + repeated.map { AnvilWarning($0, line: line) }
             }
 
             let label = cells.cell(1)

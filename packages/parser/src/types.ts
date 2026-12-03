@@ -10,6 +10,7 @@
  */
 
 import type { FieldChecks } from './checks'
+import { firstOfEach } from './first'
 
 export type AnvilKind =
   | 'choice'
@@ -677,7 +678,9 @@ function settleDefaults(block: AnvilBlock): Settled {
   }
   if (!names.length) return { kept: [], problems: ['default= names no option; nothing is pre-checked'] }
 
-  const rows = firstBy(block.options, o => o.value)
+  // One index, the first row winning as the `find` it replaced did: a `find`
+  // per name made 600 KB of default= over as many rows take 11 s.
+  const rows = firstOfEach(block.options, o => o.value).byKey
   const kept = new Set<string>()
   const problems: string[] = []
   for (const name of names) {
@@ -704,7 +707,7 @@ function settleDefaults(block: AnvilBlock): Settled {
 
 function settleSwitches(block: AnvilBlock, names: string[]): Settled {
   if (!names.length) return { kept: [], problems: ['default= names no field; nothing is switched on'] }
-  const fields = firstBy(block.fields, f => f.name)
+  const fields = firstOfEach(block.fields, f => f.name).byKey
   const kept = new Set<string>()
   const problems: string[] = []
   for (const name of names) {
@@ -715,20 +718,6 @@ function settleSwitches(block: AnvilBlock, names: string[]): Settled {
     else kept.add(name)
   }
   return { kept: block.fields.filter(f => kept.has(f.name)).map(f => f.name), problems }
-}
-
-/**
- * Each item by its key, the FIRST one winning, as the `find` this replaced did.
- * One pass: a `find` per default= name was a scan per name, and 600 KB of
- * default= over as many rows took 11 s.
- */
-function firstBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T> {
-  const out = new Map<string, T>()
-  for (const item of items) {
-    const k = key(item)
-    if (!out.has(k)) out.set(k, item)
-  }
-  return out
 }
 
 /** What is wrong with `default=`, one entry per thing dropped. Empty when every name stood. */

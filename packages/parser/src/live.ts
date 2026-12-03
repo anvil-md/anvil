@@ -21,6 +21,7 @@
  * The authored `-` rows are the FALLBACK: what a host with no such function, a
  * failed call, or a renderer that never heard of live rows shows instead.
  */
+import { firstOfEach, onlyTheFirst } from './first'
 import type { AnvilBlock, AnvilOption } from './types'
 import { attrString } from './types'
 
@@ -130,8 +131,7 @@ export function liveRows(result: unknown): { options: AnvilOption[]; warnings: s
   const warnings: string[] = []
   const list = Array.isArray(result) ? result : []
   if (!Array.isArray(result)) warnings.push('the function did not return a list of rows')
-  const seen = new Set<string>()
-  const options: AnvilOption[] = []
+  const read: AnvilOption[] = []
   for (const item of list) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) {
       warnings.push('a row that is not an object was skipped')
@@ -149,11 +149,6 @@ export function liveRows(result: unknown): { options: AnvilOption[]; warnings: s
       warnings.push('a row with no value was skipped')
       continue
     }
-    if (seen.has(value)) {
-      warnings.push(`two rows answer to "${value}"; the second was skipped`)
-      continue
-    }
-    seen.add(value)
     const opt: AnvilOption = { value, label: get('label')?.trim() || value }
     for (const k of ROW_TEXT) {
       const v = get(k)?.trim()
@@ -165,8 +160,10 @@ export function liveRows(result: unknown): { options: AnvilOption[]; warnings: s
       if (colours.length) opt.swatch = colours
     }
     if (Object.hasOwn(rec, 'danger') && rec.danger === true) opt.danger = true
-    options.push(opt)
+    read.push(opt)
   }
+  const { kept: options, repeated } = firstOfEach(read, o => o.value)
+  for (const value of repeated) warnings.push(onlyTheFirst('row', value))
   if (options.length > LIVE_ROW_WARN) {
     warnings.push(`${options.length} live rows is past the point a human scans; all are shown`)
   }
