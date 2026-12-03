@@ -14,7 +14,7 @@ takes down far more than the block.
 | unknown `@kind` | render as a warned `@note`, keep raw text |
 | unknown leading sigil | treat as prose, append to the prompt |
 | line before any `@` | implicit `@note` |
-| duplicate `id` in one doc | second gets a suffix, warn |
+| duplicate `id` in one doc | kept as written: the parser reads each block alone and never renames an id. `anvil-lint` reports it as an error (`no-duplicate-id`). A host keeps the first answer to an id (§7.3), so a later block reusing it shows that answer and cannot be answered |
 | two `@input` fields with one name, two `@scale` dials with one name, or two `@choice`/`@gallery` rows with one value | the first is drawn, the rest are not, warn |
 | `-` option rows on a block that draws none (`@note`, `@input`, `@scale`, `@message`) | parsed, not drawn, warn once per block |
 | missing `id` | derive from content (see below) |
