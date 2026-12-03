@@ -1,5 +1,6 @@
 /**
- * Bounded-work checks for the parser's tests. Outside src/, so it never ships.
+ * Bounded-work checks for the tests of the parser and the packages built on it.
+ * Outside src/, so it never ships.
  *
  * Quadratic work hides in two places, and each gets the check it allows:
  *

@@ -184,8 +184,10 @@ class Build {
     if (images && rows.some(r => r.img)) this.warn(b, 'select=many shows labels only; the ChoicePicker draws no images')
     const path = `/${s}/picked`
     // §4.1.3: the picker starts from what arrived checked, matched against the
-    // rows actually offered, exactly as the stamp will compare them.
-    this.data[s] = { picked: defaulted(b).filter(v => rows.some(r => r.value === v)) }
+    // rows actually offered, exactly as the stamp will compare them. One index,
+    // not a scan of the rows per default: both lists are the agent's length.
+    const offered = new Set(rows.map(r => r.value))
+    this.data[s] = { picked: defaulted(b).filter(v => offered.has(v)) }
     const picker = this.add({
       id: `${s}_pick`,
       component: 'ChoicePicker',
