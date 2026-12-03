@@ -188,6 +188,9 @@ public enum AnvilParser {
         /// are always the innermost, so a count holds what a stack would, and
         /// each `@end` closes one of them before it closes a real container.
         var flattened = 0
+        /// Whether the innermost real container has had its flattening said.
+        /// A real container closing resets it, as the reference's does.
+        var warnedFlat = false
         /// True from a container's header to the next header or `@end`: the
         /// lines straight under the header are the container's own (`?` is
         /// its label). Anywhere else a line with no block open is a note.
@@ -220,6 +223,7 @@ public enum AnvilParser {
         func closeContainer() {
             closeCurrent()
             guard let finished = containers.popLast()?.build() else { return }
+            warnedFlat = false
             if containers.isEmpty { blocks.append(finished) } else { containers[containers.count - 1].children.append(finished) }
         }
 
@@ -287,10 +291,15 @@ public enum AnvilParser {
                     if containers.count >= Self.maxLayoutDepth {
                         // SPEC 4.14: two deep is the cap. A third is flattened
                         // into the one already open rather than parsed into a
-                        // depth no renderer can draw.
-                        warnings.append(
-                            AnvilWarning("layout past two deep was flattened", line: lineNumber)
-                        )
+                        // depth no renderer can draw. Said once per container
+                        // it happens under, as the reference says it.
+                        if !warnedFlat {
+                            warnings.append(AnvilWarning(
+                                "layout nests \(Self.maxLayoutDepth) deep at most; deeper containers are flattened",
+                                line: lineNumber
+                            ))
+                            warnedFlat = true
+                        }
                         flattened += 1
                         containerIsCursor = false
                     } else {

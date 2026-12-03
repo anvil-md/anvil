@@ -747,6 +747,20 @@
       }
     },
     {
+      "id": "layout-flattening-warns-once-per-parent",
+      "spec": "4.14",
+      "title": "flattening is said once per container it happens under, however many levels it swallows",
+      "source": "@grid\n@stack\n@grid\n@end\n@grid\n@end\n@end\n@stack\n@grid\n@end\n@end\n@end",
+      "expect": {
+        "topLevelKinds": ["grid"],
+        "maxDepth": 2,
+        "warnings": [
+          "layout nests 2 deep at most; deeper containers are flattened",
+          "layout nests 2 deep at most; deeper containers are flattened"
+        ]
+      }
+    },
+    {
       "id": "layout-rows-are-not-silently-eaten",
       "spec": "4.14",
       "title": "a container holds blocks; anything else says so",

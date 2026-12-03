@@ -103,7 +103,7 @@ export interface CaseExpectation {
   tree?: TreeExpectation[]
   /** Deepest container nesting the parser is allowed to produce. */
   maxDepth?: number
-  /** Exact: every block's warnings, flattened, must be empty. */
+  /** Exact: every block's warnings, flattened in document order, are exactly these. */
   warnings?: string[]
   /** Each entry must appear as a substring of some warning somewhere. */
   warningsContain?: string[]
