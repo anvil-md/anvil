@@ -1895,6 +1895,34 @@ The composer never goes away. A human who ignores a block and types prose has
 answered it. **Design every block so that "never answered" is survivable** --
 most of them will not be. That is what `@void` is for.
 
+### 6.5 Refused answers
+
+An answer is untrusted input (§8.1). Whatever writes the stamp checks it against
+the block and refuses what the block could never have produced, with one of
+these codes. Every implementation uses the same codes and checks in this order,
+so the same bad answer is refused for the same reason everywhere. A refusal is
+matched by its **code**; the sentence beside it is for people and may change.
+
+| Code | Refused when |
+|---|---|
+| `streaming` | the block is from a fence still arriving (§5) |
+| `noId` | the block has no id: a `@grid` or `@stack`, or the note a stray `@end` becomes |
+| `wrongKind` | the answer is for another kind of block: rows picked on a block with none (only `@choice` and `@gallery` have them), fields on anything but an `@input`, dials on anything but a `@scale` |
+| `notQueried` | rows were offered by a function other than the block's `query=`, or the block has no `query=` (§4.1.2) |
+| `pickedTwice` | the same row was picked twice |
+| `notOffered` | a picked value is not one of the rows shown: the written ones, or the offered ones when rows were offered |
+| `wrongCount` | `select=one` got other than exactly one pick |
+| `outOfRange` | `select=many` got fewer picks than `min=` (default 1) or more than `max=` (default: every row) |
+| `notAField` | a field the `@input` does not have |
+| `failsCheck` | a field's value, or the empty value of a field left out, fails its own check (§4.3.1) |
+| `notADial` | a dial the `@scale` does not have |
+| `notANotch` | a notch outside 1..`steps`, or not a whole number |
+
+The checks run top to bottom: `streaming`, then `noId`, then `wrongKind`, then
+the codes for the answer's own kind in table order. Where several names are
+wrong at once (two stray fields), which one the sentence names is not part of
+the contract; the code is. The conformance corpus pins every code (§14).
+
 ---
 
 ## 7. Stamp lifecycle

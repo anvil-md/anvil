@@ -57,7 +57,29 @@ export interface StampOptions {
   offered?: { fn: string; rows: AnvilOption[] }
 }
 
-export type StampResult = { ok: true; stamp: AnvilStamp } | { ok: false; refused: string }
+/**
+ * Why an answer was refused, as a stable code (§6.5). Every port refuses with
+ * the same codes in the same order, and the corpus matches on the code: the
+ * `refused` sentence beside it is for people and may be reworded.
+ */
+export const STAMP_REFUSALS = [
+  'streaming',
+  'noId',
+  'wrongKind',
+  'notQueried',
+  'pickedTwice',
+  'notOffered',
+  'wrongCount',
+  'outOfRange',
+  'notAField',
+  'failsCheck',
+  'notADial',
+  'notANotch',
+] as const
+
+export type StampRefusal = (typeof STAMP_REFUSALS)[number]
+
+export type StampResult = { ok: true; stamp: AnvilStamp } | { ok: false; refused: string; code: StampRefusal }
 
 /** §7.6: a secret is replaced in the record, the receipt and the tag. */
 export const STAMP_MASK = '••••••'
@@ -68,9 +90,9 @@ const PICKED = new Set(['choice', 'gallery'])
 export function stampAnswer(block: AnvilBlock, answer: AnvilAnswer, opts: StampOptions = {}): StampResult {
   // §5, §14.4: a block answered before its last row arrived is a question
   // nobody finished reading.
-  if (block.partial) return { ok: false, refused: 'the fence is still streaming; nothing can be answered yet' }
+  if (block.partial) return { ok: false, ...refuse('streaming', 'the fence is still streaming; nothing can be answered yet') }
   const made = payload(block, answer, opts)
-  if ('refused' in made) return { ok: false, refused: made.refused }
+  if ('refused' in made) return { ok: false, ...made }
   const tail: StampAttr[] = []
   if (opts.at) tail.push(['at', opts.at])
   if (opts.by) tail.push(['by', opts.by])
@@ -80,21 +102,26 @@ export function stampAnswer(block: AnvilBlock, answer: AnvilAnswer, opts: StampO
   }
 }
 
-type Made = { attrs: StampAttr[]; children: StampChild[]; body: string } | { refused: string }
+type Refused = { refused: string; code: StampRefusal }
+type Made = { attrs: StampAttr[]; children: StampChild[]; body: string } | Refused
+
+function refuse(code: StampRefusal, refused: string): Refused {
+  return { refused, code }
+}
 
 function payload(block: AnvilBlock, answer: AnvilAnswer, opts: StampOptions): Made {
-  if (!block.id) return { refused: 'a block with no id cannot stamp' }
+  if (!block.id) return refuse('noId', 'a block with no id cannot stamp')
   if (answer.kind === 'pick') return pick(block, answer.values, opts)
   if (answer.kind === 'input') return input(block, answer.fields)
   return scale(block, answer.values)
 }
 
 function pick(block: AnvilBlock, values: string[], opts: StampOptions): Made {
-  if (!PICKED.has(block.kind)) return { refused: `@${block.kind} has no rows to pick` }
+  if (!PICKED.has(block.kind)) return refuse('wrongKind', `@${block.kind} has no rows to pick`)
   // The stamp writes query= as the rows' source: only the function the agent
   // asked for can have offered them, and a block with no query= was offered none.
   if (opts.offered && liveSource(block)?.fn !== opts.offered.fn) {
-    return { refused: `"${opts.offered.fn}" is not this block's query=` }
+    return refuse('notQueried', `"${opts.offered.fn}" is not this block's query=`)
   }
   // One row per value, the first winning, as the parser holds written rows to:
   // offered rows come from the host and are untrusted (§8.1), and two rows
@@ -104,18 +131,18 @@ function pick(block: AnvilBlock, values: string[], opts: StampOptions): Made {
   // answer is untrusted, and twenty thousand picks took 1.1 s.
   const offered = new Set(rows.map(r => r.value))
   const chosen = new Set(values)
-  if (chosen.size !== values.length) return { refused: 'the same row was picked twice' }
+  if (chosen.size !== values.length) return refuse('pickedTwice', 'the same row was picked twice')
   const unknown = values.find(v => !offered.has(v))
-  if (unknown !== undefined) return { refused: `"${unknown}" was not one of the rows offered` }
+  if (unknown !== undefined) return refuse('notOffered', `"${unknown}" was not one of the rows offered`)
   // Row order, not click order: the same answer is the same stamp.
   const picked = rows.filter(r => chosen.has(r.value))
   const many = isMulti(block)
-  if (!many && picked.length !== 1) return { refused: 'select=one takes exactly one row' }
+  if (!many && picked.length !== 1) return refuse('wrongCount', 'select=one takes exactly one row')
   if (many) {
     const min = attrNumber(block, 'min', 1)
     const max = attrNumber(block, 'max', rows.length)
-    if (picked.length < min) return { refused: `at least ${min} rows must be picked` }
-    if (picked.length > max) return { refused: `at most ${max} rows can be picked` }
+    if (picked.length < min) return refuse('outOfRange', `at least ${min} rows must be picked`)
+    if (picked.length > max) return refuse('outOfRange', `at most ${max} rows can be picked`)
   }
 
   const labels = picked.map(r => r.label)
@@ -179,10 +206,10 @@ function offeredChild(row: AnvilOption): StampChild {
 }
 
 function input(block: AnvilBlock, fields: Record<string, string>): Made {
-  if (block.kind !== 'input') return { refused: `@${block.kind} has no fields` }
+  if (block.kind !== 'input') return refuse('wrongKind', `@${block.kind} has no fields`)
   const names = new Set(block.fields.map(f => f.name))
   const stray = Object.keys(fields).find(name => !names.has(name))
-  if (stray !== undefined) return { refused: `"${stray}" is not a field of this block` }
+  if (stray !== undefined) return refuse('notAField', `"${stray}" is not a field of this block`)
   const preset = new Set(defaulted(block))
   const children: StampChild[] = []
   const on: string[] = []
@@ -192,7 +219,7 @@ function input(block: AnvilBlock, fields: Record<string, string>): Made {
     const given = Object.hasOwn(fields, f.name)
     const value = given ? String(fields[f.name] ?? '') : preset.has(f.name) ? 'true' : ''
     const verdict = checkField(f, value)
-    if (!verdict.ok) return { refused: `${f.name}: ${verdict.error ?? verdict.reason}` }
+    if (!verdict.ok) return refuse('failsCheck', `${f.name}: ${verdict.error ?? verdict.reason}`)
     if (f.type === 'bool' && value === 'true') on.push(f.name)
     // Block order, and an empty field is not part of the answer.
     if (value === '') continue
@@ -205,17 +232,17 @@ function input(block: AnvilBlock, fields: Record<string, string>): Made {
 }
 
 function scale(block: AnvilBlock, values: Record<string, number>): Made {
-  if (block.kind !== 'scale') return { refused: `@${block.kind} has no dials` }
+  if (block.kind !== 'scale') return refuse('wrongKind', `@${block.kind} has no dials`)
   const names = new Set(block.dials.map(d => d.name))
   const stray = Object.keys(values).find(name => !names.has(name))
-  if (stray !== undefined) return { refused: `"${stray}" is not a dial of this block` }
+  if (stray !== undefined) return refuse('notADial', `"${stray}" is not a dial of this block`)
   const steps = attrNumber(block, 'steps', 5)
   const children: StampChild[] = []
   const said: string[] = []
   for (const d of block.dials) {
     const notch = Object.hasOwn(values, d.name) ? values[d.name] : d.value
     if (!Number.isInteger(notch) || (notch as number) < 1 || (notch as number) > steps) {
-      return { refused: `${d.name}: ${notch} is not a notch from 1 to ${steps}` }
+      return refuse('notANotch', `${d.name}: ${notch} is not a notch from 1 to ${steps}`)
     }
     const n = notch as number
     children.push({

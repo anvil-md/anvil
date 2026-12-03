@@ -7,7 +7,7 @@ import { describe, expect, test } from 'bun:test'
 import { countReads, countScans, growth, LINEAR_GROWTH } from '../../../test/cost'
 import { liveRows } from './live'
 import { parseAnvil } from './parse'
-import { type AnvilAnswer, type StampOptions, stampAnswer, stampXml } from './stamp'
+import { type AnvilAnswer, STAMP_REFUSALS, type StampOptions, stampAnswer, stampXml } from './stamp'
 import type { AnvilBlock } from './types'
 
 function block(fence: string): AnvilBlock {
@@ -252,9 +252,9 @@ describe('an answer the block could not have produced is refused', () => {
     // its last row arrived is a question nobody finished reading.
     const streaming = 'the fence is still streaming; nothing can be answered yet'
     const open = parseAnvil(KIND, { partial: true }).blocks[0] as AnvilBlock
-    expect(stampAnswer(open, { kind: 'pick', values: ['site'] })).toEqual({ ok: false, refused: streaming })
+    expect(stampAnswer(open, { kind: 'pick', values: ['site'] })).toEqual({ ok: false, refused: streaming, code: 'streaming' })
     const nested = parseAnvil(`@grid\n${KIND}`, { partial: true }).blocks[0]?.children[0] as AnvilBlock
-    expect(stampAnswer(nested, { kind: 'pick', values: ['site'] })).toEqual({ ok: false, refused: streaming })
+    expect(stampAnswer(nested, { kind: 'pick', values: ['site'] })).toEqual({ ok: false, refused: streaming, code: 'streaming' })
     expect(stampAnswer(block(KIND), { kind: 'pick', values: ['site'] }).ok).toBe(true)
   })
 
@@ -316,5 +316,35 @@ describe('an answer the block could not have produced is refused', () => {
   test('an answer of the wrong shape for the block', () => {
     expect(refused(KIND, { kind: 'scale', values: {} })).toContain('no dials')
     expect(refused(TONE, { kind: 'pick', values: ['x'] })).toContain('no rows to pick')
+  })
+
+  test('every refusal carries the stable code a port matches on, never its wording (§6.5)', () => {
+    const code = (b: AnvilBlock | undefined, answer: AnvilAnswer, opts?: StampOptions): string => {
+      const r = stampAnswer(b as AnvilBlock, answer, opts)
+      return r.ok ? 'stamped' : r.code
+    }
+    const rows = liveRows([{ value: '1000', label: '10:00' }]).options
+    const pick = (...values: string[]): AnvilAnswer => ({ kind: 'pick', values })
+    const cases: [string, AnvilBlock | undefined, AnvilAnswer, StampOptions?][] = [
+      ['streaming', parseAnvil(KIND, { partial: true }).blocks[0], pick('site')],
+      ['noId', parseAnvil(`@grid\n${KIND}\n@end`).blocks[0], pick('site')],
+      ['wrongKind', block(TONE), pick('x')],
+      ['wrongKind', block(KIND), { kind: 'input', fields: {} }],
+      ['wrongKind', block(KIND), { kind: 'scale', values: {} }],
+      ['notQueried', block(SLOT), pick('1000'), { offered: { fn: 'mail.send', rows } }],
+      ['pickedTwice', block(MOOD), pick('ed', 'ed')],
+      ['notOffered', block(KIND), pick('admin')],
+      ['wrongCount', block(KIND), pick('site', 'product')],
+      ['wrongCount', block(KIND), pick()],
+      ['outOfRange', block(MOOD), pick('ed', 'sw', 'br')],
+      ['outOfRange', block(MOOD), pick()],
+      ['notAField', block(COMPANY), { kind: 'input', fields: { legal: 'Acme', admin: 'yes' } }],
+      ['failsCheck', block(COMPANY), { kind: 'input', fields: { legal: '' } }],
+      ['notADial', block(TONE), { kind: 'scale', values: { volume: 2 } }],
+      ['notANotch', block(TONE), { kind: 'scale', values: { formal: 6 } }],
+    ]
+    for (const [want, b, answer, opts] of cases) expect(code(b, answer, opts), want).toBe(want)
+    const codes: string[] = [...STAMP_REFUSALS]
+    expect(codes.sort()).toEqual([...new Set(cases.map(c => c[0]))].sort())
   })
 })
