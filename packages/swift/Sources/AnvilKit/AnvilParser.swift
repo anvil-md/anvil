@@ -813,17 +813,21 @@ public enum AnvilParser {
             // truth, and the rows win.
             if let sugar = attributes["values"]?.text {
                 if data.isEmpty {
-                    for (index, cell) in sugar.jsSplit(",").filter({ !$0.jsTrimmed.isEmpty }).enumerated() {
-                        let raw = cell.jsTrimmed
-                        guard let value = AnvilParser.chartValue(raw) else { continue }
+                    for raw in sugar.jsSplit(",").map(\.jsTrimmed) where !raw.isEmpty {
+                        // SPEC 11: an entry that is no number is said, never
+                        // skipped in silence.
+                        guard let value = AnvilParser.chartValue(raw) else {
+                            warnings.append(AnvilWarning("values= entry \"\(raw)\" is not a number; skipped", line: line))
+                            continue
+                        }
                         // No label: a values= series has none, and inventing an ordinal
                         // would be drawing something that is not there.
-                        data.append(AnvilDatum(index: index, label: "", value: value, raw: raw))
+                        data.append(AnvilDatum(index: data.count, label: "", value: value, raw: raw))
                     }
                 } else {
-                    warnings.append(
-                        AnvilWarning("values= is ignored because the rows are the data", line: line)
-                    )
+                    warnings.append(AnvilWarning(
+                        "values= is ignored when the block has - rows; the rows are the data", line: line
+                    ))
                 }
             }
 

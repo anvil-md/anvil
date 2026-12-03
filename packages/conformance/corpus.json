@@ -1075,6 +1075,22 @@
       }
     },
     {
+      "id": "chart-values-says-what-it-skipped-and-why-rows-win",
+      "spec": "4.16.4",
+      "title": "a values= entry that is no number is skipped and said, never dropped in silence; beside rows, values= is said to lose to them",
+      "source": "@chart id=c values=3,x,5\n? C\n@chart id=d values=1,2\n? D\n- a | 3",
+      "expect": {
+        "blocks": [
+          { "kind": "chart", "dataValues": [3, 5] },
+          { "kind": "chart", "dataValues": [3] }
+        ],
+        "warnings": [
+          "values= entry \"x\" is not a number; skipped",
+          "values= is ignored when the block has - rows; the rows are the data"
+        ]
+      }
+    },
+    {
       "id": "chart-series-is-readable-without-the-picture",
       "spec": "4.16.1",
       "title": "a line carries every value in text, because the shape is aria-hidden",
