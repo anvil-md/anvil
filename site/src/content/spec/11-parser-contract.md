@@ -13,7 +13,7 @@ takes down far more than the block.
 |---|---|
 | unknown `@kind` | render as a warned `@note`, keep raw text |
 | unknown leading sigil | treat as prose, append to the prompt |
-| line before any `@` | implicit `@note` |
+| a line with no block open (before any `@`, after an `@end`, under a flattened container) | implicit `@note`, placed where the next block lands |
 | duplicate `id` in one doc | kept as written: the parser reads each block alone and never renames an id. `anvil-lint` reports it as an error (`no-duplicate-id`). A host keeps the first answer to an id (§7.3), so a later block reusing it shows that answer and cannot be answered |
 | two `@input` fields with one name | the first is kept and every later one dropped, with one warning naming it: `more than one field is named "x"; only the first is drawn` |
 | two `@scale` dials with one name | the first is kept and every later one dropped, with one warning naming it: `more than one dial is named "x"; only the first is drawn` |

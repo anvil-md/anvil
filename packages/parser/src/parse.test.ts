@@ -383,6 +383,12 @@ describe('layout', () => {
     expect(doc.blocks[0]?.children.map(c => c.kind)).toEqual(['stack', 'card'])
   })
 
+  test('a line under a flattened container is a note where the next block lands (§11)', () => {
+    const [grid] = parseAnvil('@grid\n@stack\n@grid\n? Deep\n@end\n@end\n@end').blocks
+    const stack = grid?.children[0]
+    expect(stack?.children.map(c => [c.kind, c.prompt])).toEqual([['note', 'Deep']])
+  })
+
   test('an unclosed container closes at the fence, the same as an unclosed ~~~', () => {
     const doc = parseAnvil('@grid cols=2\n@card id=a\n? A', { partial: true })
     expect(doc.blocks).toHaveLength(1)

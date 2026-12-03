@@ -52,6 +52,15 @@ struct ParserRowTests {
         ])
     }
 
+    /// SPEC 11's third case of a line with no block open, beside the corpus's
+    /// two: the top-level tree the corpus pins cannot reach this deep.
+    @Test("SPEC 11: a line under a flattened container is a note where the next block lands")
+    func lineUnderAFlattenedContainerIsANote() throws {
+        let grid = try #require(AnvilParser.parse("@grid\n@stack\n@grid\n? Deep\n@end\n@end\n@end").blocks.first)
+        let stack = try #require(grid.children.first)
+        #expect(stack.children.map { [$0.kind, $0.prompt] } == [["note", "Deep"]])
+    }
+
     /// SPEC 4.12: AnvilKit read a card row with no box as an option no card
     /// draws, and the repeat check then dropped the second `- a` row too.
     @Test("SPEC 4.12: a card or board row with no box is a todo task, said once per row")
