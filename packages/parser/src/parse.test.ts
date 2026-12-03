@@ -91,6 +91,21 @@ describe('parseAnvil', () => {
     expect(defaulted(b as AnvilBlock)).toEqual(['a'])
   })
 
+  test('- rows on a kind that draws none are said, and never warned about as repeats', () => {
+    // Parsed into options no renderer of these kinds draws: dropped without a
+    // word (§11), while the repeat check warned about rows nobody would see.
+    const rows = Array.from({ length: 13 }, (_, i) => `- v${i % 12} | V`).join('\n')
+    for (const kind of ['note', 'input', 'scale', 'message'] as const) {
+      const [b] = parseAnvil(`@${kind} id=k\n? Q\n${rows}`).blocks
+      const said = b?.warnings.filter(w => w.includes('rows') || w.includes('options'))
+      expect(said, kind).toEqual([`- rows are not drawn on @${kind}`])
+    }
+    for (const kind of ['choice', 'gallery'] as const) {
+      const [b] = parseAnvil(`@${kind} id=k\n? Q\n- a | A\n- b | B`).blocks
+      expect(b?.warnings.filter(w => w.startsWith('- rows')), kind).toEqual([])
+    }
+  })
+
   test('a dial name used twice keeps the first dial and says so, once per name', () => {
     // A stamp names a dial by its name: two dials called `x` were both drawn,
     // and the stamp wrote <dial name="x"> twice with one setting lost.

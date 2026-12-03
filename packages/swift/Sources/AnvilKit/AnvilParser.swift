@@ -197,6 +197,7 @@ public enum AnvilParser {
             warnings.append(contentsOf: builder.finishChart(line: builder.headerLine))
             warnings.append(contentsOf: builder.statusWarnings(line: builder.headerLine))
             warnings.append(contentsOf: builder.flowWarnings(line: builder.headerLine))
+            warnings.append(contentsOf: builder.rowWarnings())
             warnings.append(contentsOf: builder.recommendWarnings(line: builder.headerLine))
             warnings.append(contentsOf: builder.defaultWarnings(line: builder.headerLine))
             warnings.append(contentsOf: builder.liveWarnings(line: builder.headerLine))
@@ -368,6 +369,8 @@ public enum AnvilParser {
         private var fieldNames = AnvilFirstOfEach(.field)
         private var dialNames = AnvilFirstOfEach(.dial)
         private var rowValues = AnvilFirstOfEach(.row)
+        /// The first `-` row read into an option on a kind that draws none.
+        private var undrawnRow: Int?
         private var scales: [AnvilDocument.Scale] = []
         private var tasks: [AnvilDocument.Task] = []
         private var data: [AnvilDatum] = []
@@ -498,8 +501,8 @@ public enum AnvilParser {
                 }
                 // Off a card or board the box is ignored and the row is an
                 // option, so it answers to its value like any other.
-                if resolvedKind?.usesBoxRows != true, let repeated = rowValues.repeated(ref) {
-                    return warnings + repeated.map { AnvilWarning($0, line: line) }
+                if resolvedKind?.usesBoxRows != true {
+                    if let repeated = option(ref, line: line) { return warnings + repeated }
                 }
                 let label = cells.cell(1) ?? ref
                 let meta = cells.cell(2)
@@ -529,9 +532,7 @@ public enum AnvilParser {
 
             let all = AnvilParser.cells(text)
             guard let value = all.cell(0) else { return [AnvilWarning("option row with no value", line: line)] }
-            if let repeated = rowValues.repeated(value) {
-                return repeated.map { AnvilWarning($0, line: line) }
-            }
+            if let repeated = option(value, line: line) { return repeated }
 
             // `- value | Label | hint | img= swatch= font= sample=`. The
             // key=value cells are unordered and never positional: read as the
@@ -550,6 +551,24 @@ public enum AnvilParser {
                 )
             )
             return []
+        }
+
+        /// A row about to be read as an option. Where options are drawn it
+        /// answers to its value, and a repeat is refused with the warnings
+        /// returned; anywhere else nothing is checked, because a repeat
+        /// nobody sees is noise, and the block is marked for `rowWarnings`.
+        private func option(_ value: String, line: Int) -> [AnvilWarning]? {
+            guard resolvedKind?.drawsOptionRows == true else {
+                if undrawnRow == nil { undrawnRow = line }
+                return nil
+            }
+            return rowValues.repeated(value).map { $0.map { AnvilWarning($0, line: line) } }
+        }
+
+        /// SPEC 11: parsed into options and drawn by nothing is a silent drop.
+        func rowWarnings() -> [AnvilWarning] {
+            guard let line = undrawnRow else { return [] }
+            return [AnvilWarning("- rows are not drawn on @\(kind)", line: line)]
         }
 
         /// `>` is prose, or the DETAIL of the task row above it.

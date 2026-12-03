@@ -356,6 +356,8 @@ export const RULES: Rule[] = [
     about: 'Past about six options the real answer is an @input.',
     run(blocks, report) {
       for (const b of blocks) {
+        // Only where they are drawn; elsewhere the parser already says so.
+        if (b.kind !== 'choice' && b.kind !== 'gallery') continue
         const cap = b.kind === 'gallery' ? 8 : 6
         if (b.options.length <= cap) continue
         report(b, `${b.options.length} options is past the ${cap} a human scans in one pass`)

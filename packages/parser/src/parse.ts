@@ -53,6 +53,11 @@ const WRAPPED_HEADER = /^[A-Za-z_][\w-]*=/
 /** The kinds whose `-` rows are tasks rather than options. */
 const TASK_KINDS = new Set<AnvilKind>(['card', 'board'])
 
+/** The kinds that draw a `-` row as an option. Card, board, chart and flow
+ *  read theirs as tasks, data and nodes; everywhere else it would be parsed
+ *  into options and dropped. */
+const OPTION_KINDS = new Set<AnvilKind>(['choice', 'gallery'])
+
 /** The kinds that draw a `+` row. Everywhere else it would be parsed and dropped. */
 const META_KINDS = new Set<AnvilKind>(['card', 'board', 'message', 'chart', 'flow'])
 
@@ -261,7 +266,9 @@ function keepFirst<T>(block: AnvilBlock, items: T[], key: (item: T) => string, w
 function finish(block: AnvilBlock, body: string[]): AnvilBlock {
   block.fields = keepFirst(block, block.fields, f => f.name, 'field')
   block.dials = keepFirst(block, block.dials, d => d.name, 'dial')
-  block.options = keepFirst(block, block.options, o => o.value, 'row')
+  // Only where the rows are drawn: a warning about a repeat nobody sees is noise.
+  const options = OPTION_KINDS.has(block.kind)
+  if (options) block.options = keepFirst(block, block.options, o => o.value, 'row')
 
   // `subject=` is an alias for the `?` line on a @message, because that is what
   // everyone reaches for first. The `?` line wins when both are present: it is
@@ -331,7 +338,7 @@ function finish(block: AnvilBlock, body: string[]): AnvilBlock {
   } else {
     block.id = deriveId(block.kind, body.join('\n'))
   }
-  if (block.options.length > 12) {
+  if (options && block.options.length > 12) {
     block.warnings.push(`${block.options.length} options is past the point a human scans; use @input`)
   }
   // An authored status that argues with the rows loses to them, loudly.
@@ -343,6 +350,7 @@ function finish(block: AnvilBlock, body: string[]): AnvilBlock {
   if (rec) block.warnings.push(rec)
   block.warnings.push(...defaultProblems(block))
   // Parsed-but-never-drawn is the silent drop §11 forbids.
+  if (block.options.length && !options) block.warnings.push(`- rows are not drawn on @${block.kind}`)
   if (block.meta.length && !META_KINDS.has(block.kind)) {
     block.warnings.push(`+ rows are only drawn on @card, @board and @message, not @${block.kind}`)
   }

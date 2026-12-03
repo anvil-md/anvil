@@ -74,6 +74,13 @@
       }
     },
     {
+      "id": "dash-rows-on-a-note-are-said",
+      "spec": "11",
+      "title": "- rows on a kind that draws none are said, not dropped in silence",
+      "source": "@note id=n\n> Hello\n- a | A\n- b | B",
+      "expect": { "warningsContain": ["- rows are not drawn on @note"] }
+    },
+    {
       "id": "scale-dial-named-twice",
       "spec": "11",
       "title": "two dials with one name: the first is drawn, the rest are not, and it says so",
@@ -749,7 +756,7 @@
         "topLevelKinds": ["stack"],
         "blocks": [{ "kind": "stack", "prompt": "" }],
         "tree": [{ "kind": "stack", "children": ["", "a221f280b"] }],
-        "warnings": []
+        "warningsContain": ["- rows are not drawn on @note"]
       }
     },
     {

@@ -247,11 +247,17 @@ describe('SPEC.md examples', () => {
     // having a linter. (This caught `danger-needs-a-phrase` firing on §4.1's
     // own `- !scrap` row, which turned out to be the rule, not the example.)
     const report = lintMarkdown(src, 'SPEC.md')
-    const real = report.fences.flatMap(f =>
-      f.result.diagnostics.filter(
-        d => !(d.rule === 'parse-warning' && UNIMPLEMENTED.some(k => d.message === `unknown block "@${k}"`)),
-      ),
-    )
+    // A block the reference does not implement yet degrades to a warned note,
+    // and what that note then says about its body (`- rows are not drawn on
+    // @note` under @order's rows) is the same documented gap, not a new one.
+    const real = report.fences.flatMap(f => {
+      const degraded = new Set(
+        f.result.diagnostics
+          .filter(d => d.rule === 'parse-warning' && UNIMPLEMENTED.some(k => d.message === `unknown block "@${k}"`))
+          .map(d => d.block),
+      )
+      return f.result.diagnostics.filter(d => !(d.rule === 'parse-warning' && degraded.has(d.block)))
+    })
     expect(real.map(d => `${d.rule}: ${d.message}`)).toEqual([])
   })
 

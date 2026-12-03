@@ -25,6 +25,14 @@ public enum AnvilKind: String, CaseIterable, Sendable {
     public var usesBoxRows: Bool {
         self == .card || self == .board || self == .flow
     }
+
+    /// Which kinds draw a `- value | Label` row as an option (SPEC 3.1, 4.18).
+    /// Card, board, chart and flow read theirs as tasks, data and nodes;
+    /// anywhere else the row is parsed and drawn by nothing, which SPEC 11
+    /// says out loud.
+    var drawsOptionRows: Bool {
+        self == .choice || self == .gallery || self == .order || self == .connect
+    }
 }
 
 /// The control an `@input` field row asks for.

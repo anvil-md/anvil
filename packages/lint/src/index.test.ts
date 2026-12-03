@@ -279,6 +279,8 @@ describe('info', () => {
     // A gallery earns two more, because a card is faster to scan than a row.
     const gallery = `@gallery id=g\n? Q\n${Array.from({ length: 7 }, (_, i) => `- o${i} | O${i}`).join('\n')}`
     expect(rules(gallery)).not.toContain('too-many-options')
+    // Rows a @note never draws are not a list anyone has to scan.
+    expect(rules(many.replace('@choice', '@note'))).not.toContain('too-many-options')
   })
 })
 
