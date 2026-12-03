@@ -81,16 +81,17 @@ pub(crate) fn task_row(state: TaskState, rest: &str, block: &mut Block) {
 /// end of its meta cell, after an EXPLICIT separator. With a space as the
 /// separator, `due 24/12` scored twelve of twelve and drew the card done.
 /// Returns where the separator ends, and the count.
+///
+/// The leftmost match wins, and at the start `^` is tried before a separator.
+/// Every start inside a run of spaces reaches the same separator, so the
+/// separators are walked rather than the starts: per start was quadratic in
+/// the run.
 fn rollup_at_end(meta: &str) -> Option<(usize, Rollup)> {
-    // The leftmost match wins, and at the start `^` is tried before a separator.
     if let Some(count) = count_to_end(meta) {
         return Some((0, count));
     }
-    meta.char_indices().find_map(|(start, _)| {
-        let after = meta[start..]
-            .trim_start_matches(js::is_space)
-            .strip_prefix(['·', ','])?
-            .trim_start_matches(js::is_space);
+    meta.match_indices(['·', ',']).find_map(|(at, sep)| {
+        let after = meta[at + sep.len()..].trim_start_matches(js::is_space);
         count_to_end(after).map(|count| (meta.len() - after.len(), count))
     })
 }
@@ -234,6 +235,11 @@ mod tests {
         assert_eq!(roll("Kit · 6/6"), Some(("Kit · ".to_owned(), 6, 6)));
         assert_eq!(roll("a,b, 3/4"), Some(("a,b, ".to_owned(), 3, 4)));
         assert_eq!(roll(",1/2"), Some((",".to_owned(), 1, 2)));
+        assert_eq!(roll("a   ·  ,  3/4"), Some(("a   ·  ,  ".to_owned(), 3, 4)));
+        assert_eq!(
+            roll("a, 1/2 x, 3/4 "),
+            Some(("a, 1/2 x, ".to_owned(), 3, 4))
+        );
         assert_eq!(roll("due 24/12"), None);
         assert_eq!(roll("12345/6"), None);
         assert_eq!(roll("1/2 x"), None);

@@ -1,6 +1,7 @@
 //! A block's header, and what one sigil line adds to it.
 
 use crate::cells::{dial_row, field_row, meta_row, option_row};
+use crate::flow::Spill;
 use crate::header::{self, key_at};
 use crate::model::{Attr, Block, DEFAULT_STEPS, Kind, valid_steps};
 use crate::row::TaskState;
@@ -72,7 +73,7 @@ pub(super) fn container_row(line: &str, container: &mut Block) {
 /// One line under a block header. The first character is the sigil; a line
 /// with none folds into the prompt, so a forgotten sigil draws slightly wrong
 /// instead of vanishing.
-pub(super) fn content_row(line: &str, block: &mut Block, steps: u32) {
+pub(super) fn content_row(line: &str, block: &mut Block, steps: u32, spill: &mut Spill) {
     let Some(sigil) = line.chars().next() else {
         return;
     };
@@ -81,7 +82,7 @@ pub(super) fn content_row(line: &str, block: &mut Block, steps: u32) {
         '?' => join(&mut block.prompt, rest, "\n"),
         ':' => join(&mut block.subtext, rest, " "),
         '>' => prose_row(rest, block),
-        '-' => dash_row(rest, block),
+        '-' => dash_row(rest, block, spill),
         '+' => meta_row(rest, block),
         '_' => field_row(rest, block),
         '%' => dial_row(rest, block, steps),
@@ -125,7 +126,7 @@ fn prose_row(rest: &str, block: &mut Block) {
 /// A `-` row is an option, a task, a datum, a node or an edge. The block kind
 /// and the checkbox decide; a box where it means nothing is warned about and
 /// the row still draws.
-fn dash_row(rest: &str, block: &mut Block) {
+fn dash_row(rest: &str, block: &mut Block, spill: &mut Spill) {
     let boxed = task::task_box(rest);
     let state = boxed.and_then(|(mark, _)| TaskState::from_box(mark));
     let unboxed = boxed.map_or(rest, |(_, tail)| tail);
@@ -136,7 +137,7 @@ fn dash_row(rest: &str, block: &mut Block) {
     let todo = state.unwrap_or(TaskState::Todo);
     match block.kind {
         Kind::Chart => chart::datum_row(unboxed, block),
-        Kind::Flow => flow::flow_row(todo, boxed.is_some(), unboxed, block),
+        Kind::Flow => flow::flow_row(todo, boxed.is_some(), unboxed, block, spill),
         kind if has_tasks(kind) => task::task_row(todo, unboxed, block),
         // An option row keeps a box it cannot read as part of its value.
         _ => option_row(if state.is_some() { unboxed } else { rest }, block),

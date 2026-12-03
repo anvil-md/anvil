@@ -11,6 +11,7 @@ mod rows;
 
 use self::finish::finish;
 use self::rows::{container_row, content_row, open_block, unknown_block};
+use crate::flow::Spill;
 use crate::model::{Block, DEFAULT_STEPS, Doc, Fence, Kind};
 use crate::{a11y, header, js};
 
@@ -65,6 +66,8 @@ struct Parser<'s> {
     cur: Option<Block>,
     /// The cursor's `steps=`, read once at its header.
     steps: u32,
+    /// The cursor's edges counted but not kept.
+    spill: Spill,
     /// The innermost open container is the cursor, so `? Title` titles it.
     on_container: bool,
     /// The cursor's lines, for its derived id.
@@ -119,15 +122,16 @@ impl<'s> Parser<'s> {
                 container_row(line, container);
             }
         } else if let Some(block) = self.cur.as_mut() {
-            content_row(line, block, self.steps);
+            content_row(line, block, self.steps, &mut self.spill);
         }
     }
 
     /// Finishes the cursor into its sink. A container was placed when it
     /// opened, so it is only let go of.
     fn close(&mut self) {
+        let spill = std::mem::take(&mut self.spill);
         if let Some(block) = self.cur.take() {
-            let done = finish(block, &self.body);
+            let done = finish(block, &self.body, &spill);
             self.sink().push(done);
         }
         self.on_container = false;

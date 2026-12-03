@@ -75,7 +75,8 @@ U+FEFF, U+0085, the Kelvin sign, an astral emoji, a lone `\r`).
 
 The default run compares 18,286 sources. A deeper run
 (`ANVIL_DIFF_MUTANTS=1000 ANVIL_DIFF_SEED=987654321`) compared 261,310 with no
-difference beyond the two below.
+difference beyond the first two below; no source it compares reaches the
+third.
 
 ### Where this crate is deliberately not the reference
 
@@ -85,6 +86,13 @@ difference beyond the two below.
 2. A layout container's `holds blocks, not "X" rows` warning quotes the
    line's first character. The reference quotes its first UTF-16 unit, half
    of an astral character.
+3. A @flow block keeps at most 1600 edges in `Block::edges`, and past the
+   first forty segments of a chain row only as many as 1 MiB of copied labels
+   allows. Every edge still counts in the "edges is past" and "nodes is past"
+   warnings, but `flow()` lays out only the kept ones. A chain shares one
+   label, which the reference holds as one string; copied into every segment
+   it was an allocation quadratic in the line's length (`- 0->1->…->9999 |`
+   a 40 KB label took 400 MB). No input under those limits differs.
 
 The model also says some things in Rust's terms rather than JavaScript's: a
 block with no id (a layout container, a stray `@end`) has `id: None` rather

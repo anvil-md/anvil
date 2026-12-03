@@ -58,30 +58,31 @@ pub(crate) struct Pair<'s> {
 /// Every pair in `s`, as `matchAll` finds them: where no pair starts, the scan
 /// moves one character on, so a key can start in the middle of a word
 /// (`9ab=1` is `ab`). With `value_required` (`query=` arguments), a key with no
-/// value is no match at all.
+/// value is no match at all, and neither is any key starting inside it: each
+/// runs to the same end and meets the same missing value, so the scan jumps
+/// past it. A step at a time was quadratic in the key's length.
 pub(crate) fn pairs(s: &str, value_required: bool) -> Vec<Pair<'_>> {
     let mut found = Vec::new();
     let mut at = 0;
     while let Some(c) = s[at..].chars().next() {
-        let pair = key_at(&s[at..]).and_then(|key| {
-            let tail = &s[at + key.len()..];
-            match tail.strip_prefix('=').and_then(value_at) {
-                Some((value, len)) => Some((key, Some(value), key.len() + 1 + len)),
-                None if value_required => None,
-                None => Some((key, None, key.len())),
+        let Some(key) = key_at(&s[at..]) else {
+            at += c.len_utf8();
+            continue;
+        };
+        let (value, len) = match s[at + key.len()..].strip_prefix('=').and_then(value_at) {
+            Some((value, len)) => (Some(value), key.len() + 1 + len),
+            None if value_required => {
+                at += key.len();
+                continue;
             }
+            None => (None, key.len()),
+        };
+        found.push(Pair {
+            span: at..at + len,
+            key,
+            value,
         });
-        match pair {
-            Some((key, value, len)) => {
-                found.push(Pair {
-                    span: at..at + len,
-                    key,
-                    value,
-                });
-                at += len;
-            }
-            None => at += c.len_utf8(),
-        }
+        at += len;
     }
     found
 }
@@ -153,8 +154,11 @@ mod tests {
     }
 
     #[test]
-    fn a_required_value_moves_the_scan_one_character_at_a_time() {
-        let keys: Vec<&str> = pairs("ab= c=1 dd", true).iter().map(|p| p.key).collect();
-        assert_eq!(keys, ["c"]);
+    fn a_key_with_no_required_value_matches_nowhere_inside_it() {
+        let keys = |s| -> Vec<&str> { pairs(s, true).iter().map(|p| p.key).collect() };
+        assert_eq!(keys("ab= c=1 dd"), ["c"]);
+        assert_eq!(keys("abc-d=1"), ["abc-d"]);
+        assert_eq!(keys("ab=\"x\"cd e"), ["ab"]);
+        assert_eq!(keys("9ab k= v=1"), ["v"]);
     }
 }

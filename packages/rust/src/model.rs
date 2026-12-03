@@ -220,7 +220,10 @@ pub struct Block {
     /// `- [x] id | Label` rows on @flow. Nodes an edge only names are added by
     /// [`Block::flow`], not here.
     pub nodes: Vec<Node>,
-    /// `- a -> b | label` rows on @flow.
+    /// `- a -> b | label` rows on @flow. A block keeps at most 1600, and past
+    /// the first forty segments of a chain only as many as 1 MiB of copied
+    /// labels allows; the edges it does not keep still count in the caps'
+    /// warnings.
     pub edges: Vec<Edge>,
     /// `+` rows, one entry per line, split into cells: a card's chip strip, or
     /// one attachment per line on a @message.

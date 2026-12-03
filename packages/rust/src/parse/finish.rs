@@ -1,5 +1,6 @@
 //! A block's last step: its id, and the checks that need every row.
 
+use crate::flow::Spill;
 use crate::model::{Block, BlockId, Kind};
 use crate::{a11y, chart, flow, js, live, pick, task};
 
@@ -8,7 +9,7 @@ const MAX_SCANNED_OPTIONS: usize = 12;
 
 /// Gives the block its id and its whole-block warnings, in the reference's
 /// order, so each warning lands where the TypeScript parser puts it.
-pub(super) fn finish(mut block: Block, body: &[&str]) -> Block {
+pub(super) fn finish(mut block: Block, body: &[&str], spill: &Spill) -> Block {
     // `subject=` is the `?` line's alias on a @message; the `?` line wins.
     if block.kind == Kind::Message
         && block.prompt.is_empty()
@@ -18,7 +19,7 @@ pub(super) fn finish(mut block: Block, body: &[&str]) -> Block {
     }
     match block.kind {
         Kind::Chart => chart::finish(&mut block),
-        Kind::Flow => flow::finish(&mut block),
+        Kind::Flow => flow::finish(&mut block, spill),
         _ => {}
     }
     block.id = Some(match block.attr("id").filter(|id| !id.is_empty()) {

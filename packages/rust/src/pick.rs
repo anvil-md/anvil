@@ -1,7 +1,7 @@
 //! `recommend=` (§4.1.1) and `default=` (§4.1.3): an agent's opinion about a
 //! question, held where it cannot answer the question for the human.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::js;
 use crate::model::{Block, Kind};
@@ -108,10 +108,11 @@ fn settle_rows<'b>(block: &'b Block, names: &[&'b str]) -> Settled<'b> {
     if names.is_empty() {
         return Settled::refused("default= names no option; nothing is pre-checked".to_owned());
     }
+    let rows = first_by(&block.options, |o| &o.value);
     let mut kept = HashSet::new();
     let mut problems = Vec::new();
     for &name in names {
-        match block.options.iter().find(|o| o.value == name) {
+        match rows.get(name) {
             None => problems.push(format!(
                 "default=\"{name}\" names no option; it is not pre-checked"
             )),
@@ -169,10 +170,11 @@ fn settle_switches<'b>(block: &'b Block, names: &[&'b str]) -> Settled<'b> {
     if names.is_empty() {
         return Settled::refused("default= names no field; nothing is switched on".to_owned());
     }
+    let fields = first_by(&block.fields, |f| &f.name);
     let mut kept = HashSet::new();
     let mut problems = Vec::new();
     for &name in names {
-        match block.fields.iter().find(|f| f.name == name) {
+        match fields.get(name) {
             None => problems.push(format!("default=\"{name}\" names no field; it is not switched on")),
             Some(f) if f.kind != FieldType::Bool => problems.push(format!(
                 "default=\"{name}\" is a {} field; only a bool switch can arrive on",
@@ -193,6 +195,19 @@ fn settle_switches<'b>(block: &'b Block, names: &[&'b str]) -> Settled<'b> {
         .map(|f| f.name.as_str())
         .collect();
     Settled { kept, problems }
+}
+
+/// Rows by name, the first of a name winning as `find` would: one pass, so
+/// `default=` naming n entries over n rows is not n² comparisons.
+pub(crate) fn first_by<'r, T>(
+    rows: &'r [T],
+    name: impl Fn(&'r T) -> &'r String,
+) -> HashMap<&'r str, &'r T> {
+    let mut index = HashMap::with_capacity(rows.len());
+    for row in rows {
+        index.entry(name(row).as_str()).or_insert(row);
+    }
+    index
 }
 
 /// What is wrong with `default=`, one entry per name dropped.

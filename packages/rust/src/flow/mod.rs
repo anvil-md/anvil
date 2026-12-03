@@ -19,6 +19,24 @@ use crate::row::{Edge, Node, Shape, TaskState};
 /// O(nodes × edges).
 const MAX_FLOW_EDGES: usize = 120;
 
+/// How many edges a block keeps: every edge forty nodes can have, once each.
+const MAX_KEPT_EDGES: usize = MAX_FLOW_NODES * MAX_FLOW_NODES;
+
+/// How many label bytes a block copies into a chain's segments past each
+/// row's first forty (all one chain can draw). A chain shares one label, and
+/// ten thousand hops under a long one was an allocation quadratic in the
+/// line's length.
+const MAX_LABEL_COPIES: usize = 1 << 20;
+
+/// The edges a block counted but did not keep, so the caps' warnings still
+/// count every edge and every node one names.
+#[derive(Debug, Default)]
+pub(crate) struct Spill {
+    edges: usize,
+    names: HashSet<String>,
+    copied: usize,
+}
+
 /// The directed arrows, longest first: `-->` before `->`.
 const DIRECTED: [&str; 4] = ["-->", "->", "=>", "→"];
 
@@ -65,12 +83,24 @@ const SHAPE_KEY: [&str; 1] = ["shape"];
 
 /// `- [x] id | Label | note | shape=…` declares a node; `- a -> b | label`
 /// connects two. One sigil, and the arrow tells them apart.
-pub(crate) fn flow_row(state: TaskState, boxed: bool, rest: &str, block: &mut Block) {
+pub(crate) fn flow_row(
+    state: TaskState,
+    boxed: bool,
+    rest: &str,
+    block: &mut Block,
+    spill: &mut Spill,
+) {
     let mut parts = cells(rest).into_iter();
     let head = parts.next().unwrap_or_default();
     let (hops, undirected) = split_arrows(&head);
     if hops.len() > 1 {
-        edge_row(&head, &hops, &undirected, boxed, parts.collect(), block);
+        let chain = Chain {
+            head: &head,
+            hops: &hops,
+            undirected: &undirected,
+            boxed,
+        };
+        edge_row(&chain, parts.collect(), block, spill);
         return;
     }
     if head.is_empty() {
@@ -104,15 +134,16 @@ pub(crate) fn flow_row(state: TaskState, boxed: bool, rest: &str, block: &mut Bl
     });
 }
 
-fn edge_row(
-    head: &str,
-    hops: &[String],
-    undirected: &[bool],
+/// An edge row's first cell, split on its arrows.
+struct Chain<'r> {
+    head: &'r str,
+    hops: &'r [String],
+    undirected: &'r [bool],
     boxed: bool,
-    cells: Vec<String>,
-    block: &mut Block,
-) {
-    if boxed {
+}
+
+fn edge_row(chain: &Chain<'_>, cells: Vec<String>, block: &mut Block, spill: &mut Spill) {
+    if chain.boxed {
         // The box means "this step already has an answer", and an edge is not
         // a step. It belongs on the node row that declares one side.
         block.warnings.push(
@@ -125,7 +156,8 @@ fn edge_row(
         .find(|c| key_cell(c, &SHAPE_KEY).is_none())
         .unwrap_or_default();
     let mut made = false;
-    for (i, pair) in hops.windows(2).enumerate() {
+    let mut kept = 0;
+    for (i, pair) in chain.hops.windows(2).enumerate() {
         let [from, to] = pair else { continue };
         if from.is_empty() || to.is_empty() {
             continue;
@@ -139,22 +171,43 @@ fn edge_row(
                 .push(format!("\"{from} -> {to}\" points at itself"));
             continue;
         }
+        let copied = spill.copied.saturating_add(label.len());
+        let affordable = kept < MAX_FLOW_NODES || copied <= MAX_LABEL_COPIES;
+        if block.edges.len() >= MAX_KEPT_EDGES || !affordable {
+            spill.count(from, to);
+            continue;
+        }
+        spill.copied = copied;
+        kept += 1;
         block.edges.push(Edge {
             from: from.clone(),
             to: to.clone(),
             label: label.clone(),
-            undirected: undirected.get(i).copied().unwrap_or(false),
+            undirected: chain.undirected.get(i).copied().unwrap_or(false),
         });
     }
     if !made {
         block.warnings.push(format!(
-            "\"{head}\" is an arrow with nothing on one side of it"
+            "\"{}\" is an arrow with nothing on one side of it",
+            chain.head
         ));
     }
 }
 
+impl Spill {
+    fn count(&mut self, from: &str, to: &str) {
+        self.edges += 1;
+        for name in [from, to] {
+            if !self.names.contains(name) {
+                self.names.insert(name.to_owned());
+            }
+        }
+    }
+}
+
 /// The parse-time caps: a flow past them says out loud what it will not draw.
-pub(crate) fn finish(block: &mut Block) {
+/// The edges the block did not keep count too.
+pub(crate) fn finish(block: &mut Block, spill: &Spill) {
     let named: HashSet<&str> = block
         .nodes
         .iter()
@@ -165,6 +218,7 @@ pub(crate) fn finish(block: &mut Block) {
                 .iter()
                 .flat_map(|e| [e.from.as_str(), e.to.as_str()]),
         )
+        .chain(spill.names.iter().map(String::as_str))
         .collect();
     let named = named.len();
     if named > MAX_FLOW_NODES {
@@ -172,7 +226,7 @@ pub(crate) fn finish(block: &mut Block) {
             "{named} nodes is past the {MAX_FLOW_NODES} a flow draws; the rest are not shown"
         ));
     }
-    let edges = block.edges.len();
+    let edges = block.edges.len() + spill.edges;
     if edges > MAX_FLOW_EDGES {
         block.warnings.push(format!(
             "{edges} edges is past the {MAX_FLOW_EDGES} a flow draws; the rest are not shown"
