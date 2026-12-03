@@ -33,6 +33,7 @@ mod allow;
 mod cells;
 mod chart;
 mod check;
+mod first;
 mod flow;
 mod header;
 mod js;
@@ -57,5 +58,5 @@ pub use row::{
     Better, Datum, Dial, Edge, Field, FieldType, Node, OptionRow, Rollup, Shape, Task, TaskState,
     Was,
 };
-pub use stamp::{Answer, Refusal, STAMP_MASK, Stamp, StampOptions};
+pub use stamp::{Answer, Refusal, RefusalCode, STAMP_MASK, Stamp, StampOptions};
 pub use task::Progress;

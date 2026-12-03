@@ -11,6 +11,7 @@
 
 mod block;
 mod guard;
+mod stamp;
 
 use std::panic;
 
@@ -18,16 +19,18 @@ use anvil_md::{Block, Doc, Fence, parse};
 use serde_json::{Map, Value};
 
 use self::block::{check_block, compare, id_of, strings};
+use self::stamp::check_stamp;
 
 const CORPUS: &str = include_str!("../../../conformance/corpus.json");
 
-const CATEGORIES: [&str; 6] = [
+const CATEGORIES: [&str; 7] = [
     "Totality: no panic on any prefix of any source, partial and complete",
     "Block model: every `blocks` key",
     "Layout: `tree`, `topLevelKinds`, `maxDepth`",
     "Clean parse: `warnings` exactly",
     "Required warnings: `warningsContain`",
     "Derived ids: `sameDerivedIdAs`",
+    "Stamps: `stamp`, byte for byte, or the refusal's §6.5 code",
 ];
 const TOTALITY: usize = 0;
 const BLOCKS: usize = 1;
@@ -35,6 +38,7 @@ const LAYOUT: usize = 2;
 const CLEAN: usize = 3;
 const REQUIRED: usize = 4;
 const SAME_ID: usize = 5;
+const STAMP: usize = 6;
 
 const HTML_KEYS: [&str; 3] = ["htmlContains", "htmlExcludes", "htmlCount"];
 
@@ -131,6 +135,10 @@ fn run_case(case: &Map<String, Value>) -> Verdicts {
             "warnings" => CLEAN,
             "warningsContain" => REQUIRED,
             "neverThrows" => TOTALITY,
+            "stamp" => {
+                verdicts[STAMP] = Some(check_stamp(doc.blocks.first(), want));
+                continue;
+            }
             k if HTML_KEYS.contains(&k) => continue,
             other => {
                 verdicts[BLOCKS]

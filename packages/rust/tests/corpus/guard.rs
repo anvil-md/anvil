@@ -99,3 +99,56 @@ fn the_runner_fails_a_wrong_live_or_flow_key() {
     assert!(!holds(&flow, json!({ "backEdges": [] })));
     assert!(!holds(&flow, json!({ "ranks": [["a", "b"]] })));
 }
+
+#[test]
+fn the_runner_fails_a_wrong_dial_danger_or_steps_key() {
+    use serde_json::json;
+
+    let pick = first("@choice id=p\n- !a | A\n- b | B");
+    assert!(holds(&pick, json!({ "optionDanger": [true, false] })));
+    assert!(!holds(&pick, json!({ "optionDanger": [false, false] })));
+
+    let scale = first("@scale id=s steps=20\n% a | Lo | Hi | 15\n% b | Lo | Hi");
+    assert!(holds(
+        &scale,
+        json!({ "dialNames": ["a", "b"], "dialValues": [11, 6], "steps": 11 })
+    ));
+    assert!(!holds(&scale, json!({ "dialNames": ["a"] })));
+    assert!(!holds(&scale, json!({ "dialValues": [11, 5] })));
+    assert!(!holds(&scale, json!({ "steps": 5 })));
+}
+
+#[test]
+fn the_runner_fails_a_wrong_stamp() {
+    use serde_json::json;
+
+    use crate::stamp::check_stamp;
+
+    let one = first("@choice id=o\n- a | A\n- b | B");
+    let stamped = |want: Value| check_stamp(Some(&one), &want).is_empty();
+    let xml = "<stamp block=\"o\" kind=\"choice\" value=\"a\" label=\"A\">\nI picked A.\n</stamp>";
+    assert!(stamped(json!({ "answer": { "picks": ["a"] }, "xml": xml })));
+    assert!(!stamped(
+        json!({ "answer": { "picks": ["b"] }, "xml": xml })
+    ));
+    assert!(stamped(
+        json!({ "answer": { "picks": ["a", "b"] }, "refused": "wrongCount" })
+    ));
+    assert!(!stamped(
+        json!({ "answer": { "picks": ["a", "b"] }, "refused": "notOffered" })
+    ));
+    assert!(!stamped(
+        json!({ "answer": { "picks": ["a"] }, "refused": "wrongCount" })
+    ));
+    assert!(!stamped(
+        json!({ "answer": { "picks": ["a"], "dials": {} }, "xml": xml })
+    ));
+    assert!(!stamped(json!({ "answer": { "picks": ["a"] } })));
+    assert!(!stamped(
+        json!({ "answer": { "picks": ["a"] }, "xml": xml, "refused": "noId" })
+    ));
+    assert!(!stamped(
+        json!({ "answer": { "picks": ["a"] }, "xml": xml, "extra": 1 })
+    ));
+    assert!(!check_stamp(None, &json!({ "answer": { "picks": ["a"] }, "xml": xml })).is_empty());
+}

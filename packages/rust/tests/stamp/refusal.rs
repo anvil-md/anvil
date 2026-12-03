@@ -1,6 +1,6 @@
 //! An answer the block could not have produced is refused.
 
-use anvil_md::{Fence, Kind, Reason, Refusal, StampOptions, parse};
+use anvil_md::{Fence, Kind, Reason, Refusal, RefusalCode, StampOptions, parse};
 
 use crate::{COMPANY, KIND, MOOD, SLOT, TONE, block, input, live, none, pick, refused, s, scale};
 
@@ -62,7 +62,7 @@ fn a_bound_past_the_integers_saturates_and_still_refuses() {
 
 #[test]
 fn a_renderer_reads_the_bounds_and_the_track_the_stamp_reads() {
-    let rows = block("@choice id=m select=many min=2abc max=3\n- a\n- b\n- c\n- d");
+    let rows = block("@choice id=m select=many min=2 max=3\n- a\n- b\n- c\n- d");
     assert!(rows.is_multi());
     assert_eq!(rows.pick_bounds(), (2, Some(3)));
     assert_eq!(
@@ -74,8 +74,18 @@ fn a_renderer_reads_the_bounds_and_the_track_the_stamp_reads() {
         (1, None)
     );
     assert!(!block("@choice id=m select=Many\n- a\n- b").is_multi());
-    assert_eq!(block("@scale id=s steps=7abc\n% a | L | R").steps(), 7);
-    assert_eq!(block("@scale id=s steps=12\n% a | L | R").steps(), 5);
+}
+
+#[test]
+fn a_bound_or_a_track_is_a_whole_number_or_it_is_not_written() {
+    // `2abc` and `2.5` are not whole numbers (§11): parseInt read them as 2.
+    let rows = block("@choice id=m select=many min=2abc max=2.5\n- a\n- b\n- c");
+    assert_eq!(rows.pick_bounds(), (1, None));
+    assert!(rows.stamp(&pick(&["a"]), &none()).is_ok());
+    assert_eq!(block("@scale id=s steps=7abc\n% a | L | R").steps(), 5);
+    // A whole number out of range is clamped to the nearer end.
+    assert_eq!(block("@scale id=s steps=12\n% a | L | R").steps(), 11);
+    assert_eq!(block("@scale id=s steps=-4\n% a | L | R").steps(), 2);
 }
 
 #[test]
@@ -184,4 +194,92 @@ fn a_block_still_streaming_refuses_every_answer() {
     assert_eq!(inner, Some(Err(Refusal::Streaming)));
     // The same text, once the fence closed, stamps.
     assert!(block(KIND).stamp(&pick(&["site"]), &none()).is_ok());
+}
+
+#[test]
+fn every_refusal_carries_its_section_6_5_code() {
+    let code =
+        |fence: &str, answer, options: &StampOptions| refused(fence, &answer, options).code();
+    let streaming = parse(KIND, Fence::Partial).blocks.remove(0);
+    let grid = block("@grid\n@choice id=a\n- x | X\n@end");
+    let offered = StampOptions::new().offered("weather.now", Vec::new());
+    let cases = [
+        (
+            streaming
+                .stamp(&pick(&["site"]), &none())
+                .unwrap_err()
+                .code(),
+            "streaming",
+        ),
+        (
+            grid.stamp(&pick(&["x"]), &none()).unwrap_err().code(),
+            "noId",
+        ),
+        (code(TONE, pick(&["x"]), &none()), "wrongKind"),
+        (code(KIND, scale(&[]), &none()), "wrongKind"),
+        (code(TONE, input(&[]), &none()), "wrongKind"),
+        (code(SLOT, pick(&["1000"]), &offered), "notQueried"),
+        (code(KIND, pick(&["site", "site"]), &none()), "pickedTwice"),
+        (code(KIND, pick(&["admin"]), &none()), "notOffered"),
+        (
+            code(KIND, pick(&["site", "product"]), &none()),
+            "wrongCount",
+        ),
+        (code(MOOD, pick(&["ed", "sw", "br"]), &none()), "outOfRange"),
+        (
+            code(
+                "@choice id=m select=many min=2\n- a\n- b",
+                pick(&["a"]),
+                &none(),
+            ),
+            "outOfRange",
+        ),
+        (
+            code(COMPANY, input(&[("admin", "yes")]), &none()),
+            "notAField",
+        ),
+        (
+            code(COMPANY, input(&[("legal", "")]), &none()),
+            "failsCheck",
+        ),
+        (code(TONE, scale(&[("volume", 2)]), &none()), "notADial"),
+        (code(TONE, scale(&[("formal", 6)]), &none()), "notANotch"),
+    ];
+    for (got, want) in cases {
+        assert_eq!(got.as_str(), want);
+    }
+    assert_eq!(RefusalCode::WrongCount.as_str(), "wrongCount");
+}
+
+#[test]
+fn a_row_whose_value_holds_a_comma_is_drawn_and_never_picked() {
+    let fence = "@choice id=c select=many\n- a,b | A and B\n- c | C";
+    let doc = parse(fence, Fence::Complete);
+    let rows = &doc.blocks[0];
+    assert_eq!(rows.options.len(), 2);
+    assert_eq!(rows.warnings.len(), 1);
+    // values="a,b,c" could not say whether two rows were picked or three.
+    let refusal = refused(fence, &pick(&["a,b", "c"]), &none());
+    assert_eq!(
+        refusal,
+        Refusal::Comma {
+            value: "a,b".to_owned()
+        }
+    );
+    assert_eq!(refusal.code(), RefusalCode::NotOffered);
+    assert!(rows.stamp(&pick(&["c"]), &none()).is_ok());
+    // A single select refuses it too: one rule for every pick.
+    let one = "@choice id=c\n- a,b | A and B\n- c | C";
+    assert_eq!(
+        refused(one, &pick(&["a,b"]), &none()).code(),
+        RefusalCode::NotOffered
+    );
+    // And so does a live row: the same warning where it is read.
+    let read = live(&[&[("value", s("x,y"))], &[("value", s("z"))]]);
+    assert_eq!(read.len(), 2);
+    let options = StampOptions::new().offered("calendar.free", read);
+    assert_eq!(
+        refused(SLOT, &pick(&["x,y"]), &options).code(),
+        RefusalCode::NotOffered
+    );
 }

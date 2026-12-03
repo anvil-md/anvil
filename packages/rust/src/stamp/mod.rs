@@ -14,7 +14,7 @@ mod refusal;
 use std::collections::BTreeMap;
 use std::fmt;
 
-pub use self::refusal::Refusal;
+pub use self::refusal::{Refusal, RefusalCode};
 use crate::model::Kind;
 use crate::row::OptionRow;
 
@@ -176,26 +176,29 @@ impl Stamp {
         self.kind
     }
 
-    /// The wire form, exactly as §6.1 specifies it: `&`, `"`, `<` and `>`
-    /// escaped in every attribute value and text.
+    /// The wire form, exactly as §6.1 specifies it, with one escaping policy
+    /// (§6.2): `&`, `"`, `<` and `>` in every attribute value and text, and
+    /// a line break or a tab in an attribute value as `&#10;`, `&#13;` or
+    /// `&#9;`, which an XML reader would otherwise fold into a space.
     #[must_use]
     pub fn to_xml(&self) -> String {
-        let mut out = format!(
-            "<stamp block=\"{}\" kind=\"{}\"",
-            escape(&self.block),
-            self.kind.as_str()
+        let mut out = String::from("<stamp");
+        write_attrs(
+            &mut out,
+            [("block", self.block.as_str()), ("kind", self.kind.as_str())]
+                .into_iter()
+                .chain(self.attrs.iter().map(|(k, v)| (*k, v.as_str()))),
         );
-        write_attrs(&mut out, &self.attrs);
         out.push('>');
         for child in &self.children {
             out.push_str("\n  <");
             out.push_str(child.name);
-            write_attrs(&mut out, &child.attrs);
+            write_attrs(&mut out, child.attrs.iter().map(|(k, v)| (*k, v.as_str())));
             match &child.text {
                 None => out.push_str("/>"),
                 Some(text) => {
                     out.push('>');
-                    out.push_str(&escape(text));
+                    escape(&mut out, text, Within::Text);
                     out.push_str("</");
                     out.push_str(child.name);
                     out.push('>');
@@ -204,44 +207,64 @@ impl Stamp {
         }
         if !self.body.is_empty() {
             out.push('\n');
-            out.push_str(&escape(&self.body));
+            escape(&mut out, &self.body, Within::Text);
         }
         out.push_str("\n</stamp>");
         out
     }
 }
 
-fn write_attrs(out: &mut String, attrs: &[(&str, String)]) {
+fn write_attrs<'a>(out: &mut String, attrs: impl Iterator<Item = (&'a str, &'a str)>) {
     for (key, value) in attrs {
         out.push(' ');
         out.push_str(key);
         out.push_str("=\"");
-        out.push_str(&escape(value));
+        escape(out, value, Within::Attr);
         out.push('"');
     }
 }
 
-/// The one escaping policy: text and attribute values both go through it.
-fn escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
+/// Where escaped text lands: an attribute value also escapes the characters
+/// an XML reader normalizes to a space there.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Within {
+    Attr,
+    Text,
+}
+
+/// The one escaping policy (§6.2), per character: a delimiter under a
+/// combining mark is still a delimiter to an XML reader.
+fn escape(out: &mut String, s: &str, within: Within) {
     for c in s.chars() {
         match c {
             '&' => out.push_str("&amp;"),
             '"' => out.push_str("&quot;"),
             '<' => out.push_str("&lt;"),
             '>' => out.push_str("&gt;"),
+            '\n' if within == Within::Attr => out.push_str("&#10;"),
+            '\r' if within == Within::Attr => out.push_str("&#13;"),
+            '\t' if within == Within::Attr => out.push_str("&#9;"),
             c => out.push(c),
         }
     }
-    out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn escaped(s: &str, within: Within) -> String {
+        let mut out = String::new();
+        escape(&mut out, s, within);
+        out
+    }
+
     #[test]
-    fn escaping_covers_the_four_characters() {
-        assert_eq!(escape("a&\"<>'"), "a&amp;&quot;&lt;&gt;'");
+    fn escaping_covers_the_four_characters_and_attribute_breaks() {
+        assert_eq!(escaped("a&\"<>'", Within::Text), "a&amp;&quot;&lt;&gt;'");
+        assert_eq!(escaped("a\nb\rc\td", Within::Attr), "a&#10;b&#13;c&#9;d");
+        assert_eq!(escaped("a\nb\rc\td", Within::Text), "a\nb\rc\td");
+        // Per character: a combining mark rides on the escape, not inside it.
+        assert_eq!(escaped("\"\u{301}", Within::Attr), "&quot;\u{301}");
     }
 }

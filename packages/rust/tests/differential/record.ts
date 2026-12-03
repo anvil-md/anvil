@@ -62,7 +62,8 @@ function answers(b: AnvilBlock): [AnvilAnswer, boolean][] {
 function stamps(b: AnvilBlock): string[] {
   return answers(b).map(([answer, signed]) => {
     const r = stampAnswer(b, answer, signed ? { at: '2026-01-01T00:00:00Z', by: 'Ana' } : {})
-    return r.ok ? stampXml(r.stamp) : `refused: ${r.refused}`
+    // A refusal is matched on its §6.5 code; the sentence is for people.
+    return r.ok ? stampXml(r.stamp) : `refused: ${r.code}`
   })
 }
 

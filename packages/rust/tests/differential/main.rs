@@ -18,7 +18,7 @@ mod shape;
 use std::io::Write as _;
 use std::process::{Command, Stdio};
 
-use anvil_md::{Answer, Doc, Fence, Refusal, StampOptions, parse};
+use anvil_md::{Fence, parse};
 use serde_json::{Value, json};
 
 use self::shape::record;
@@ -121,7 +121,7 @@ fn the_rust_parser_answers_what_the_reference_answers() {
 
     let (mut differ, mut known) = (0, 0);
     for ((source, fence), want) in inputs.iter().zip(recorded) {
-        let doc = answerable(source, *fence);
+        let doc = parse(source, *fence);
         let mut got = json!({
             "partial": *fence == Fence::Partial,
             "blocks": doc.blocks.iter().map(record).collect::<Vec<_>>(),
@@ -129,7 +129,7 @@ fn the_rust_parser_answers_what_the_reference_answers() {
         let Some(path) = first_difference(&got, want, String::new()) else {
             continue;
         };
-        as_the_reference_writes_it(&mut got);
+        as_the_reference_writes_it(&mut got, want);
         if first_difference(&got, want, String::new()).is_none() {
             known += 1;
             continue;
@@ -140,79 +140,79 @@ fn the_rust_parser_answers_what_the_reference_answers() {
         }
     }
     println!(
-        "{} sources: {differ} differ from the reference, {known} only by the two known divergences",
+        "{} sources: {differ} differ from the reference, {known} only by the two rules it has not landed yet",
         inputs.len()
     );
     assert_eq!(differ, 0);
 }
 
-/// The doc whose stamps the reference's record holds. The reference stamps a
-/// block mid-stream; this crate refuses to (README divergence 5). So a
-/// partial source must refuse every answer and otherwise read as the same
-/// blocks as the closed fence's parse, whose stamps are then compared.
-fn answerable(source: &str, fence: Fence) -> Doc {
-    let doc = parse(source, fence);
-    if fence == Fence::Complete {
-        return doc;
-    }
-    for block in doc.walk() {
-        let stamped = block.stamp(&Answer::Pick(Vec::new()), &StampOptions::new());
-        assert_eq!(stamped, Err(Refusal::Streaming), "{source:?}");
-    }
-    let complete = parse(source, Fence::Complete);
-    let unstamped = |doc: &Doc| {
-        let mut blocks = Value::from(doc.blocks.iter().map(record).collect::<Vec<_>>());
-        drop_stamps(&mut blocks);
-        blocks
-    };
-    assert_eq!(unstamped(&doc), unstamped(&complete), "{source:?}");
-    complete
-}
-
-fn drop_stamps(v: &mut Value) {
-    match v {
-        Value::Object(map) => {
-            map.remove("stamps");
-            map.values_mut().for_each(drop_stamps);
-        }
-        Value::Array(items) => items.iter_mut().for_each(drop_stamps),
-        _ => {}
-    }
-}
-
-/// The two places this crate is deliberately not the reference, undone so
-/// that nothing else hides behind them:
+/// The two rules this crate has and the reference has not landed yet,
+/// undone so that nothing else hides behind them (README, "Where this crate
+/// is not the reference yet"):
 ///
-/// 1. A header's `__proto__=` is an attribute here. The reference assigns it
-///    to a plain object, where it hits the prototype setter and vanishes: a
-///    silent drop §11 forbids, and the corpus already pins `__proto__` as an
-///    ordinary key for `query=` arguments.
-/// 2. A container's "holds blocks, not "X" rows" warning quotes the line's
-///    first character. The reference quotes its first UTF-16 unit, half of
-///    an astral character, which a Rust string cannot hold.
-fn as_the_reference_writes_it(v: &mut Value) {
-    match v {
-        Value::Object(map) => {
-            if let Some(Value::Array(attrs)) = map.get_mut("attrs") {
-                attrs.retain(|pair| pair[0] != "__proto__");
-            }
-            if let Some(Value::Array(warnings)) = map.get_mut("warnings") {
-                for w in warnings.iter_mut() {
-                    if let Some(s) = w.as_str()
-                        && s.contains(" holds blocks, not \"")
-                    {
-                        let halved: String = s
-                            .chars()
-                            .map(|c| if c.len_utf16() == 2 { '\u{fffd}' } else { c })
-                            .collect();
-                        *w = Value::from(halved);
+/// 1. A line break or tab in a stamp's attribute value is written `&#10;`,
+///    `&#13;`, `&#9;`; the reference writes it raw.
+/// 2. A pick row whose value holds a `,` is warned about and refused for
+///    picking (`notOffered`); the reference stamps it.
+fn as_the_reference_writes_it(got: &mut Value, want: &Value) {
+    match (got, want) {
+        (Value::Object(got), Value::Object(want)) => {
+            if let Some(Value::Array(stamps)) = got.get_mut("stamps") {
+                for stamp in stamps.iter_mut() {
+                    if let Some(xml) = stamp.as_str() {
+                        let raw = xml
+                            .replace("&#10;", "\n")
+                            .replace("&#13;", "\r")
+                            .replace("&#9;", "\t");
+                        *stamp = Value::from(raw);
                     }
                 }
             }
-            map.values_mut().for_each(as_the_reference_writes_it);
+            undo_the_comma_rule(got, want);
+            for (key, value) in got.iter_mut() {
+                if let Some(theirs) = want.get(key) {
+                    as_the_reference_writes_it(value, theirs);
+                }
+            }
         }
-        Value::Array(items) => items.iter_mut().for_each(as_the_reference_writes_it),
+        (Value::Array(got), Value::Array(want)) => {
+            for (value, theirs) in got.iter_mut().zip(want) {
+                as_the_reference_writes_it(value, theirs);
+            }
+        }
         _ => {}
+    }
+}
+
+/// Divergence 2 on one recorded block: its comma warnings dropped, and each
+/// of record.ts's first two picks (the first row, the first two) that named
+/// a comma value and was refused taken as the reference stamped it.
+fn undo_the_comma_rule(
+    got: &mut serde_json::Map<String, Value>,
+    want: &serde_json::Map<String, Value>,
+) {
+    const SAID: &str = "holds a comma, which a stamp's values= cannot carry; the row is drawn and cannot be picked";
+    let values: Vec<String> = (got
+        .get("options")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten())
+    .filter_map(|o| o["value"].as_str().map(str::to_owned))
+    .collect();
+    if !values.iter().any(|v| v.contains(',')) {
+        return;
+    }
+    if let Some(Value::Array(warnings)) = got.get_mut("warnings") {
+        warnings.retain(|w| !w.as_str().is_some_and(|w| w.ends_with(SAID)));
+    }
+    let comma = |n: usize| values.iter().take(n).any(|v| v.contains(','));
+    let theirs = want.get("stamps").and_then(Value::as_array);
+    if let (Some(Value::Array(stamps)), Some(theirs)) = (got.get_mut("stamps"), theirs) {
+        for (i, picked) in [(0, 1), (1, 2)] {
+            if comma(picked) && stamps[i] == "refused: notOffered" {
+                stamps[i] = theirs[i].clone();
+            }
+        }
     }
 }
 

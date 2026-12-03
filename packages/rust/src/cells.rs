@@ -2,9 +2,11 @@
 //! chips. Every function here is total: a malformed row warns on the block and
 //! returns.
 
+use std::collections::HashSet;
+
 use crate::check::{self, Checks, PatternRoom, RawChecks};
-use crate::js;
-use crate::model::Block;
+use crate::js::{self, whole_number};
+use crate::model::{Block, Kind};
 use crate::row::{Dial, Field, FieldType, OptionRow};
 
 /// Split on unescaped pipes, then trim each cell. `\|` is a literal pipe and
@@ -114,8 +116,27 @@ fn unquote(v: &str) -> &str {
     t
 }
 
+/// Whether a row's own warnings are said. A repeated name where the kind
+/// draws the row is dropped when the block finishes (§11), so what is wrong
+/// with its type, checks or default is never drawn, and saying it would be a
+/// warning about a row nobody sees; the drop itself is said by the finish.
+fn row_says(draws: bool, seen: &mut HashSet<String>, name: &str) -> bool {
+    if seen.contains(name) {
+        return !draws;
+    }
+    seen.insert(name.to_owned());
+    true
+}
+
 /// `_ name[*] | type | Label | placeholder | min= | max= | pattern= | error=`
-pub(crate) fn field_row(rest: &str, block: &mut Block, room: &mut PatternRoom) {
+///
+/// `seen` is the block's field names so far (see [`row_says`]).
+pub(crate) fn field_row(
+    rest: &str,
+    block: &mut Block,
+    seen: &mut HashSet<String>,
+    room: &mut PatternRoom,
+) {
     let mut parts = cells(rest).into_iter();
     let raw_name = parts.next().unwrap_or_default();
     let required = raw_name.ends_with('*');
@@ -124,6 +145,12 @@ pub(crate) fn field_row(rest: &str, block: &mut Block, room: &mut PatternRoom) {
         block.warnings.push("field row with no name".to_owned());
         return;
     }
+    let mut unsaid = Vec::new();
+    let says = if row_says(block.kind == Kind::Input, seen, name) {
+        &mut block.warnings
+    } else {
+        &mut unsaid
+    };
     // Check cells are unordered, like an option row's img=, and the positional
     // cells are whatever is left, so `| min=3 | Label` still reads.
     let mut positional = Vec::new();
@@ -141,9 +168,7 @@ pub(crate) fn field_row(rest: &str, block: &mut Block, room: &mut PatternRoom) {
 
     let known = FieldType::from_name(&raw_type.to_lowercase());
     if !raw_type.is_empty() && known.is_none() {
-        block
-            .warnings
-            .push(format!("unknown field type \"{raw_type}\", using text"));
+        says.push(format!("unknown field type \"{raw_type}\", using text"));
     }
     let mut field = Field {
         name: name.to_owned(),
@@ -157,7 +182,7 @@ pub(crate) fn field_row(rest: &str, block: &mut Block, room: &mut PatternRoom) {
         required,
         checks: Checks::none(),
     };
-    check::settle(&mut field, &raw, &mut block.warnings, room);
+    check::settle(&mut field, &raw, says, room);
     block.fields.push(field);
 }
 
@@ -184,8 +209,13 @@ fn title_case(name: &str) -> String {
     }
 }
 
-/// `% name | leftPole | rightPole | default`
-pub(crate) fn dial_row(rest: &str, block: &mut Block, steps: u32) {
+/// `% name | leftPole | rightPole | default`. No default is the middle
+/// notch. A default outside 1..steps would put the knob off its track: it is
+/// clamped to the nearer end, and one that is not a whole number is the
+/// middle notch, both said (§11).
+///
+/// `seen` is the block's dial names so far (see [`row_says`]).
+pub(crate) fn dial_row(rest: &str, block: &mut Block, steps: u32, seen: &mut HashSet<String>) {
     let mut parts = cells(rest).into_iter();
     let name = parts.next().unwrap_or_default();
     if name.is_empty() {
@@ -194,20 +224,38 @@ pub(crate) fn dial_row(rest: &str, block: &mut Block, steps: u32) {
     }
     let left = parts.next().filter(|p| !p.is_empty());
     let right = parts.next().filter(|p| !p.is_empty());
-    let steps_f = f64::from(steps);
-    let start = parts
-        .next()
-        .and_then(|d| js::parse_int(&d))
-        .filter(|n| n.is_finite())
-        .unwrap_or_else(|| (steps_f / 2.0).ceil());
-    let value = js::min(steps_f, js::max(1.0, start));
+    let default = parts.next().unwrap_or_default();
+    let middle = steps.div_ceil(2);
+    let n = if default.is_empty() {
+        Some(i64::from(middle))
+    } else {
+        whole_number(&default)
+    };
+    let value = n.map_or(middle, |n| clamp_notch(n, steps));
+    if row_says(block.kind == Kind::Scale, seen, &name) {
+        match n {
+            None => block.warnings.push(format!(
+                "dial \"{name}\" default \"{default}\" is not a whole number, using {value}"
+            )),
+            Some(n) if n != i64::from(value) => block.warnings.push(format!(
+                "dial \"{name}\" default {default} is out of range 1..{steps}, using {value}"
+            )),
+            Some(_) => {}
+        }
+    }
     block.dials.push(Dial {
         name,
         left: left.unwrap_or_else(|| "Less".to_owned()),
         right: right.unwrap_or_else(|| "More".to_owned()),
-        // Clamped into 1..=steps above, so the cast is exact.
-        value: value as u32,
+        value,
     });
+}
+
+/// A whole notch clamped onto a track of `steps`, the nearer end winning.
+fn clamp_notch(n: i64, steps: u32) -> u32 {
+    let n = n.clamp(1, i64::from(steps));
+    // Clamped into 1..=steps above, so the conversion cannot fail.
+    u32::try_from(n).unwrap_or(1)
 }
 
 /// `+ 5 pts | high | Sprint 24`: one line, one row of cells.
@@ -227,6 +275,10 @@ mod tests {
         assert_eq!(cells(r"a | b \| c | d\x"), ["a", "b | c", r"d\x"]);
         assert_eq!(cells("a | | c"), ["a", "", "c"]);
         assert_eq!(cells(""), [""]);
+        // Per character, never per grapheme: a combining mark on a pipe does
+        // not hide it, it starts the next cell.
+        assert_eq!(cells("a|\u{301}b | L"), ["a", "\u{301}b", "L"]);
+        assert_eq!(cells("a\\|\u{301}b"), ["a|\u{301}b"]);
     }
 
     #[test]

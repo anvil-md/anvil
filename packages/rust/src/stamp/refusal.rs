@@ -7,6 +7,19 @@ use crate::check::FieldError;
 use crate::model::Kind;
 
 /// Why a block refuses an answer: it is one the block could never have produced.
+///
+/// Match on [`Refusal::code`], never on the wording: the code is SPEC §6.5's,
+/// the same in every port, and the sentence is for people and may change.
+///
+/// ```
+/// use anvil_md::{Answer, Fence, RefusalCode, StampOptions, parse};
+///
+/// let doc = parse("@choice id=env\n- prod\n- stage", Fence::Complete);
+/// let both = Answer::Pick(vec!["prod".to_owned(), "stage".to_owned()]);
+/// let refusal = doc.blocks[0].stamp(&both, &StampOptions::new()).unwrap_err();
+/// assert_eq!(refusal.code(), RefusalCode::WrongCount);
+/// assert_eq!(refusal.code().as_str(), "wrongCount");
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Refusal {
@@ -42,6 +55,13 @@ pub enum Refusal {
     },
     /// A value that was not among the rows offered.
     NotOffered {
+        /// The value.
+        value: String,
+    },
+    /// A row whose value holds a `,`: a stamp's `values=` is a comma list,
+    /// so the record could not say which rows were picked. The parse warns
+    /// about such a row; it is drawn and never picked.
+    Comma {
         /// The value.
         value: String,
     },
@@ -103,6 +123,10 @@ impl fmt::Display for Refusal {
                 write!(f, "\"{function}\" is not this block's query=")
             }
             Self::NotOffered { value } => write!(f, "\"{value}\" was not one of the rows offered"),
+            Self::Comma { value } => write!(
+                f,
+                "\"{value}\" holds a comma, which a stamp's values= cannot carry"
+            ),
             Self::NotOne => f.write_str("select=one takes exactly one row"),
             Self::TooFew { min } => write!(f, "at least {min} rows must be picked"),
             Self::TooMany { max } => write!(f, "at most {max} rows can be picked"),
@@ -112,6 +136,82 @@ impl fmt::Display for Refusal {
             Self::Notch { name, notch, steps } => {
                 write!(f, "{name}: {notch} is not a notch from 1 to {steps}")
             }
+        }
+    }
+}
+
+impl Refusal {
+    /// The stable code for this refusal (SPEC §6.5), what a host matches on.
+    #[must_use]
+    pub const fn code(&self) -> RefusalCode {
+        match self {
+            Self::Streaming => RefusalCode::Streaming,
+            Self::NoId => RefusalCode::NoId,
+            Self::NoRows { .. } | Self::NoFields { .. } | Self::NoDials { .. } => {
+                RefusalCode::WrongKind
+            }
+            Self::NotQueried { .. } => RefusalCode::NotQueried,
+            Self::PickedTwice => RefusalCode::PickedTwice,
+            Self::NotOffered { .. } | Self::Comma { .. } => RefusalCode::NotOffered,
+            Self::NotOne => RefusalCode::WrongCount,
+            Self::TooFew { .. } | Self::TooMany { .. } => RefusalCode::OutOfRange,
+            Self::NotAField { .. } => RefusalCode::NotAField,
+            Self::Field { .. } => RefusalCode::FailsCheck,
+            Self::NotADial { .. } => RefusalCode::NotADial,
+            Self::Notch { .. } => RefusalCode::NotANotch,
+        }
+    }
+}
+
+/// Why an answer was refused, as SPEC §6.5's stable code. Every port refuses
+/// with the same codes, checked in the order listed here, and the corpus
+/// matches on the code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum RefusalCode {
+    /// `streaming`: the block came from a fence still streaming.
+    Streaming,
+    /// `noId`: the block has no id.
+    NoId,
+    /// `wrongKind`: the answer is not this kind of block's answer.
+    WrongKind,
+    /// `notQueried`: rows offered by a function the block's `query=` does not call.
+    NotQueried,
+    /// `pickedTwice`: one value picked twice.
+    PickedTwice,
+    /// `notOffered`: a value that was not a row offered, or one no stamp can carry.
+    NotOffered,
+    /// `wrongCount`: no row, or several, on a select=one block.
+    WrongCount,
+    /// `outOfRange`: a select=many pick outside `min=`/`max=`.
+    OutOfRange,
+    /// `notAField`: a name that is not one of the block's fields.
+    NotAField,
+    /// `failsCheck`: a value its field refuses.
+    FailsCheck,
+    /// `notADial`: a name that is not one of the block's dials.
+    NotADial,
+    /// `notANotch`: a notch off the dial's track.
+    NotANotch,
+}
+
+impl RefusalCode {
+    /// The code as SPEC §6.5 and every port write it: `wrongCount`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Streaming => "streaming",
+            Self::NoId => "noId",
+            Self::WrongKind => "wrongKind",
+            Self::NotQueried => "notQueried",
+            Self::PickedTwice => "pickedTwice",
+            Self::NotOffered => "notOffered",
+            Self::WrongCount => "wrongCount",
+            Self::OutOfRange => "outOfRange",
+            Self::NotAField => "notAField",
+            Self::FailsCheck => "failsCheck",
+            Self::NotADial => "notADial",
+            Self::NotANotch => "notANotch",
         }
     }
 }

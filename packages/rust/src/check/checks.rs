@@ -289,8 +289,11 @@ mod tests {
 
     #[test]
     fn the_parse_keeps_compiled_patterns_only_while_its_budget_lasts() {
-        let row = "_ f | text | F | pattern=(?:(?:a{50}){50})\n";
-        let source = format!("@input id=i\n{}", row.repeat(200));
+        // Two hundred names: a repeated name is one field (§11).
+        let rows: String = (0..200)
+            .map(|i| format!("_ f{i} | text | F | pattern=(?:(?:a{{50}}){{50}})\n"))
+            .collect();
+        let source = format!("@input id=i\n{rows}");
         let f = fields(&source);
         let kept: Vec<usize> = f
             .iter()

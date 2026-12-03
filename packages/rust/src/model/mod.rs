@@ -5,6 +5,7 @@ mod id;
 
 pub use self::attrs::{Attr, Attrs};
 pub use self::id::BlockId;
+use crate::js::whole_number;
 use crate::row::{Datum, Dial, Edge, Field, Node, OptionRow, Task};
 
 /// Whether the fence a document came from had closed when it was parsed (§5).
@@ -137,6 +138,12 @@ impl Kind {
         matches!(self, Self::Grid | Self::Stack)
     }
 
+    /// The kinds whose rows a human picks: the only ones a pick stamps, a
+    /// `query=` fills (§4.1.2) and `default=` pre-checks (§4.1.3).
+    pub(crate) const fn picks(self) -> bool {
+        matches!(self, Self::Choice | Self::Gallery)
+    }
+
     pub(crate) fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.as_str() == name)
     }
@@ -249,37 +256,44 @@ impl Block {
         self.attr("select") == Some("many")
     }
 
-    /// The notches on a @scale's track, 2 to 11: `steps=` read the way
-    /// `parseInt` reads it (`7abc` is 7), and 5 when it is missing or out of
-    /// range, which the parse warns about and writes back. The track
-    /// [`Block::stamp`] checks a notch against.
-    #[must_use]
-    pub fn steps(&self) -> u32 {
-        self.attr("steps")
-            .and_then(valid_steps)
-            .unwrap_or(DEFAULT_STEPS)
-    }
-
-    /// How many rows a select=many pick must hold, as [`Block::stamp`] counts
-    /// them: `min=` and `max=` read the way `parseInt` reads them. `min=` is 1
-    /// when unset; `max=` is `None` when unset, meaning every row offered. A
-    /// bound past `i64` saturates.
+    /// The notches on a @scale's track, 2 to 11: `steps=` as a whole number,
+    /// clamped into that range, and 5 when it is missing or not a whole number.
+    /// The parse resolves it once, warns, and writes the result back, so this
+    /// reads the number the parse used; the track [`Block::stamp`] checks a
+    /// notch against, and the one a renderer places the knob on.
     ///
     /// ```
     /// use anvil_md::{Fence, parse};
     ///
-    /// let doc = parse("@choice id=m select=many min=2 max=3rows\n- a\n- b\n- c\n- d", Fence::Complete);
+    /// let doc = parse("@scale id=s steps=20\n% tone | Formal | Playful", Fence::Complete);
+    /// assert_eq!(doc.blocks[0].steps(), 11);
+    /// assert_eq!(doc.blocks[0].attrs.get("steps").and_then(|a| a.as_str()), Some("11"));
+    /// ```
+    #[must_use]
+    pub fn steps(&self) -> u32 {
+        self.attr("steps")
+            .and_then(whole_number)
+            .map_or(DEFAULT_STEPS, clamp_steps)
+    }
+
+    /// How many rows a select=many pick must hold, as [`Block::stamp`] counts
+    /// them: `min=` and `max=` as whole numbers (§11). `min=` is 1 when unset
+    /// or not a whole number; `max=` is `None` then, meaning every row
+    /// offered. A bound past `i64` saturates.
+    ///
+    /// ```
+    /// use anvil_md::{Fence, parse};
+    ///
+    /// let doc = parse("@choice id=m select=many min=2 max=3\n- a\n- b\n- c\n- d", Fence::Complete);
     /// assert_eq!(doc.blocks[0].pick_bounds(), (2, Some(3)));
+    ///
+    /// // `2.5` and `3rows` are not whole numbers: no bound was written.
+    /// let doc = parse("@choice id=m select=many min=2.5 max=3rows\n- a\n- b", Fence::Complete);
+    /// assert_eq!(doc.blocks[0].pick_bounds(), (1, None));
     /// ```
     #[must_use]
     pub fn pick_bounds(&self) -> (i64, Option<i64>) {
-        let read = |key| {
-            self.attr(key)
-                .and_then(crate::js::parse_int)
-                .filter(|n| n.is_finite())
-                // `as` saturates, which is the reading wanted past i64.
-                .map(|n| n as i64)
-        };
+        let read = |key| self.attr(key).and_then(whole_number);
         (read("min").unwrap_or(1), read("max"))
     }
 
@@ -295,13 +309,17 @@ pub(crate) fn count(n: usize) -> i64 {
     i64::try_from(n).unwrap_or(i64::MAX)
 }
 
-/// A track with no `steps=`, or one out of range.
+/// A track with no `steps=`, or one that is not a whole number.
 pub(crate) const DEFAULT_STEPS: u32 = 5;
 
-/// `steps=` as `parseInt` reads it, when it is 2 to 11: one notch is no
-/// choice, and past eleven a human cannot tell two notches apart.
-pub(crate) fn valid_steps(raw: &str) -> Option<u32> {
-    crate::js::parse_int(raw)
-        .filter(|n| (2.0..=11.0).contains(n))
-        .map(|n| n as u32)
+// The fewest and most notches a track has: one notch is no choice, and past
+// eleven a human cannot tell two notches apart.
+pub(crate) const MIN_STEPS: u32 = 2;
+pub(crate) const MAX_STEPS: u32 = 11;
+
+/// A whole `steps=` clamped into 2..=11, the nearer end winning (§11).
+pub(crate) fn clamp_steps(n: i64) -> u32 {
+    let n = n.clamp(i64::from(MIN_STEPS), i64::from(MAX_STEPS));
+    // Clamped into 2..=11 above, so the conversion cannot fail.
+    u32::try_from(n).unwrap_or(DEFAULT_STEPS)
 }

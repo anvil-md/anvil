@@ -1,7 +1,7 @@
 //! The record a block is compared by: the same shape `record.ts` writes.
 
 use anvil_md::{
-    Answer, Attr, Block, Bound, OptionRow, Refusal, StampOptions, safe_color, safe_font, safe_url,
+    Answer, Attr, Block, Bound, OptionRow, StampOptions, safe_color, safe_font, safe_url,
 };
 use serde_json::{Value, json};
 
@@ -166,7 +166,7 @@ fn derived(b: &Block) -> Value {
     })
 }
 
-/// Each answer record.ts tries, stamped or refused as the reference words it.
+/// Each answer record.ts tries, stamped or refused by its §6.5 code.
 fn stamps(b: &Block) -> Vec<String> {
     answers(b)
         .iter()
@@ -178,14 +178,7 @@ fn stamps(b: &Block) -> Vec<String> {
             };
             match b.stamp(answer, &options) {
                 Ok(stamp) => stamp.to_xml(),
-                // The reference words a field refusal as `name: error= or reason`.
-                Err(Refusal::Field { name, source }) => {
-                    format!(
-                        "refused: {name}: {}",
-                        source.message.as_deref().unwrap_or(source.reason.as_str())
-                    )
-                }
-                Err(refusal) => format!("refused: {refusal}"),
+                Err(refusal) => format!("refused: {}", refusal.code().as_str()),
             }
         })
         .collect()

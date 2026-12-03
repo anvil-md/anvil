@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use super::child::{ACCEPTED, dial_child, field_child, list, offered_child, verdict};
 use super::{Answer, Child, Offered, Pairs, Refusal, Stamp, StampOptions};
+use crate::first::first_of_each;
 use crate::model::{Block, Kind, count};
 use crate::row::{FieldType, OptionRow};
 
@@ -36,10 +37,10 @@ impl Block {
     /// # Errors
     ///
     /// A [`Refusal`] when the block came from a still-streaming fence, has no
-    /// id, the answer is not the block's
-    /// kind of answer, it holds a value the block could not have produced, or
-    /// the options offer rows from a function the block's `query=` does not
-    /// call.
+    /// id, the answer is not the block's kind of answer, it holds a value the
+    /// block could not have produced or a row value with a `,` in it, which no
+    /// stamp can carry, or the options offer rows from a function the
+    /// block's `query=` does not call. [`Refusal::code`] is the stable reason.
     pub fn stamp(&self, answer: &Answer, options: &StampOptions) -> Result<Stamp, Refusal> {
         if self.is_streaming() {
             return Err(Refusal::Streaming);
@@ -66,7 +67,7 @@ impl Block {
     }
 
     fn pick(&self, values: &[String], offered: Option<&Offered>) -> Result<Made, Refusal> {
-        if !matches!(self.kind, Kind::Choice | Kind::Gallery) {
+        if !self.kind.picks() {
             return Err(Refusal::NoRows { kind: self.kind });
         }
         // The stamp records `query=` as the rows' source: only the function
@@ -80,9 +81,13 @@ impl Block {
                 function: offered.function.clone(),
             });
         }
+        // One row per value, the first winning, as the parse holds written
+        // rows to: offered rows come from the host and are untrusted (§8.1),
+        // and two rows answering to `a` stamped values="a,a".
         let rows = offered.map_or(self.options.as_slice(), |o| o.rows.as_slice());
+        let rows = first_of_each(rows, |r| &r.value);
         let shown: HashSet<&str> = rows.iter().map(|r| r.value.as_str()).collect();
-        let picked = self.picked(values, rows, &shown)?;
+        let picked = self.picked(values, &rows, &shown)?;
         let labels: Vec<&str> = picked.iter().map(|r| r.label.as_str()).collect();
         let values: Vec<&str> = picked.iter().map(|r| r.value.as_str()).collect();
         let mut attrs: Pairs = if self.is_multi() {
@@ -104,7 +109,7 @@ impl Block {
         let mut children = Vec::new();
         if let Some(offered) = offered {
             attrs.push(("query", offered.function.clone()));
-            children.extend(offered.rows.iter().map(offered_child));
+            children.extend(rows.iter().copied().map(offered_child));
         }
         // The sentence must not say "I picked" over an answer the human only
         // accepted: that is the record claiming a choice nobody made.
@@ -125,20 +130,28 @@ impl Block {
     fn picked<'r>(
         &self,
         values: &[String],
-        rows: &'r [OptionRow],
+        rows: &[&'r OptionRow],
         shown: &HashSet<&str>,
     ) -> Result<Vec<&'r OptionRow>, Refusal> {
         let chosen: HashSet<&str> = values.iter().map(String::as_str).collect();
         if chosen.len() != values.len() {
             return Err(Refusal::PickedTwice);
         }
-        if let Some(value) = values.iter().find(|v| !shown.contains(v.as_str())) {
-            return Err(Refusal::NotOffered {
-                value: value.clone(),
-            });
+        for value in values {
+            if !shown.contains(value.as_str()) {
+                return Err(Refusal::NotOffered {
+                    value: value.clone(),
+                });
+            }
+            if value.contains(',') {
+                return Err(Refusal::Comma {
+                    value: value.clone(),
+                });
+            }
         }
         let picked: Vec<&OptionRow> = rows
             .iter()
+            .copied()
             .filter(|r| chosen.contains(r.value.as_str()))
             .collect();
         if !self.is_multi() {

@@ -1,15 +1,18 @@
 //! A block's header, and what one sigil line adds to it.
 
+use std::collections::HashSet;
+
 use crate::cells::{dial_row, field_row, meta_row, option_row};
 use crate::check::PatternRoom;
 use crate::flow::Spill;
 use crate::header::{self, key_at};
-use crate::model::{Attr, Block, DEFAULT_STEPS, Kind, valid_steps};
+use crate::js::whole_number;
+use crate::model::{Attr, Block, DEFAULT_STEPS, Kind, MAX_STEPS, MIN_STEPS, clamp_steps};
 use crate::row::TaskState;
 use crate::{chart, flow, js, task};
 
-/// The block a header line opens, and its `steps=`.
-pub(super) fn open_block(line: &str) -> (Block, u32) {
+/// The block a header line opens, and the cursor its rows are read with.
+pub(super) fn open_block(line: &str) -> (Block, Cursor) {
     let head = header::header(line);
     let name = head
         .map(|(kind, _)| kind.to_ascii_lowercase())
@@ -25,25 +28,66 @@ pub(super) fn open_block(line: &str) -> (Block, u32) {
             unknown_block(line, format!("unknown block \"@{name}\""))
         }
     };
-    let steps = read_steps(&mut block);
-    (block, steps)
+    // steps= is a @scale's (§4.8): read, clamped and warned about there only.
+    let steps = if block.kind == Kind::Scale {
+        read_steps(&mut block)
+    } else {
+        DEFAULT_STEPS
+    };
+    (block, Cursor::new(steps))
 }
 
-/// `steps=`, warned and written back as the default when out of range, so a
-/// renderer reading the attribute reaches the number the parse used.
+/// `steps=` on a freshly opened @scale (§11): a whole number outside 2..11 is
+/// clamped to the nearer end, anything else is 5, and both say so. The
+/// result is written back, so a renderer reading the attribute reaches the
+/// number the parse used rather than a second reading of the raw text.
 fn read_steps(block: &mut Block) -> u32 {
-    let Some(raw) = block.attr("steps") else {
-        return DEFAULT_STEPS;
+    let said = match block.attrs.get("steps") {
+        None => return DEFAULT_STEPS,
+        // The reference reads a bare attribute as `true`, and says so.
+        Some(Attr::Bare) => "true",
+        Some(Attr::Value(raw)) => raw.as_str(),
     };
-    if let Some(steps) = valid_steps(raw) {
-        return steps;
+    let n = whole_number(said);
+    let steps = n.map_or(DEFAULT_STEPS, clamp_steps);
+    let warning = match n {
+        None => Some(format!(
+            "steps=\"{said}\" is not a whole number, using {steps}"
+        )),
+        Some(n) if n != i64::from(steps) => Some(format!(
+            "steps=\"{said}\" is out of range {MIN_STEPS}..{MAX_STEPS}, using {steps}"
+        )),
+        Some(_) => None,
+    };
+    block.warnings.extend(warning);
+    block.attrs.set("steps", Attr::Value(steps.to_string()));
+    steps
+}
+
+/// What the cursor's rows need from the rows before them: the track a `%`
+/// row sits on, and the field and dial names so far, so what is wrong with a
+/// repeat that is never drawn is not said (see `cells::row_says`).
+#[derive(Debug)]
+pub(super) struct Cursor {
+    steps: u32,
+    fields: HashSet<String>,
+    dials: HashSet<String>,
+}
+
+impl Cursor {
+    pub(super) fn new(steps: u32) -> Self {
+        Self {
+            steps,
+            fields: HashSet::new(),
+            dials: HashSet::new(),
+        }
     }
-    let warning = format!("steps=\"{raw}\" out of range, using {DEFAULT_STEPS}");
-    block.warnings.push(warning);
-    block
-        .attrs
-        .set("steps", Attr::Value(DEFAULT_STEPS.to_string()));
-    DEFAULT_STEPS
+}
+
+impl Default for Cursor {
+    fn default() -> Self {
+        Self::new(DEFAULT_STEPS)
+    }
 }
 
 /// What an unknown header or a stray `@end` becomes: the line, drawn as a
@@ -82,7 +126,7 @@ pub(super) struct Spent {
 /// One line under a block header. The first character is the sigil; a line
 /// with none folds into the prompt, so a forgotten sigil draws slightly wrong
 /// instead of vanishing.
-pub(super) fn content_row(line: &str, block: &mut Block, steps: u32, spent: &mut Spent) {
+pub(super) fn content_row(line: &str, block: &mut Block, cursor: &mut Cursor, spent: &mut Spent) {
     let Some(sigil) = line.chars().next() else {
         return;
     };
@@ -93,8 +137,8 @@ pub(super) fn content_row(line: &str, block: &mut Block, steps: u32, spent: &mut
         '>' => prose_row(rest, block),
         '-' => dash_row(rest, block, &mut spent.spill),
         '+' => meta_row(rest, block),
-        '_' => field_row(rest, block, &mut spent.patterns),
-        '%' => dial_row(rest, block, steps),
+        '_' => field_row(rest, block, &mut cursor.fields, &mut spent.patterns),
+        '%' => dial_row(rest, block, cursor.steps, &mut cursor.dials),
         _ => {
             // A header is ONE line (§3.2). A wrapped one would otherwise fold
             // `from="…" ask="…"` into the prompt without a word.

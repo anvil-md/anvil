@@ -10,8 +10,8 @@ mod finish;
 mod rows;
 
 use self::finish::finish;
-use self::rows::{Spent, container_row, content_row, open_block, unknown_block};
-use crate::model::{Block, DEFAULT_STEPS, Doc, Fence, Kind};
+use self::rows::{Cursor, Spent, container_row, content_row, open_block, unknown_block};
+use crate::model::{Block, Doc, Fence, Kind};
 use crate::{a11y, header, js};
 
 /// How deep layout nests. A container opened deeper is flattened: its blocks
@@ -65,8 +65,9 @@ struct Parser<'s> {
     warned_flat: bool,
     /// The block rows go to, until the next header closes it.
     cur: Option<Block>,
-    /// The cursor's `steps=`, read once at its header.
-    steps: u32,
+    /// What the cursor's rows read with: its `steps=`, read once at its
+    /// header, and the names its rows have used.
+    cursor: Cursor,
     /// The cursor's edges counted but not kept, and the parse's room for
     /// compiled patterns.
     spent: Spent,
@@ -106,9 +107,9 @@ impl<'s> Parser<'s> {
         {
             self.open_container(line);
         } else {
-            let (block, steps) = open_block(line);
+            let (block, cursor) = open_block(line);
             self.cur = Some(block);
-            self.steps = steps;
+            self.cursor = cursor;
         }
     }
 
@@ -116,7 +117,7 @@ impl<'s> Parser<'s> {
         if self.cur.is_none() && !self.on_container {
             // Content before any header is an implicit note.
             self.cur = Some(Block::blank(Kind::Note));
-            self.steps = DEFAULT_STEPS;
+            self.cursor = Cursor::default();
         }
         self.body.push(line);
         if self.on_container {
@@ -124,7 +125,7 @@ impl<'s> Parser<'s> {
                 container_row(line, container);
             }
         } else if let Some(block) = self.cur.as_mut() {
-            content_row(line, block, self.steps, &mut self.spent);
+            content_row(line, block, &mut self.cursor, &mut self.spent);
         }
     }
 

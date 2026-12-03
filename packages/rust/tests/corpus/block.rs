@@ -90,6 +90,11 @@ fn read_rows(block: &Block, key: &str) -> Option<Value> {
         "optionValues" => each(&block.options, |o| o.value.as_str()),
         "optionLabels" => each(&block.options, |o| o.label.as_str()),
         "optionAlts" => each(&block.options, |o| o.accessible_name()),
+        "optionDanger" => block
+            .options
+            .iter()
+            .map(|o| Value::from(o.danger))
+            .collect(),
         "taskStates" => each(&block.tasks, |t| t.state.as_str()),
         "taskRefs" => each(&block.tasks, |t| t.reference.as_str()),
         "taskLabels" => each(&block.tasks, |t| t.label.as_str()),
@@ -106,6 +111,11 @@ fn read_rows(block: &Block, key: &str) -> Option<Value> {
             .collect(),
         "meta" => block.meta.iter().map(|row| strings(row)).collect(),
         "fieldTypes" => each(&block.fields, |f| f.kind.as_str()),
+        "dialNames" => each(&block.dials, |d| d.name.as_str()),
+        "dialValues" => block.dials.iter().map(|d| Value::from(d.value)).collect(),
+        // The parse writes the resolved steps= back; the reference's runner
+        // reads that attribute as a whole number, and so does `steps()`.
+        "steps" => Value::from(block.steps()),
         _ => return None,
     })
 }
@@ -221,9 +231,25 @@ fn verdicts(block: &Block, want: &Value, problems: &mut Vec<String>) {
     }
 }
 
+/// The keys a `liveRows` entry may carry.
+const LIVE_ROW_KEYS: [&str; 5] = ["result", "values", "labels", "alts", "warnings"];
+
 fn live_rows(want: &Value, problems: &mut Vec<String>) {
     for (i, case) in want.as_array().into_iter().flatten().enumerate() {
-        let rows = LiveRows::read(&json(&case["result"])).options;
+        let keys = case.as_object().into_iter().flatten().map(|(k, _)| k);
+        for key in keys.filter(|k| !LIVE_ROW_KEYS.contains(&k.as_str())) {
+            problems.push(format!("unknown key liveRows[{i}].{key}"));
+        }
+        let read = LiveRows::read(&json(&case["result"]));
+        if let Some(warnings) = case.get("warnings") {
+            compare(
+                &format!("live rows {i} warnings"),
+                &strings(&read.warnings),
+                warnings,
+                problems,
+            );
+        }
+        let rows = read.options;
         let values: Vec<&str> = rows.iter().map(|o| o.value.as_str()).collect();
         compare(
             &format!("live rows {i} values"),
@@ -253,7 +279,7 @@ fn live_rows(want: &Value, problems: &mut Vec<String>) {
 }
 
 /// serde_json's value as the crate's own: the conversion a host writes once.
-fn json(v: &Value) -> Json {
+pub(crate) fn json(v: &Value) -> Json {
     match v {
         Value::Null => Json::Null,
         Value::Bool(b) => Json::Bool(*b),

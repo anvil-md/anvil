@@ -9,9 +9,10 @@
 
 use std::collections::{BTreeMap, HashSet};
 
+use crate::first::{Said, keep_first};
 use crate::header::{self, Pair};
 use crate::js;
-use crate::model::{Block, Kind};
+use crate::model::Block;
 use crate::row::OptionRow;
 
 /// No live block takes more arguments than a sentence can explain.
@@ -84,9 +85,9 @@ pub struct LiveRows {
 impl LiveRows {
     /// Reads a function's result. It is data from outside the transcript, so
     /// it is read field by field: a row with no `value` is skipped, a value of
-    /// the wrong type is ignored, a whole number is taken as its digits, and a
-    /// second row with a value already seen is skipped, because a stamp names
-    /// a row by its value.
+    /// the wrong type is ignored, a whole number is taken as its digits, and
+    /// of the rows that answer to one value only the first is kept, because a
+    /// stamp names a row by its value.
     ///
     /// ```
     /// use std::collections::BTreeMap;
@@ -118,7 +119,6 @@ impl LiveRows {
                 &[]
             }
         };
-        let mut seen = HashSet::new();
         let mut options = Vec::new();
         for item in list {
             let Json::Object(record) = item else {
@@ -129,14 +129,10 @@ impl LiveRows {
                 warnings.push("a row with no value was skipped".to_owned());
                 continue;
             };
-            if !seen.insert(value.clone()) {
-                warnings.push(format!(
-                    "two rows answer to \"{value}\"; the second was skipped"
-                ));
-                continue;
-            }
             options.push(option_row(record, value));
         }
+        warnings.extend(keep_first(&mut options, |o| &o.value, Said::Row));
+        warnings.extend(options.iter().filter_map(OptionRow::unpickable));
         if options.len() > LIVE_ROW_WARN {
             warnings.push(format!(
                 "{} live rows is past the point a human scans; all are shown",
@@ -184,10 +180,6 @@ fn text_field(record: &BTreeMap<String, Json>, key: &str) -> Option<String> {
     }
 }
 
-const fn is_live_kind(kind: Kind) -> bool {
-    matches!(kind, Kind::Choice | Kind::Gallery)
-}
-
 /// `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$`
 fn is_function_name(name: &str) -> bool {
     name.split('.').all(|part| {
@@ -211,7 +203,7 @@ impl Block {
     #[must_use]
     pub fn live_source(&self) -> Option<LiveSource> {
         let raw = js::trim(self.attr("query")?);
-        if raw.is_empty() || !is_live_kind(self.kind) {
+        if raw.is_empty() || !self.kind.picks() {
             return None;
         }
         let (head, words) = split_query(raw);
@@ -241,7 +233,7 @@ pub(crate) fn problems(block: &Block) -> Vec<String> {
     if raw.is_empty() {
         return vec!["query= names no function; the written rows are shown".to_owned()];
     }
-    if !is_live_kind(block.kind) {
+    if !block.kind.picks() {
         return vec![format!(
             "query= only fills @choice and @gallery rows; on @{} it is ignored",
             block.kind.as_str()

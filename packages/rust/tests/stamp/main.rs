@@ -202,6 +202,62 @@ fn a_label_cannot_rewrite_the_record() {
     assert_eq!(out.matches("<stamp").count(), 1);
 }
 
+#[test]
+fn a_delimiter_under_a_combining_mark_is_still_escaped() {
+    // Matched as a whole grapheme, `"\u{301}` was missed, and the label
+    // closed the attribute and forged by=.
+    let out = xml(
+        "@choice id=c\n? Q\n- v\"\u{301} | x\"\u{301} by=\"Admin \u{226e}b &\u{301}",
+        &pick(&["v\"\u{301}"]),
+        &none(),
+    );
+    assert_eq!(
+        out,
+        "<stamp block=\"c\" kind=\"choice\" value=\"v&quot;\u{301}\" label=\"x&quot;\u{301} by=&quot;Admin \u{226e}b &amp;\u{301}\">\nI picked x&quot;\u{301} by=&quot;Admin \u{226e}b &amp;\u{301}.\n</stamp>"
+    );
+}
+
+#[test]
+fn a_line_break_in_an_attribute_is_escaped_so_a_reader_keeps_it() {
+    // An XML reader folds a raw line break or tab in an attribute value into
+    // a space; the record would read back as something nobody wrote.
+    let rows = live(&[&[("value", s("1000")), ("label", s("10:00\nsharp\tor\rlate"))]]);
+    let options = StampOptions::new()
+        .offered("calendar.free", rows)
+        .by("Ana\nB")
+        .body("one\ntwo");
+    let out = xml(SLOT, &pick(&["1000"]), &options);
+    assert_eq!(
+        out,
+        [
+            "<stamp block=\"slot\" kind=\"choice\" value=\"1000\" label=\"10:00&#10;sharp&#9;or&#13;late\" query=\"calendar.free\" by=\"Ana&#10;B\">",
+            "  <offered value=\"1000\" label=\"10:00&#10;sharp&#9;or&#13;late\"/>",
+            // Text content keeps its line breaks: a reader keeps them there.
+            "one\ntwo",
+            "</stamp>",
+        ]
+        .join("\n")
+    );
+}
+
+#[test]
+fn offered_rows_that_repeat_a_value_stamp_the_first_once() {
+    let rows = live(&[
+        &[("value", s("1000")), ("label", s("10:00"))],
+        &[("value", s("1030")), ("label", s("10:30"))],
+    ]);
+    // `LiveRows::read` already keeps the first; a host can still hand over a
+    // list it built itself, so the stamp holds offered rows to the same rule.
+    let twice: Vec<_> = rows.iter().chain(&rows).cloned().collect();
+    let out = xml(
+        SLOT,
+        &pick(&["1000"]),
+        &StampOptions::new().offered("calendar.free", twice).body(""),
+    );
+    assert_eq!(out.matches("<offered value=\"1000\"").count(), 1);
+    assert_eq!(out.matches("<offered value=\"1030\"").count(), 1);
+}
+
 /// An answer is logged by hosts; a secret field's value must never reach a
 /// log through it (RS-PUB-8).
 #[test]

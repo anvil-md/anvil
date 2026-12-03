@@ -50,6 +50,18 @@ impl OptionRow {
         }
     }
 
+    /// What is wrong with picking this row, if anything: a value holding a
+    /// `,` cannot ride in a stamp's comma-separated `values=`, so the row is
+    /// drawn and the stamp refuses it ([`Refusal::Comma`](crate::Refusal::Comma)).
+    pub(crate) fn unpickable(&self) -> Option<String> {
+        self.value.contains(',').then(|| {
+            format!(
+                "\"{}\" holds a comma, which a stamp's values= cannot carry; the row is drawn and cannot be picked",
+                self.value
+            )
+        })
+    }
+
     /// The row's accessible name: its `alt=`, else its label (§9.13).
     #[must_use]
     pub fn accessible_name(&self) -> &str {

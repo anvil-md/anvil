@@ -4,7 +4,7 @@
 //! derived id is the `block=` another client's stamp carries (§11): a Rust
 //! host and a TypeScript host must reach the same id, warning and verdict on
 //! the same text. Where JavaScript and Rust disagree on what a space is, what
-//! `.` matches, how `parseInt` reads or how a number prints, this file holds
+//! `.` matches, what a whole number is or how a number prints, this file holds
 //! JavaScript's answer, and nothing else in the crate re-decides it.
 
 /// ECMAScript `WhiteSpace` and `LineTerminator`: what `\s` matches and
@@ -39,19 +39,22 @@ pub(crate) fn trim(s: &str) -> &str {
     s.trim_matches(is_space)
 }
 
-/// `Number.parseInt(s, 10)`: leading space, a sign, then the longest run of
-/// ASCII digits. `None` where JavaScript says `NaN`; a run too long for a
-/// double is infinite, as it is there.
-pub(crate) fn parse_int(s: &str) -> Option<f64> {
-    let s = s.trim_start_matches(is_space);
-    let (negative, unsigned) = match s.strip_prefix('-') {
-        Some(rest) => (true, rest),
-        None => (false, s.strip_prefix('+').unwrap_or(s)),
+/// The reference's `wholeNumber`: `/^[+-]?\d+$/`, an optional sign and ASCII
+/// digits and nothing else, so `2.5`, `4px` and ` 3` are not numbers (§11).
+/// `parseInt` read `2.5` as 2 and `4px` as 4, numbers nobody wrote. A run past
+/// `i64` saturates, which only ever moves a bound further out of reach.
+pub(crate) fn whole_number(raw: &str) -> Option<i64> {
+    let (negative, digits) = match raw.as_bytes().first() {
+        Some(b'-') => (true, &raw[1..]),
+        Some(b'+') => (false, &raw[1..]),
+        _ => (false, raw),
     };
-    let end = unsigned
-        .find(|c: char| !c.is_ascii_digit())
-        .unwrap_or(unsigned.len());
-    let magnitude: f64 = unsigned.get(..end)?.parse().ok()?;
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let magnitude = digits.bytes().fold(0_i64, |n, b| {
+        n.saturating_mul(10).saturating_add(i64::from(b - b'0'))
+    });
     Some(if negative { -magnitude } else { magnitude })
 }
 
@@ -159,16 +162,21 @@ mod tests {
     }
 
     #[test]
-    fn parse_int_reads_the_leading_integer() {
-        assert_eq!(parse_int("  12abc"), Some(12.0));
-        assert_eq!(parse_int("+7"), Some(7.0));
-        assert_eq!(parse_int("-0").map(f64::is_sign_negative), Some(true));
-        assert_eq!(parse_int("1e3"), Some(1.0));
-        assert_eq!(parse_int("0x10"), Some(0.0));
-        assert_eq!(parse_int("abc"), None);
-        assert_eq!(parse_int("-"), None);
-        assert_eq!(parse_int(""), None);
-        assert_eq!(parse_int(&"9".repeat(400)), Some(f64::INFINITY));
+    fn a_whole_number_is_a_sign_and_digits_and_nothing_else() {
+        assert_eq!(whole_number("12"), Some(12));
+        assert_eq!(whole_number("+7"), Some(7));
+        assert_eq!(whole_number("-3"), Some(-3));
+        assert_eq!(whole_number("007"), Some(7));
+        for not_one in [
+            "12abc", "2.5", " 3", "3 ", "1e3", "0x10", "-", "+", "", "--1", "٣",
+        ] {
+            assert_eq!(whole_number(not_one), None, "{not_one:?}");
+        }
+        assert_eq!(whole_number(&"9".repeat(400)), Some(i64::MAX));
+        assert_eq!(
+            whole_number(&format!("-{}", "9".repeat(400))),
+            Some(-i64::MAX)
+        );
     }
 
     #[test]
