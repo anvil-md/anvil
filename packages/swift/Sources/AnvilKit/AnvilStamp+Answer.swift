@@ -58,8 +58,10 @@ public extension AnvilAnswer {
                 .init("values", options.map(\.id).joined(separator: ",")),
                 .init("labels", options.map(\.title).joined(separator: ",")),
             ]
+            // The defaults the shown rows hold, through the same index: a scan
+            // of the rows per default is quadratic in the agent's list.
             let verdict = Self.defaultVerdict(
-                preset: block.defaulted.filter { id in shown.contains { $0.id == id } },
+                preset: block.defaulted.filter { rank[$0] != nil },
                 submitted: options.map(\.id)
             )
             if let verdict { attributes.append(.init("default", verdict)) }

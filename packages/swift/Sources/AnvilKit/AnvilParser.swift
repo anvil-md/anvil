@@ -829,18 +829,23 @@ public enum AnvilParser {
         /// would refuse, because "accepted" must be submittable untouched.
         var defaults: (kept: [String], problems: [String]) {
             guard let raw = attributes["default"] else { return ([], []) }
+            // Every lookup below goes through an index built once: the names,
+            // the rows and the fields are all the agent's length, and a scan
+            // per name is quadratic in it.
             var names: [String] = []
+            var named: Set<String> = []
             for part in raw.split(separator: ",") {
                 let name = part.trimmingCharacters(in: .whitespaces)
-                if !name.isEmpty, !names.contains(name) { names.append(name) }
+                if !name.isEmpty, named.insert(name).inserted { names.append(name) }
             }
 
             if resolvedKind == .input {
                 guard !names.isEmpty else { return ([], ["default= names no field; nothing is switched on"]) }
+                let byName = Dictionary(fields.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
                 var kept: Set<String> = []
                 var problems: [String] = []
                 for name in names {
-                    guard let field = fields.first(where: { $0.name == name }) else {
+                    guard let field = byName[name] else {
                         problems.append("default=\"\(name)\" names no field; it is not switched on")
                         continue
                     }
@@ -865,10 +870,11 @@ public enum AnvilParser {
             }
             guard !names.isEmpty else { return ([], ["default= names no option; nothing is pre-checked"]) }
 
+            let byId = Dictionary(options.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             var kept: Set<String> = []
             var problems: [String] = []
             for name in names {
-                guard let row = options.first(where: { $0.id == name }) else {
+                guard let row = byId[name] else {
                     problems.append("default=\"\(name)\" names no option; it is not pre-checked")
                     continue
                 }

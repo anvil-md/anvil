@@ -1,0 +1,71 @@
+import Foundation
+import Testing
+
+@testable import AnvilKit
+
+/// Bounded work over agent-sized lists, the Swift side of the reference's
+/// `packages/parser/test/cost.ts`.
+///
+/// A Swift struct's property has no getter to count reads through, so these
+/// time a hostile input against an ordinary one of the same size and shape,
+/// differing only in the feature that set off a scan per item, on the same
+/// machine in the same run. Below a millisecond the timer is what gets
+/// measured, so that is the floor. Every hostile input below cost the
+/// quadratic code well past the margin.
+enum Cost {
+    /// How many times the ordinary input's cost a hostile one may take.
+    static let margin = 10.0
+
+    /// The hostile run's cost over the ordinary run's, best of three each.
+    static func ratio(hostile: () -> Void, ordinary: () -> Void) -> Double {
+        func best(_ run: () -> Void) -> Double {
+            let clock = ContinuousClock()
+            return (0..<3).map { _ in
+                let elapsed = clock.measure(run).components
+                return Double(elapsed.seconds) * 1000 + Double(elapsed.attoseconds) / 1e15
+            }.min() ?? 0
+        }
+        return best(hostile) / max(best(ordinary), 1)
+    }
+}
+
+@Suite("Agent-sized lists are walked once")
+struct LinearCostTests {
+    static let n = 2000
+    static let names = (0..<n).map { "v\($0)" }
+
+    /// The same fence with `default=` or with an inert attribute of the same
+    /// text: the only difference is whether each name is looked up.
+    static func fence(_ head: String, attribute: String, row: (String) -> String) -> (hostile: String, ordinary: String) {
+        let list = names.joined(separator: ",")
+        let rows = names.map(row).joined(separator: "\n")
+        return ("\(head) default=\(list)\n\(rows)", "\(head) \(attribute)=\(list)\n\(rows)")
+    }
+
+    @Test("SPEC 4.1.3: default= is matched against the rows and the fields in one pass")
+    func defaultsAreIndexed() {
+        let choice = Self.fence("@choice id=c select=many max=\(Self.n)", attribute: "note") { "- \($0) | V" }
+        let input = Self.fence("@input id=i", attribute: "note") { "_ \($0) | bool | V" }
+        for (shape, sources) in [("choice", choice), ("input", input)] {
+            #expect(AnvilParser.parse(sources.hostile).blocks.first?.defaulted == Self.names, "\(shape)")
+            let ratio = Cost.ratio(
+                hostile: { _ = AnvilParser.parse(sources.hostile) },
+                ordinary: { _ = AnvilParser.parse(sources.ordinary) }
+            )
+            #expect(ratio < Cost.margin, "\(shape): \(ratio)")
+        }
+    }
+
+    @Test("SPEC 4.1.3: the verdict matches the defaults against the rows shown in one pass")
+    func verdictIsIndexed() throws {
+        let rows = Self.names.map { "- \($0) | V" }.joined(separator: "\n")
+        let preset = try #require(AnvilParser.parse("@choice id=c select=many max=\(Self.n) default=\(Self.names.joined(separator: ","))\n\(rows)").blocks.first)
+        let plain = try #require(AnvilParser.parse("@choice id=c select=many max=\(Self.n)\n\(rows)").blocks.first)
+        #expect(AnvilAnswer.choices(preset.options).stamp(for: preset).attribute("default") == "accepted")
+        let ratio = Cost.ratio(
+            hostile: { _ = AnvilAnswer.choices(preset.options).stamp(for: preset) },
+            ordinary: { _ = AnvilAnswer.choices(plain.options).stamp(for: plain) }
+        )
+        #expect(ratio < Cost.margin, "\(ratio)")
+    }
+}
