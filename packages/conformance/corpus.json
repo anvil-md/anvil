@@ -2096,6 +2096,58 @@
           "refused": "notQueried"
         }
       }
+    },
+    {
+      "id": "row-repeats-are-said-after-the-rows",
+      "spec": "11",
+      "title": "a repeated row value is said once the block is read, after the rows' own warnings",
+      "source": "@choice id=c select=many\n? Q\n- a | A\n- a | Again\n- !",
+      "expect": {
+        "blocks": [{ "kind": "choice", "optionValues": ["a"], "optionLabels": ["A"] }],
+        "warnings": ["option row with no value", "more than one row answers to \"a\"; only the first is drawn"]
+      }
+    },
+    {
+      "id": "field-repeats-are-said-after-the-fields",
+      "spec": "11",
+      "title": "a repeated field name is said once the block is read, after the fields' own warnings, an unknown type among them",
+      "source": "@input id=i\n_ x | text\n_ x | text\n_ y | emial\n_ | text",
+      "expect": {
+        "blocks": [{ "kind": "input", "fieldTypes": ["text", "text"] }],
+        "warnings": [
+          "unknown field type \"emial\", using text",
+          "field row with no name",
+          "more than one field is named \"x\"; only the first is drawn"
+        ]
+      }
+    },
+    {
+      "id": "close-warnings-in-reference-order-choice",
+      "spec": "11",
+      "title": "a block's own warnings come in one order everywhere: recommend=, then live=, then query=",
+      "source": "@choice id=c live=loud query=Bad recommend=zz\n? Q\n- a | A",
+      "expect": {
+        "blocks": [{ "kind": "choice", "optionValues": ["a"] }],
+        "warnings": [
+          "recommend=\"zz\" names no option; nothing is marked",
+          "live=\"loud\" is not one of off, polite, assertive; the block is announced as off",
+          "query=\"Bad\" is not a function name like calendar.free; the written rows are shown"
+        ]
+      }
+    },
+    {
+      "id": "close-warnings-in-reference-order-note",
+      "spec": "11",
+      "title": "recommend= and default= on a @note are said before its undrawn - rows",
+      "source": "@note recommend=zz default=a\n> hi\n- a | A",
+      "expect": {
+        "blocks": [{ "kind": "note" }],
+        "warnings": [
+          "recommend= has nothing to mark on @note; only @choice, @gallery and an asking @card have rows to pick",
+          "default= has nothing to pre-check on @note; only select=many rows and bool fields in @input can arrive checked",
+          "- rows are not drawn on @note"
+        ]
+      }
     }
   ]
 }

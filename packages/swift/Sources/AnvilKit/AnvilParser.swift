@@ -204,16 +204,19 @@ public enum AnvilParser {
         /// computed before the last datum arrives is a domain that excludes it.
         func closeCurrent() {
             guard let builder = current else { return }
+            // The reference's order (`finish` in parse.ts), so an exact list
+            // of a block's warnings is the same list from either port.
+            warnings.append(contentsOf: builder.repeatWarnings())
             warnings.append(contentsOf: builder.finishChart(line: builder.headerLine))
             warnings.append(contentsOf: builder.statusWarnings(line: builder.headerLine))
             warnings.append(contentsOf: builder.flowWarnings(line: builder.headerLine))
-            warnings.append(contentsOf: builder.rowWarnings())
             warnings.append(contentsOf: builder.recommendWarnings(line: builder.headerLine))
             warnings.append(contentsOf: builder.defaultWarnings(line: builder.headerLine))
-            warnings.append(contentsOf: builder.liveWarnings(line: builder.headerLine))
+            warnings.append(contentsOf: builder.rowWarnings())
             warnings.append(contentsOf: AnvilA11yRules.problems(
                 kind: builder.resolvedKind, attributes: builder.attributes, line: builder.headerLine
             ))
+            warnings.append(contentsOf: builder.liveWarnings(line: builder.headerLine))
             let finished = builder.build()
             if containers.isEmpty { blocks.append(finished) } else { containers[containers.count - 1].children.append(finished) }
             current = nil
@@ -402,6 +405,10 @@ public enum AnvilParser {
         private var undrawnRow: Int?
         private var undrawnField: Int?
         private var undrawnDial: Int?
+        /// Repeats, said at close by `repeatWarnings`.
+        private var fieldRepeats: [AnvilWarning] = []
+        private var dialRepeats: [AnvilWarning] = []
+        private var rowRepeats: [AnvilWarning] = []
         private var scales: [AnvilDocument.Scale] = []
         private var tasks: [AnvilDocument.Task] = []
         private var data: [AnvilDatum] = []
@@ -596,7 +603,7 @@ public enum AnvilParser {
         private func addOption(_ text: String, destructive: Bool, line: Int) -> [AnvilWarning] {
             let all = AnvilParser.cells(text)
             guard let value = all.cell(0) else { return [AnvilWarning("option row with no value", line: line)] }
-            if let repeated = option(value, line: line) { return repeated }
+            if isRepeat(value, line: line) { return [] }
 
             // `- value | Label | hint | img= swatch= font= sample=`. The
             // key=value cells are unordered and never positional: read as the
@@ -618,15 +625,25 @@ public enum AnvilParser {
         }
 
         /// A row about to be read as an option. Where options are drawn it
-        /// answers to its value, and a repeat is refused with the warnings
-        /// returned; anywhere else nothing is checked, because a repeat
+        /// answers to its value, and a repeat is dropped (true) and said with
+        /// `repeatWarnings`; anywhere else nothing is checked, because a repeat
         /// nobody sees is noise, and the block is marked for `rowWarnings`.
-        private func option(_ value: String, line: Int) -> [AnvilWarning]? {
+        private func isRepeat(_ value: String, line: Int) -> Bool {
             guard resolvedKind?.drawsOptionRows == true else {
                 if undrawnRow == nil { undrawnRow = line }
-                return nil
+                return false
             }
-            return rowValues.repeated(value).map { $0.map { AnvilWarning($0, line: line) } }
+            guard let said = rowValues.repeated(value) else { return false }
+            rowRepeats += said.map { AnvilWarning($0, line: line) }
+            return true
+        }
+
+        /// SPEC 11: every repeated field name, dial name and row value, said
+        /// once the block is read and before anything else is said of it,
+        /// after the rows' own warnings, as the reference says them. Said
+        /// inline, the same block warned in another order.
+        func repeatWarnings() -> [AnvilWarning] {
+            fieldRepeats + dialRepeats + rowRepeats
         }
 
         /// SPEC 11: parsed and drawn by nothing is a silent drop. Said once
@@ -700,14 +717,15 @@ public enum AnvilParser {
                 name: name, type: type, required: required, raw: checks, line: line
             )
 
-            let warnings = (fellBack ? [AnvilWarning("unknown field type \(raw), fell back to text", line: line)] : [])
+            let warnings = (fellBack ? [AnvilWarning("unknown field type \"\(raw)\", using text", line: line)] : [])
                 + complaints
 
             // Checked for repeats only where fields are drawn: "only the first
             // is drawn" over fields none of which is drawn is false.
             if resolvedKind?.drawsFieldRows == true {
                 if let repeated = fieldNames.repeated(name) {
-                    return warnings + repeated.map { AnvilWarning($0, line: line) }
+                    fieldRepeats += repeated.map { AnvilWarning($0, line: line) }
+                    return warnings
                 }
             } else if undrawnField == nil {
                 undrawnField = line
@@ -762,7 +780,8 @@ public enum AnvilParser {
             // are drawn, as for fields.
             if resolvedKind?.drawsDialRows == true {
                 if let repeated = dialNames.repeated(name) {
-                    return warnings + repeated.map { AnvilWarning($0, line: line) }
+                    dialRepeats += repeated.map { AnvilWarning($0, line: line) }
+                    return warnings
                 }
             } else if undrawnDial == nil {
                 undrawnDial = line
