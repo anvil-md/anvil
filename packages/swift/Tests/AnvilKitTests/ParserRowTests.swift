@@ -61,6 +61,21 @@ struct ParserRowTests {
         #expect(stack.children.map { [$0.kind, $0.prompt] } == [["note", "Deep"]])
     }
 
+    /// SPEC 4.12: a box with a character that is no state was read as todo
+    /// without a word. The reference warns, on a card and on a flow node; and
+    /// a box is one UTF-16 unit at most there, so `[😀]` is no box at all.
+    @Test("SPEC 4.12: an unknown box character is todo and says so, as the reference reads it")
+    func unknownBoxStateIsSaid() throws {
+        for source in ["@card id=c\n- [?] a | A", "@flow id=f\n- [?] a | A\n- a -> b"] {
+            let document = AnvilParser.parse(source)
+            #expect(try #require(document.blocks.first).tasks.map(\.state) == [.todo], "\(source)")
+            #expect(document.warnings.map(\.message).filter { $0.contains("state") } == ["unknown task state \"[?]\", using todo"], "\(source)")
+        }
+        let emoji = AnvilParser.parse("@card id=c\n- [😀] a | A")
+        #expect(try #require(emoji.blocks.first).tasks.map(\.ref) == ["[😀] a"])
+        #expect(emoji.warnings.map(\.message).filter { $0.contains("state") } == ["task row with no [ ] state, using todo"])
+    }
+
     /// SPEC 4.12: AnvilKit read a card row with no box as an option no card
     /// draws, and the repeat check then dropped the second `- a` row too.
     @Test("SPEC 4.12: a card or board row with no box is a todo task, said once per row")

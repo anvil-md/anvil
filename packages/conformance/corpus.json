@@ -460,6 +460,16 @@
       }
     },
     {
+      "id": "card-unknown-box-state-warns",
+      "spec": "4.12",
+      "title": "a box holding a character that is no state is todo, and says so",
+      "source": "@card id=c\n- [?] a | A\n- [x] b | B",
+      "expect": {
+        "blocks": [{ "taskStates": ["todo", "done"], "taskRefs": ["a", "b"] }],
+        "warningsContain": ["unknown task state \"[?]\", using todo"]
+      }
+    },
+    {
       "id": "card-row-with-no-box-is-a-todo-task",
       "spec": "4.12",
       "title": "a card row with no box is a todo task, said, and two with one ref are two tasks",

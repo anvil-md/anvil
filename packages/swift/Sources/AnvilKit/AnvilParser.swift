@@ -81,11 +81,18 @@ public struct AnvilDocument: Sendable {
             /// `[ ]` todo, `[~]` in flight (`/` and `-` alias it), `[x]` done,
             /// `[!]` blocked.
             public init(box: Character) {
+                self = State(known: box) ?? .todo
+            }
+
+            /// Nil for a glyph that names no state, which the parser reads
+            /// as todo and says so. No glyph at all, `[]`, is todo.
+            init?(known box: Character?) {
                 switch box {
+                case nil, " ": self = .todo
                 case "x", "X": self = .done
                 case "~", "/", "-": self = .flight
                 case "!": self = .blocked
-                default: self = .todo
+                default: return nil
                 }
             }
         }
@@ -518,10 +525,12 @@ public enum AnvilParser {
             // drawn by nothing, and a second `- a` was refused as a repeat.
             let boxed = AnvilParser.boxState(text)
             let tasked = resolvedKind == .card || resolvedKind == .board
-            if let box = boxed ?? (tasked ? (state: AnvilDocument.Task.State.todo, rest: text) : nil) {
+            if let box = boxed ?? (tasked ? (state: AnvilDocument.Task.State.todo, glyph: " ", rest: text) : nil) {
                 var warnings: [AnvilWarning] = []
                 if boxed == nil {
                     warnings.append(AnvilWarning("task row with no [ ] state, using todo", line: line))
+                } else if box.state == nil {
+                    warnings.append(AnvilWarning("unknown task state \"[\(box.glyph)]\", using todo", line: line))
                 }
                 if resolvedKind?.usesBoxRows != true {
                     // SPEC 4.12: it still renders, with a complaint. The row is
@@ -551,7 +560,7 @@ public enum AnvilParser {
                 tasks.append(
                     AnvilDocument.Task(
                         id: ref,
-                        state: box.state,
+                        state: box.state ?? .todo,
                         ref: ref,
                         label: label,
                         meta: meta,
@@ -1005,16 +1014,19 @@ public enum AnvilParser {
     }
 
     /// Reads a `[ ]` / `[x]` / `[~]` / `[!]` box off the front of a row.
-    static func boxState(_ text: String) -> (state: AnvilDocument.Task.State, rest: String)? {
+    /// `state` is nil for a glyph SPEC 4.12 names no state for, which the row
+    /// reads as todo with a warning.
+    static func boxState(_ text: String) -> (state: AnvilDocument.Task.State?, glyph: String, rest: String)? {
         guard text.hasPrefix("[") else { return nil }
         let afterBracket = text.dropFirst()
         guard let close = afterBracket.firstIndex(of: "]") else { return nil }
         let inside = afterBracket[afterBracket.startIndex ..< close]
-        // Exactly one character, or empty for `[]`.
-        guard inside.count <= 1 else { return nil }
+        // One UTF-16 unit, or none for `[]`, as the reference's box pattern
+        // counts: `[😀]` is no box there, so it is none here.
+        guard inside.utf16.count <= 1 else { return nil }
         let rest = String(afterBracket[afterBracket.index(after: close)...])
             .trimmingCharacters(in: .whitespaces)
-        return (AnvilDocument.Task.State(box: inside.first ?? " "), rest)
+        return (AnvilDocument.Task.State(known: inside.first), String(inside), rest)
     }
 
     /// A whole number as SPEC 11 reads one, the reference's `wholeNumber`: an
