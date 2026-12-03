@@ -74,6 +74,16 @@
       }
     },
     {
+      "id": "scale-dial-named-twice",
+      "spec": "11",
+      "title": "two dials with one name: the first is drawn, the rest are not, and it says so",
+      "source": "@scale id=s\n? Set the dials\n% x | Lo | Hi | 2\n% x | Left | Right | 4\n% y | Lo | Hi",
+      "expect": {
+        "blocks": [{ "kind": "scale", "dialNames": ["x", "y"] }],
+        "warningsContain": ["more than one dial is named \"x\"; only the first is drawn"]
+      }
+    },
+    {
       "id": "secret-never-renders-in-the-clear",
       "spec": "4.3",
       "title": "a secret field is masked by the control, not by the value",

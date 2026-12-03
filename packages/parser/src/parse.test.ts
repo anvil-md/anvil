@@ -91,6 +91,14 @@ describe('parseAnvil', () => {
     expect(defaulted(b as AnvilBlock)).toEqual(['a'])
   })
 
+  test('a dial name used twice keeps the first dial and says so, once per name', () => {
+    // A stamp names a dial by its name: two dials called `x` were both drawn,
+    // and the stamp wrote <dial name="x"> twice with one setting lost.
+    const [b] = parseAnvil('@scale id=s\n% x | Lo | Hi | 2\n% x | A | B | 4\n% y | Lo | Hi\n% x | C | D | 5').blocks
+    expect(b?.dials.map(d => `${d.name}:${d.left}:${d.value}`)).toEqual(['x:Lo:2', 'y:Lo:3'])
+    expect(b?.warnings.filter(w => w.includes('"x"'))).toEqual(['more than one dial is named "x"; only the first is drawn'])
+  })
+
   test('a repeated value is said one way, written or returned by a function, once per value', () => {
     // One rule, so one sentence: a function's rows said "the second was
     // skipped" once per repeat while written rows said "only the first is

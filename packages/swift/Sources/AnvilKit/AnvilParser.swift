@@ -366,6 +366,7 @@ public enum AnvilParser {
         private var options: [AnvilOption] = []
         private var fields: [AnvilDocument.Field] = []
         private var fieldNames = AnvilFirstOfEach(.field)
+        private var dialNames = AnvilFirstOfEach(.dial)
         private var rowValues = AnvilFirstOfEach(.row)
         private var scales: [AnvilDocument.Scale] = []
         private var tasks: [AnvilDocument.Task] = []
@@ -655,6 +656,11 @@ public enum AnvilParser {
                     AnvilWarning("scale default \(authored) is out of range 1...\(steps)", line: line)
                 )
                 value = min(max(authored, 1), steps)
+            }
+            // A stamp names a dial by its name: a second `x` was drawn and
+            // stamped too, with the first one's setting lost.
+            if let repeated = dialNames.repeated(name) {
+                return warnings + repeated.map { AnvilWarning($0, line: line) }
             }
 
             scales.append(

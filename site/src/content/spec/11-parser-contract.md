@@ -15,7 +15,7 @@ takes down far more than the block.
 | unknown leading sigil | treat as prose, append to the prompt |
 | line before any `@` | implicit `@note` |
 | duplicate `id` in one doc | second gets a suffix, warn |
-| two `@input` fields with one name, or two rows with one value | the first is drawn, the rest are not, warn |
+| two `@input` fields with one name, two `@scale` dials with one name, or two rows with one value | the first is drawn, the rest are not, warn |
 | missing `id` | derive from content (see below) |
 | unknown field type | fall back to `text`, warn |
 | unclosed `~~~` | close at end of fence |

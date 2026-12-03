@@ -68,6 +68,8 @@ export interface BlockExpectation {
   optionAlts?: string[]
   /** @input field types after fallback, in row order (§4.3). */
   fieldTypes?: string[]
+  /** @scale dial names, in row order: one dial per name (§4.8, §11). */
+  dialNames?: string[]
   /**
    * `checkField` run on a value (§4.3.1). `reason` is asserted only when given;
    * an implementation's own error wording is never part of conformance.

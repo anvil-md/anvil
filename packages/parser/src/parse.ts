@@ -260,6 +260,7 @@ function keepFirst<T>(block: AnvilBlock, items: T[], key: (item: T) => string, w
 
 function finish(block: AnvilBlock, body: string[]): AnvilBlock {
   block.fields = keepFirst(block, block.fields, f => f.name, 'field')
+  block.dials = keepFirst(block, block.dials, d => d.name, 'dial')
   block.options = keepFirst(block, block.options, o => o.value, 'row')
 
   // `subject=` is an alias for the `?` line on a @message, because that is what

@@ -195,6 +195,14 @@ describe('default= on the stamp (§4.1.3)', () => {
     expect(xml(PREFS, { kind: 'input', fields: { digest: 'true', name: 'Someone else' } })).toContain('default="accepted"')
   })
 
+  test('@scale: a dial named twice is one dial, written once with the setting the human made', () => {
+    // Both dials were drawn and stamped: <dial name="x"> twice, and the first
+    // one's notch was the authored default whatever the human set.
+    expect(xml('@scale id=s steps=5\n% x | Lo | Hi | 2\n% x | A | B | 4', { kind: 'scale', values: { x: 5 } })).toBe(
+      '<stamp block="s" kind="scale" steps="5">\n  <dial name="x" value="5" norm="1" poles="Lo|Hi"/>\nI set x to 5 of 5.\n</stamp>',
+    )
+  })
+
   test('@input: a switch named twice is one switch, so the untouched default is accepted', () => {
     // The verdict compared the preset as a Set with the switches as a list: one
     // `x` against two, so an untouched answer said changed and wrote two fields.

@@ -246,6 +246,17 @@ struct StampSerializerTests {
         """)
     }
 
+    @Test("SPEC 11: a dial named twice is one dial, written once with the setting the human made")
+    func dialNamedTwice() throws {
+        let block = try Self.block("@scale id=s steps=5\n% x | Lo | Hi | 2\n% x | A | B | 4")
+        #expect(try AnvilAnswer.scale(values: ["x": 5]).stamp(for: block).xml == """
+        <stamp block="s" kind="scale" steps="5">
+          <dial name="x" value="5" norm="1" poles="Lo|Hi"/>
+        I set x to 5 of 5.
+        </stamp>
+        """)
+    }
+
     @Test("every default courtesy sentence is a sentence")
     func defaultBodies() throws {
         let choice = try Self.block("@choice id=a\n- x | Ship it")
