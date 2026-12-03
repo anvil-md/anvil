@@ -2007,6 +2007,36 @@
         ],
         "warnings": []
       }
+    },
+    {
+      "id": "field-row-off-input-is-said",
+      "spec": "11",
+      "title": "a _ field row on a @card is drawn by nothing, so it is said rather than dropped in silence",
+      "source": "@card id=k\n? T\n_ f | text",
+      "expect": {
+        "blocks": [{ "kind": "card", "id": "k" }],
+        "warnings": ["_ rows are not drawn on @card"]
+      }
+    },
+    {
+      "id": "field-rows-off-input-are-not-repeats",
+      "spec": "11",
+      "title": "two _ rows with one name on a @note are said once as not drawn, never as a repeat only the first of which is drawn",
+      "source": "@note\n> hi\n_ x | text\n_ x | text",
+      "expect": {
+        "blocks": [{ "kind": "note" }],
+        "warnings": ["_ rows are not drawn on @note"]
+      }
+    },
+    {
+      "id": "dial-rows-off-scale-are-not-repeats",
+      "spec": "11",
+      "title": "two % rows with one name on a @choice are said once as not drawn, never as a repeat only the first of which is drawn",
+      "source": "@choice id=c\n? Q\n- a | A\n% d | L | R\n% d | L | R",
+      "expect": {
+        "blocks": [{ "kind": "choice", "optionValues": ["a"] }],
+        "warnings": ["% rows are not drawn on @choice"]
+      }
     }
   ]
 }

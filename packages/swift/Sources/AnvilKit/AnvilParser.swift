@@ -397,8 +397,11 @@ public enum AnvilParser {
         private var fieldNames = AnvilFirstOfEach(.field)
         private var dialNames = AnvilFirstOfEach(.dial)
         private var rowValues = AnvilFirstOfEach(.row)
-        /// The first `-` row read into an option on a kind that draws none.
+        /// The first `-` row read into an option on a kind that draws none,
+        /// and the first `_` and `%` row likewise.
         private var undrawnRow: Int?
+        private var undrawnField: Int?
+        private var undrawnDial: Int?
         private var scales: [AnvilDocument.Scale] = []
         private var tasks: [AnvilDocument.Task] = []
         private var data: [AnvilDatum] = []
@@ -626,10 +629,12 @@ public enum AnvilParser {
             return rowValues.repeated(value).map { $0.map { AnvilWarning($0, line: line) } }
         }
 
-        /// SPEC 11: parsed into options and drawn by nothing is a silent drop.
+        /// SPEC 11: parsed and drawn by nothing is a silent drop. Said once
+        /// per block and sigil, in the reference's order.
         func rowWarnings() -> [AnvilWarning] {
-            guard let line = undrawnRow else { return [] }
-            return [AnvilWarning("- rows are not drawn on @\(kind)", line: line)]
+            [(undrawnRow, "-"), (undrawnField, "_"), (undrawnDial, "%")].compactMap { line, sigil in
+                line.map { AnvilWarning("\(sigil) rows are not drawn on @\(kind)", line: $0) }
+            }
         }
 
         /// `>` is prose, or the DETAIL of the task row above it.
@@ -698,8 +703,14 @@ public enum AnvilParser {
             let warnings = (fellBack ? [AnvilWarning("unknown field type \(raw), fell back to text", line: line)] : [])
                 + complaints
 
-            if let repeated = fieldNames.repeated(name) {
-                return warnings + repeated.map { AnvilWarning($0, line: line) }
+            // Checked for repeats only where fields are drawn: "only the first
+            // is drawn" over fields none of which is drawn is false.
+            if resolvedKind?.drawsFieldRows == true {
+                if let repeated = fieldNames.repeated(name) {
+                    return warnings + repeated.map { AnvilWarning($0, line: line) }
+                }
+            } else if undrawnField == nil {
+                undrawnField = line
             }
 
             let label = cells.cell(1)
@@ -747,9 +758,14 @@ public enum AnvilParser {
                 }
             }
             // A stamp names a dial by its name: a second `x` was drawn and
-            // stamped too, with the first one's setting lost.
-            if let repeated = dialNames.repeated(name) {
-                return warnings + repeated.map { AnvilWarning($0, line: line) }
+            // stamped too, with the first one's setting lost. Only where dials
+            // are drawn, as for fields.
+            if resolvedKind?.drawsDialRows == true {
+                if let repeated = dialNames.repeated(name) {
+                    return warnings + repeated.map { AnvilWarning($0, line: line) }
+                }
+            } else if undrawnDial == nil {
+                undrawnDial = line
             }
 
             scales.append(

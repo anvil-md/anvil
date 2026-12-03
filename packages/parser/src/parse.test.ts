@@ -106,6 +106,23 @@ describe('parseAnvil', () => {
     }
   })
 
+  test('_ and % rows on a kind that draws none are said, and never warned about as repeats', () => {
+    // Deduped on every kind and said on none: a field on a @card vanished
+    // without a word, and two on a @note claimed "only the first is drawn".
+    for (const kind of ['note', 'choice', 'card', 'scale', 'message'] as const) {
+      const [b] = parseAnvil(`@${kind} id=k\n? Q\n_ x | text\n_ x | text`).blocks
+      expect(b?.warnings.filter(w => w.includes('_ rows') || w.includes('"x"')), kind).toEqual([`_ rows are not drawn on @${kind}`])
+    }
+    for (const kind of ['note', 'choice', 'card', 'input', 'message'] as const) {
+      const [b] = parseAnvil(`@${kind} id=k\n? Q\n% x | L | R\n% x | L | R`).blocks
+      expect(b?.warnings.filter(w => w.includes('% rows') || w.includes('"x"')), kind).toEqual([`% rows are not drawn on @${kind}`])
+    }
+    const [input] = parseAnvil('@input id=i\n_ x | text\n_ x | text').blocks
+    expect(input?.warnings.filter(w => w.includes('rows'))).toEqual([])
+    const [scale] = parseAnvil('@scale id=s\n% x | L | R\n% x | L | R').blocks
+    expect(scale?.warnings.filter(w => w.includes('rows'))).toEqual([])
+  })
+
   test('a dial name used twice keeps the first dial and says so, once per name', () => {
     // A stamp names a dial by its name: two dials called `x` were both drawn,
     // and the stamp wrote <dial name="x"> twice with one setting lost.

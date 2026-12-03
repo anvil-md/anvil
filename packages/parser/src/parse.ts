@@ -61,6 +61,10 @@ const TASK_KINDS = new Set<AnvilKind>(['card', 'board'])
  *  into options and dropped. */
 const OPTION_KINDS = new Set<AnvilKind>(['choice', 'gallery'])
 
+/** The kind that draws a `_` field row, and the kind that draws a `%` dial row (§3.1). */
+const FIELD_KINDS = new Set<AnvilKind>(['input'])
+const DIAL_KINDS = new Set<AnvilKind>(['scale'])
+
 /** The kinds that draw a `+` row. Everywhere else it would be parsed and dropped. */
 const META_KINDS = new Set<AnvilKind>(['card', 'board', 'message', 'chart', 'flow'])
 
@@ -270,10 +274,14 @@ function keepFirst<T>(block: AnvilBlock, items: T[], key: (item: T) => string, w
 }
 
 function finish(block: AnvilBlock, body: string[]): AnvilBlock {
-  block.fields = keepFirst(block, block.fields, f => f.name, 'field')
-  block.dials = keepFirst(block, block.dials, d => d.name, 'dial')
-  // Only where the rows are drawn: a warning about a repeat nobody sees is noise.
+  // Only where the rows are drawn: a warning about a repeat nobody sees is
+  // noise, and "only the first is drawn" over rows none of which is drawn is
+  // false. Elsewhere they are said once, below.
+  const fields = FIELD_KINDS.has(block.kind)
+  const dials = DIAL_KINDS.has(block.kind)
   const options = OPTION_KINDS.has(block.kind)
+  if (fields) block.fields = keepFirst(block, block.fields, f => f.name, 'field')
+  if (dials) block.dials = keepFirst(block, block.dials, d => d.name, 'dial')
   if (options) block.options = keepFirst(block, block.options, o => o.value, 'row')
 
   // `subject=` is an alias for the `?` line on a @message, because that is what
@@ -357,6 +365,8 @@ function finish(block: AnvilBlock, body: string[]): AnvilBlock {
   block.warnings.push(...defaultProblems(block))
   // Parsed-but-never-drawn is the silent drop §11 forbids.
   if (block.options.length && !options) block.warnings.push(`- rows are not drawn on @${block.kind}`)
+  if (block.fields.length && !fields) block.warnings.push(`_ rows are not drawn on @${block.kind}`)
+  if (block.dials.length && !dials) block.warnings.push(`% rows are not drawn on @${block.kind}`)
   if (block.meta.length && !META_KINDS.has(block.kind)) {
     block.warnings.push(`+ rows are only drawn on @card, @board and @message, not @${block.kind}`)
   }
