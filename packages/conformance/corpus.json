@@ -1994,6 +1994,19 @@
         "blocks": [{ "kind": "choice", "optionValues": ["a", "[?] b"], "optionLabels": ["A", "B"], "taskStates": [] }],
         "warnings": ["[x] state ignored: only @card and @board have task rows", "unknown task state \"[?]\", using todo"]
       }
+    },
+    {
+      "id": "duplicate-id-kept-as-written",
+      "spec": "11",
+      "title": "two blocks with one authored id both keep it: the parser reads each block alone and never renames an id",
+      "source": "@choice id=x\n? A\n- a | A\n@choice id=x\n? B\n- b | B",
+      "expect": {
+        "blocks": [
+          { "kind": "choice", "id": "x", "derivedId": false, "optionValues": ["a"] },
+          { "kind": "choice", "id": "x", "derivedId": false, "optionValues": ["b"] }
+        ],
+        "warnings": []
+      }
     }
   ]
 }
