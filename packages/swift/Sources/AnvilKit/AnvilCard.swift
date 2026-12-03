@@ -105,14 +105,16 @@ public extension AnvilParser {
         // -> --> => and the arrow character all mean the same thing; -- is
         // undirected.
         var normalised = path
+        // `.literal`: compared as composed characters, `->` with a combining
+        // mark on the `>` was no arrow.
         for arrow in ["-->", "=>", "→", "->"] {
-            normalised = normalised.replacingOccurrences(of: arrow, with: "\u{1}")
+            normalised = normalised.replacingOccurrences(of: arrow, with: "\u{1}", options: .literal)
         }
-        let undirected = normalised.contains("--")
-        normalised = normalised.replacingOccurrences(of: "--", with: "\u{1}")
+        let undirected = normalised.range(of: "--", options: .literal) != nil
+        normalised = normalised.replacingOccurrences(of: "--", with: "\u{1}", options: .literal)
 
-        let nodes = normalised.split(separator: "\u{1}")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
+        let nodes = normalised.jsSplit("\u{1}")
+            .map(\.jsTrimmed)
             .filter { !$0.isEmpty }
         guard nodes.count >= 2 else { return ([], []) }
 
@@ -121,7 +123,7 @@ public extension AnvilParser {
         for (from, to) in zip(nodes, nodes.dropFirst()) {
             // SPEC 4.17.2: an edge that points at itself is refused. It cannot
             // be laid out and it says nothing a node does not already say.
-            if from == to {
+            if from.isExactly(to) {
                 selfLoops.append(from)
                 continue
             }

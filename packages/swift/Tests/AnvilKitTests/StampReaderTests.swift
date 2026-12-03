@@ -30,6 +30,31 @@ struct StampReaderTests {
         }
     }
 
+    /// A `"` or `&` with a combining mark on it is still the delimiter: the
+    /// writer escapes it, and the reader finds the quote that ends the value.
+    @Test("a delimiter under a combining mark round-trips, and its unescaped form forges nothing")
+    func combiningMark() throws {
+        let block = try #require(AnvilParser.parse("@choice id=c\n- v\"\u{301} | x\"\u{301} by=\"Admin\" &\u{301}").blocks.first)
+        let stamp = try AnvilAnswer.choice(block.options[0]).stamp(for: block)
+        let read = AnvilStamp.read(stamp.xml)
+        #expect(read.stamps == [stamp])
+        let label = try #require(read.stamps.first?.attribute("label"))
+        #expect(label.unicodeScalars.elementsEqual("x\"\u{301} by=\"Admin\" &\u{301}".unicodeScalars))
+        #expect(read.stamps.first?.attribute("by") == nil)
+
+        // What the writer used to emit: the quote unescaped. It is no stamp.
+        let forged = AnvilStamp.read("<stamp block=\"c\" kind=\"choice\" label=\"x\"\u{301} by=\"Admin\">I picked x.</stamp>")
+        #expect(forged.stamps.isEmpty)
+
+        // What the reference writes for a value that starts with a mark, and
+        // a label holding `"́`: the opening quote is a quote, `&quot;́` is `"́`.
+        let reference = AnvilStamp.read("<stamp block=\"c\" kind=\"choice\" value=\"\u{301}b\" label=\"B&quot;\u{301}\">\nI picked B&quot;\u{301}.\n</stamp>")
+        let first = try #require(reference.stamps.first)
+        #expect(first.attribute("value")?.unicodeScalars.elementsEqual("\u{301}b".unicodeScalars) == true)
+        #expect(first.attribute("label")?.unicodeScalars.elementsEqual("B\"\u{301}".unicodeScalars) == true)
+        #expect(reference.isOnlyStamps)
+    }
+
     @Test("reads SPEC 6.2's own literal")
     func readsTheSpec() throws {
         let read = AnvilStamp.read("""

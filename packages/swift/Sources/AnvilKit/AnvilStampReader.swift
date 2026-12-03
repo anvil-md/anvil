@@ -24,42 +24,44 @@ public struct AnvilStampRead: Sendable, Equatable {
 
 public extension AnvilStamp {
     /// Reads every stamp out of `text`.
+    ///
+    /// Scalar by scalar, like the writer: read as Characters, a `"` with a
+    /// combining mark on it was no quote, so an attribute ran on past it.
     static func read(_ text: String) -> AnvilStampRead {
-        guard text.contains("<stamp") else { return AnvilStampRead(stamps: [], prose: text.trimmed) }
         var stamps: [AnvilStamp] = []
-        var prose = ""
-        var rest = Substring(text)
-        while let open = rest.range(of: "<stamp") {
-            prose += rest[rest.startIndex ..< open.lowerBound]
+        var prose = String.UnicodeScalarView()
+        var rest = Substring(text).unicodeScalars
+        while let open = rest.firstRange(of: "<stamp".unicodeScalars) {
+            prose.append(contentsOf: rest[rest.startIndex ..< open.lowerBound])
             if let (stamp, after) = element(rest[open.lowerBound...]) {
                 stamps.append(stamp)
                 rest = after
             } else {
-                prose += rest[open]
+                prose.append(contentsOf: rest[open])
                 rest = rest[open.upperBound...]
             }
         }
-        prose += rest
-        return AnvilStampRead(stamps: stamps, prose: prose.trimmed)
+        prose.append(contentsOf: rest)
+        return AnvilStampRead(stamps: stamps, prose: String(prose).trimmed)
     }
 
     /// One `<stamp …>…</stamp>` at the start of `s`, and what follows it.
-    private static func element(_ s: Substring) -> (AnvilStamp, Substring)? {
-        var cursor = XMLCursor(s.dropFirst("<stamp".count))
+    private static func element(_ s: Substring.UnicodeScalarView) -> (AnvilStamp, Substring.UnicodeScalarView)? {
+        var cursor = XMLCursor(s.dropFirst("<stamp".unicodeScalars.count))
         guard cursor.atBoundary, let head = cursor.attributes(), cursor.eat(">"),
               let block = head.first(where: { $0.key == "block" })?.value, !block.isEmpty,
               let kind = head.first(where: { $0.key == "kind" })?.value, !kind.isEmpty,
-              let close = cursor.rest.range(of: "</stamp>")
+              let close = cursor.rest.firstRange(of: "</stamp>".unicodeScalars)
         else { return nil }
 
         var inner = XMLCursor(cursor.rest[cursor.rest.startIndex ..< close.lowerBound])
         var children: [Child] = []
-        var body = ""
+        var body = String.UnicodeScalarView()
         while !inner.isAtEnd {
             if inner.peek("<"), let child = inner.child() {
                 children.append(child)
-            } else {
-                body.append(inner.take())
+            } else if let scalar = inner.take() {
+                body.append(scalar)
             }
         }
         let payload = head.filter { $0.key != "block" && $0.key != "kind" }
@@ -68,45 +70,52 @@ public extension AnvilStamp {
             kind: kind,
             attributes: payload,
             children: children,
-            body: unescape(body.split(whereSeparator: \.isNewline).map { $0.trimmed }.filter { !$0.isEmpty }.joined(separator: " "))
+            body: unescape(String(body).split(whereSeparator: \.isNewline).map { $0.trimmed }.filter { !$0.isEmpty }.joined(separator: " "))
         )
         return (stamp, cursor.rest[close.upperBound...])
     }
 
+    /// `.literal`: compared as composed characters, `&quot;` with a combining
+    /// mark after it was not `&quot;`.
     static func unescape(_ s: String) -> String {
-        guard s.contains("&") else { return s }
-        return s.replacingOccurrences(of: "&quot;", with: "\"")
-            .replacingOccurrences(of: "&#39;", with: "'")
-            .replacingOccurrences(of: "&apos;", with: "'")
-            .replacingOccurrences(of: "&lt;", with: "<")
-            .replacingOccurrences(of: "&gt;", with: ">")
-            .replacingOccurrences(of: "&amp;", with: "&")
+        guard s.unicodeScalars.contains("&") else { return s }
+        return s.replacingOccurrences(of: "&quot;", with: "\"", options: .literal)
+            .replacingOccurrences(of: "&#39;", with: "'", options: .literal)
+            .replacingOccurrences(of: "&apos;", with: "'", options: .literal)
+            .replacingOccurrences(of: "&lt;", with: "<", options: .literal)
+            .replacingOccurrences(of: "&gt;", with: ">", options: .literal)
+            .replacingOccurrences(of: "&amp;", with: "&", options: .literal)
     }
 }
 
 /// A forward-only reader over the small XML subset a stamp uses: quoted
-/// attributes, text, and one level of child elements.
+/// attributes, text, and one level of child elements. Over scalars, never
+/// Characters, so every delimiter is found where the writer put it.
 private struct XMLCursor {
-    private(set) var rest: Substring
+    private(set) var rest: Substring.UnicodeScalarView
 
-    init(_ s: Substring) { rest = s }
+    init(_ s: Substring.UnicodeScalarView) { rest = s }
 
     var isAtEnd: Bool { rest.isEmpty }
-    var atBoundary: Bool { rest.first.map { $0.isWhitespace || $0 == ">" } ?? false }
+    var atBoundary: Bool { rest.first.map { $0.properties.isWhitespace || $0 == ">" } ?? false }
 
-    func peek(_ s: String) -> Bool { rest.hasPrefix(s) }
+    func peek(_ s: String) -> Bool { rest.starts(with: s.unicodeScalars) }
 
     mutating func eat(_ s: String) -> Bool {
         skipSpace()
-        guard rest.hasPrefix(s) else { return false }
-        rest = rest.dropFirst(s.count)
+        guard peek(s) else { return false }
+        rest = rest.dropFirst(s.unicodeScalars.count)
         return true
     }
 
-    mutating func take() -> Character { rest.removeFirst() }
+    mutating func take() -> Unicode.Scalar? { rest.popFirst() }
 
     mutating func skipSpace() {
-        while let c = rest.first, c.isWhitespace { rest.removeFirst() }
+        while let c = rest.first, c.properties.isWhitespace { rest = rest.dropFirst() }
+    }
+
+    private static func isNameScalar(_ c: Unicode.Scalar) -> Bool {
+        c.properties.isAlphabetic || c.properties.numericType != nil || c == "-" || c == "_"
     }
 
     /// `key="value" …` up to, not including, `>` or `/>`. Nil on anything
@@ -116,14 +125,14 @@ private struct XMLCursor {
         while true {
             skipSpace()
             guard let c = rest.first else { return nil }
-            if c == ">" || rest.hasPrefix("/>") { return found }
-            let key = rest.prefix { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" || $0 == ":" }
+            if c == ">" || peek("/>") { return found }
+            let key = rest.prefix { Self.isNameScalar($0) || $0 == ":" }
             guard !key.isEmpty else { return nil }
             rest = rest.dropFirst(key.count)
             guard eat("=") else { return nil }
             skipSpace()
             guard let quote = rest.first, quote == "\"" || quote == "'" else { return nil }
-            rest.removeFirst()
+            rest = rest.dropFirst()
             guard let end = rest.firstIndex(of: quote) else { return nil }
             found.append(.init(String(key), AnvilStamp.unescape(String(rest[rest.startIndex ..< end]))))
             rest = rest[rest.index(after: end)...]
@@ -134,8 +143,8 @@ private struct XMLCursor {
     /// consumed, and the `<` is read as body text.
     mutating func child() -> AnvilStamp.Child? {
         var probe = self
-        probe.rest.removeFirst()
-        let name = probe.rest.prefix { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
+        probe.rest = probe.rest.dropFirst()
+        let name = probe.rest.prefix(while: Self.isNameScalar)
         guard !name.isEmpty else { return nil }
         probe.rest = probe.rest.dropFirst(name.count)
         guard probe.atBoundary || probe.peek("/>"), let attributes = probe.attributes() else { return nil }
@@ -143,7 +152,7 @@ private struct XMLCursor {
             self = probe
             return .init(String(name), attributes)
         }
-        guard probe.eat(">"), let close = probe.rest.range(of: "</\(name)>") else { return nil }
+        guard probe.eat(">"), let close = probe.rest.firstRange(of: "</\(String(name))>".unicodeScalars) else { return nil }
         let text = AnvilStamp.unescape(String(probe.rest[probe.rest.startIndex ..< close.lowerBound]))
         probe.rest = probe.rest[close.upperBound...]
         self = probe

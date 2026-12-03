@@ -89,9 +89,10 @@ enum AnvilChecks {
     /// one, and a stricter rule refuses real addresses a human cannot change.
     static func isEmail(_ value: String) -> Bool {
         if hasSpace(value) { return false }
-        let parts = value.split(separator: "@", omittingEmptySubsequences: false)
+        // Scalars, as the reference splits: `a@́b.c` has its `@`.
+        let parts = value.jsSplit("@")
         guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else { return false }
-        let domain = parts[1]
+        let domain = parts[1].unicodeScalars
         guard let dot = domain.lastIndex(of: ".") else { return false }
         return dot > domain.startIndex && domain.index(after: dot) < domain.endIndex
     }

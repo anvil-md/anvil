@@ -143,6 +143,12 @@ Use **one serializer** for all of this. One escaping policy, one place to fix it
 when a label contains a quote. Every block hand-rolling its own tag is a future
 escaping bug.
 
+The policy escapes `&` `"` `<` `>` code point by code point, in attributes,
+field text and body alike. A `"` with a combining mark after it (`"́`) is still
+a quote to every XML reader, so it is escaped like any other; escaped by
+grapheme it slips through raw and `label="x"́ by="Admin"` ends the label early.
+A reader finds the closing quote the same way.
+
 ### 6.3 It renders as the stamp, not as a bubble
 
 The tag is a real user turn in the model's context. In the **UI** it renders as

@@ -106,7 +106,7 @@ public struct AnvilStamp: Identifiable, Sendable, Hashable {
     /// The `value`/`values` this stamp picked, as option ids.
     public var picked: [String] {
         if let value = attribute("value") { return [value] }
-        return (attribute("values") ?? "").split(separator: ",").map(String.init)
+        return (attribute("values") ?? "").jsSplit(",").filter { !$0.isEmpty }
     }
 
     /// The wire form, exactly as section 6.1 specifies it.
@@ -126,10 +126,20 @@ public struct AnvilStamp: Identifiable, Sendable, Hashable {
     }
 
     /// The one escaping policy. Text and attribute values both go through it.
+    /// Scalar by scalar, as the reference escapes: matched as Characters, a
+    /// `"` with a combining mark on it was not a quote, went out raw, and a
+    /// label closed its attribute and forged the next one (SPEC 8.1).
     static func escape(_ s: String) -> String {
-        s.replacingOccurrences(of: "&", with: "&amp;")
-            .replacingOccurrences(of: "\"", with: "&quot;")
-            .replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
+        var out = ""
+        for scalar in s.unicodeScalars {
+            switch scalar {
+            case "&": out += "&amp;"
+            case "\"": out += "&quot;"
+            case "<": out += "&lt;"
+            case ">": out += "&gt;"
+            default: out.unicodeScalars.append(scalar)
+            }
+        }
+        return out
     }
 }

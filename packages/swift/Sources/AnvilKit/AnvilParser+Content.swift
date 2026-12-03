@@ -15,10 +15,13 @@ extension AnvilParser {
     /// This used to be `attributes["id"] ?? kind`, so every id-less `@choice`
     /// in a conversation was the block `choice`, and answering one answered
     /// all of them.
+    ///
+    /// Folded with JavaScript's `\s`, scalar by scalar. Folded by Character
+    /// with Unicode's White_Space, a U+FEFF stayed in (JavaScript folds it),
+    /// a U+0085 was folded (JavaScript keeps it), and a space with a
+    /// combining mark on it vanished whole: three bodies, three wrong ids.
     static func deriveID(kind: String, body: [String]) -> String {
-        let folded = body.joined(separator: "\n")
-            .split(whereSeparator: \.isWhitespace)
-            .joined(separator: " ")
+        let folded = body.joined(separator: "\n").jsSpaceFolded
         var hash: UInt32 = 0x811C_9DC5
         for unit in "\(kind)\n\(folded)".utf16 {
             hash ^= UInt32(unit)
@@ -43,15 +46,15 @@ extension AnvilParser {
         var positional: [String] = []
         var attributes: [String: String] = [:]
         for cell in cells {
-            if let equals = cell.firstIndex(of: "=") {
-                let key = cell[cell.startIndex ..< equals].trimmingCharacters(in: .whitespaces).lowercased()
-                if optionKeys.contains(key) {
-                    var value = cell[cell.index(after: equals)...].trimmingCharacters(in: .whitespaces)
-                    if let first = value.first, first == "\"" || first == "'" { value.removeFirst() }
-                    if let last = value.last, last == "\"" || last == "'" { value.removeLast() }
-                    attributes[key] = value.trimmingCharacters(in: .whitespaces)
-                    continue
-                }
+            // Scalars, as the reference's `^(img|…)\s*=\s*(.*)$` reads: an `=`
+            // with a combining mark on it is still the `=`.
+            if let (rawKey, rawValue) = cell.splitOnce("="), optionKeys.contains(rawKey.jsTrimmed.lowercased()) {
+                // `.replace(/^["']|["']$/g, '').trim()`: one quote off each end.
+                var value = rawValue.jsTrimmed.unicodeScalars
+                if let first = value.first, first == "\"" || first == "'" { value.removeFirst() }
+                if let last = value.last, last == "\"" || last == "'" { value.removeLast() }
+                attributes[rawKey.jsTrimmed.lowercased()] = String(value).jsTrimmed
+                continue
             }
             positional.append(cell)
         }

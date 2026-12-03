@@ -237,29 +237,33 @@ public enum AnvilParser {
             while !containers.isEmpty { closeContainer() }
         }
 
-        for (index, rawLine) in source.components(separatedBy: .newlines).enumerated() {
-            let line = rawLine.trimmingCharacters(in: .whitespaces)
+        // Lines as the reference reads them: split on `\n` alone and trimmed as
+        // JavaScript trims. Split on every newline Foundation knows, a U+2028
+        // in a label cut the row in two; trimmed of `.whitespaces`, a U+FEFF
+        // stayed on and the line's sigil was not its first character.
+        for (index, rawLine) in source.jsSplit("\n").enumerated() {
+            let line = rawLine.jsTrimmed
             let lineNumber = index + 1
 
             // Inside a ~~~ fence everything is verbatim, including sigils.
             if literalBuffer != nil {
                 // The id hashes every content line, literal included, the
                 // way the reference parser reads them: trimmed, no comments.
-                if !line.isEmpty, !line.hasPrefix("#") { current?.body.append(line) }
+                if !line.isEmpty, !line.starts(withScalar: "#") { current?.body.append(line) }
                 if line == "~~~" {
                     current?.literal = literalBuffer?.joined(separator: "\n")
                     literalBuffer = nil
                 } else {
-                    literalBuffer?.append(rawLine)
+                    literalBuffer?.append(rawLine.unicodeScalars.last == "\r" ? String(rawLine.unicodeScalars.dropLast()) : rawLine)
                 }
                 continue
             }
 
             if line.isEmpty { continue }
-            if line.hasPrefix("#") { continue } // parsed, never rendered, never sent
+            if line.starts(withScalar: "#") { continue } // parsed, never rendered, never sent
 
-            if line.hasPrefix("@") {
-                let header = String(line.dropFirst())
+            if line.starts(withScalar: "@") {
+                let header = line.droppingFirstScalar
 
                 if Self.header(header).kind == "end" {
                     // The open block ends here whatever `@end` turns out to
@@ -324,7 +328,7 @@ public enum AnvilParser {
             // rows, and eating a line silently is "parsed and then not drawn" --
             // which this did to every line but `- + _ %`, the label included.
             if current == nil, containerIsCursor, let container = containers.last {
-                if line.hasPrefix("?") {
+                if line.starts(withScalar: "?") {
                     container.prompt.append(rest(line))
                 } else {
                     // The first SCALAR, as the reference takes the first code
@@ -347,7 +351,7 @@ public enum AnvilParser {
             current = block
             block.body.append(line)
 
-            switch line.first {
+            switch line.unicodeScalars.first {
             case "?": block.prompt.append(rest(line))
             case ":": block.subtext = rest(line)
             case ">": block.addDetail(rest(line))
@@ -373,7 +377,7 @@ public enum AnvilParser {
     }
 
     private static func rest(_ line: String) -> String {
-        String(line.dropFirst()).trimmingCharacters(in: .whitespaces)
+        line.droppingFirstScalar.jsTrimmed
     }
 
     // MARK: - builder
@@ -488,9 +492,9 @@ public enum AnvilParser {
                 var wasRaw: String?
                 var better: String?
                 for cell in all.dropFirst() {
-                    guard let equals = cell.firstIndex(of: "=") else { positional.append(cell); continue }
-                    let key = cell[cell.startIndex ..< equals].trimmingCharacters(in: .whitespaces).lowercased()
-                    let value = cell[cell.index(after: equals)...].trimmingCharacters(in: .whitespaces)
+                    guard let (rawKey, rawValue) = cell.splitOnce("=") else { positional.append(cell); continue }
+                    let key = rawKey.jsTrimmed.lowercased()
+                    let value = rawValue.jsTrimmed
                     switch key {
                     case "was":
                         if let number = AnvilParser.chartValue(value) {
@@ -596,8 +600,8 @@ public enum AnvilParser {
             // `- ![x] a` is the destructive value `[x] a`, never a boxed row,
             // and a task, datum or flow row has no `!` form at all.
             var value = all.cell(0) ?? ""
-            let destructive = value.hasPrefix("!")
-            if destructive { value = String(value.dropFirst()).trimmingCharacters(in: .whitespaces) }
+            let destructive = value.starts(withScalar: "!")
+            if destructive { value = value.droppingFirstScalar.jsTrimmed }
             guard !value.isEmpty else { return [AnvilWarning("option row with no value", line: line)] }
             if isRepeat(value, line: line) { return [] }
 
@@ -675,10 +679,8 @@ public enum AnvilParser {
 
         /// `= field=value`, an `@example` prefill.
         func addPrefill(_ body: String) {
-            guard let equals = body.firstIndex(of: "=") else { return }
-            let key = String(body[body.startIndex ..< equals]).trimmingCharacters(in: .whitespaces)
-            let value = String(body[body.index(after: equals)...]).trimmingCharacters(in: .whitespaces)
-            attributes["prefill.\(key)"] = value
+            guard let (key, value) = body.splitOnce("=") else { return }
+            attributes["prefill.\(key.jsTrimmed)"] = value.jsTrimmed
         }
 
         func addField(_ body: String, line: Int) -> [AnvilWarning] {
@@ -707,12 +709,9 @@ public enum AnvilParser {
             var cells: [String] = []
             var checks: [String: String] = [:]
             for cell in all.dropFirst() {
-                if let equals = cell.firstIndex(of: "=") {
-                    let key = cell[cell.startIndex ..< equals].trimmingCharacters(in: .whitespaces).lowercased()
-                    if AnvilChecks.keys.contains(key) {
-                        checks[key] = AnvilParser.unquote(String(cell[cell.index(after: equals)...]))
-                        continue
-                    }
+                if let (key, value) = cell.splitOnce("="), AnvilChecks.keys.contains(key.jsTrimmed.lowercased()) {
+                    checks[key.jsTrimmed.lowercased()] = AnvilParser.unquote(value)
+                    continue
                 }
                 cells.append(cell)
             }
@@ -810,8 +809,8 @@ public enum AnvilParser {
             // truth, and the rows win.
             if let sugar = attributes["values"] {
                 if data.isEmpty {
-                    for (index, cell) in sugar.split(separator: ",").enumerated() {
-                        let raw = String(cell).trimmingCharacters(in: .whitespaces)
+                    for (index, cell) in sugar.jsSplit(",").filter({ !$0.jsTrimmed.isEmpty }).enumerated() {
+                        let raw = cell.jsTrimmed
                         guard let value = AnvilParser.chartValue(raw) else { continue }
                         // No label: a values= series has none, and inventing an ordinal
                         // would be drawing something that is not there.
@@ -990,8 +989,8 @@ public enum AnvilParser {
             // per name is quadratic in it.
             var names: [String] = []
             var named: Set<AnvilKey> = []
-            for part in raw.split(separator: ",") {
-                let name = part.trimmingCharacters(in: .whitespaces)
+            for part in raw.jsSplit(",") {
+                let name = part.jsTrimmed
                 if !name.isEmpty, named.insert(AnvilKey(name)).inserted { names.append(name) }
             }
 
@@ -1069,16 +1068,18 @@ public enum AnvilParser {
     /// `state` is nil for a glyph SPEC 4.12 names no state for, which the row
     /// reads as todo with a warning.
     static func boxState(_ text: String) -> (state: AnvilDocument.Task.State?, glyph: String, rest: String)? {
-        guard text.hasPrefix("[") else { return nil }
-        let afterBracket = text.dropFirst()
+        // Scalars, as the reference's `^\[([^\]]?)\]` reads: `[x]` with a
+        // combining mark on the `]` is still a box, the mark the rest.
+        let s = text.unicodeScalars
+        guard s.first == "[" else { return nil }
+        let afterBracket = s.dropFirst()
         guard let close = afterBracket.firstIndex(of: "]") else { return nil }
-        let inside = afterBracket[afterBracket.startIndex ..< close]
+        let inside = String(afterBracket[afterBracket.startIndex ..< close])
         // One UTF-16 unit, or none for `[]`, as the reference's box pattern
         // counts: `[😀]` is no box there, so it is none here.
         guard inside.utf16.count <= 1 else { return nil }
-        let rest = String(afterBracket[afterBracket.index(after: close)...])
-            .trimmingCharacters(in: .whitespaces)
-        return (AnvilDocument.Task.State(known: inside.first), String(inside), rest)
+        let rest = String(afterBracket[afterBracket.index(after: close)...]).jsTrimmed
+        return (AnvilDocument.Task.State(known: inside.first), inside, rest)
     }
 
     /// A whole number as SPEC 11 reads one, the reference's `wholeNumber`: an
@@ -1158,9 +1159,10 @@ public enum AnvilParser {
     /// `"x"` -> `x`, only when the quotes are a matched pair: a pattern may
     /// legitimately end in a `'`.
     static func unquote(_ raw: String) -> String {
-        let value = raw.trimmingCharacters(in: .whitespaces)
-        guard value.count >= 2, let first = value.first, first == "\"" || first == "'", value.last == first else { return value }
-        return String(value.dropFirst().dropLast())
+        let value = raw.jsTrimmed
+        let s = value.unicodeScalars
+        guard s.count >= 2, let first = s.first, first == "\"" || first == "'", s.last == first else { return value }
+        return String(s.dropFirst().dropLast())
     }
 
     /// Splits a row on pipes. A literal pipe inside a label is `\|`, and that
@@ -1170,22 +1172,26 @@ public enum AnvilParser {
     /// it, which the reference parser never did -- `C:\Users` became
     /// `C:Users`, and a `pattern=\d{10}` (SPEC 4.3.1) became `d{10}`, a check
     /// that refuses every phone number it was written to accept.
+    ///
+    /// Scalar by scalar and trimmed as JavaScript trims, as the reference
+    /// splits: read as Characters, `|` with a combining mark on it split
+    /// nothing.
     static func cells(_ body: String) -> [String] {
         var cells: [String] = []
-        var cell = ""
+        var cell = String.UnicodeScalarView()
         var pending = false
-        for character in body {
+        for scalar in body.unicodeScalars {
             if pending {
                 pending = false
-                if character == "|" { cell.append("|"); continue }
+                if scalar == "|" { cell.append("|"); continue }
                 cell.append("\\")
             }
-            if character == "\\" { pending = true; continue }
-            if character == "|" { cells.append(cell.trimmingCharacters(in: .whitespaces)); cell = ""; continue }
-            cell.append(character)
+            if scalar == "\\" { pending = true; continue }
+            if scalar == "|" { cells.append(String(cell).jsTrimmed); cell = String.UnicodeScalarView(); continue }
+            cell.append(scalar)
         }
         if pending { cell.append("\\") }
-        cells.append(cell.trimmingCharacters(in: .whitespaces))
+        cells.append(String(cell).jsTrimmed)
         // Every column, empty ones included (SPEC 3.2). Filtering the empties
         // out shifted the row left: `- a | | a hint` drew the hint as the
         // label. A caller reads an empty cell as absent with `cell(_:)`.

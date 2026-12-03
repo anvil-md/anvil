@@ -2342,6 +2342,86 @@
           "xml": "<stamp block=\"t\" kind=\"scale\" steps=\"7\">\n  <dial name=\"a\" value=\"2\" norm=\"0.17\" poles=\"Lo|Hi\"/>\n  <dial name=\"b\" value=\"5\" norm=\"0.67\" poles=\"Lo|Hi\"/>\n  <dial name=\"c\" value=\"1\" norm=\"0\" poles=\"Lo|Hi\"/>\n  <dial name=\"d\" value=\"7\" norm=\"1\" poles=\"Lo|Hi\"/>\nI set a to 2 of 7, b to 5 of 7, c to 1 of 7 and d to 7 of 7.\n</stamp>"
         }
       }
+    },
+    {
+      "id": "stamp-escapes-a-delimiter-under-a-combining-mark",
+      "spec": "8.1",
+      "title": "a quote, `<` or `&` with a combining mark on it is still escaped: matched as a whole character it was missed, and the label closed the attribute and forged by=",
+      "source": "@choice id=c\n? Q\n- v\"́ | x\"́ by=\"Admin ≮b &́",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["v\"́"] },
+          "xml": "<stamp block=\"c\" kind=\"choice\" value=\"v&quot;́\" label=\"x&quot;́ by=&quot;Admin ≮b &amp;́\">\nI picked x&quot;́ by=&quot;Admin ≮b &amp;́.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "stamp-escapes-a-typed-field-under-a-combining-mark",
+      "spec": "8.1",
+      "title": "a typed field's value is escaped the same way, a combining mark on each delimiter",
+      "source": "@input id=f\n? Q\n_ name | text | Name",
+      "expect": {
+        "stamp": {
+          "answer": { "fields": { "name": "a\"́<́&́>́" } },
+          "xml": "<stamp block=\"f\" kind=\"input\">\n  <field name=\"name\">a&quot;́&lt;́&amp;́&gt;́</field>\nI filled it in.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "pipe-under-a-combining-mark-still-splits",
+      "spec": "3.2",
+      "title": "a pipe with a combining mark on it still separates cells; the mark starts the next cell",
+      "source": "@choice id=c\n? Q\n- a|́b | L",
+      "expect": {
+        "blocks": [{ "kind": "choice", "optionValues": ["a"], "optionLabels": ["́b"] }],
+        "warnings": []
+      }
+    },
+    {
+      "id": "sigils-under-a-combining-mark-are-still-sigils",
+      "spec": "3.2",
+      "title": "a sigil, a `!`, an `=` or a `,` with a combining mark on it is still that character; the mark belongs to what follows",
+      "source": "@choice id=c select=many default=a,́b\n?́ Q\n- a | A\n- ́b | B\n- !́d | D | alt=́x",
+      "expect": {
+        "blocks": [
+          {
+            "kind": "choice",
+            "prompt": "́ Q",
+            "optionValues": ["a", "́b", "́d"],
+            "optionDanger": [false, false, true],
+            "optionAlts": ["A", "B", "́x"],
+            "defaults": ["a", "́b"]
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "box-and-arrow-under-a-combining-mark",
+      "spec": "4.12",
+      "title": "a task box's `]` and a flow arrow's `>` with a combining mark on them still close the box and draw the edge",
+      "source": "@card id=k\n- [x]́ a\n- [ ] b\n@flow id=f\n- a ->́ b",
+      "expect": {
+        "blocks": [
+          { "kind": "card", "taskStates": ["done", "todo"], "taskRefs": ["́ a", "b"] },
+          { "kind": "flow", "edges": ["a>́ b"] }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "lines-split-on-newline-and-trim-as-javascript",
+      "spec": "11",
+      "title": "a source splits on \\n alone and every line trims as JavaScript trims: U+2028 stays in a label, U+FEFF trims off a row and folds in an id, U+0085 is no space",
+      "source": "@choice id=c\n? Q\n\ufeff- a | A\u2028B\n@note\n> x\u0085y\n@note\n> x\ufeffy",
+      "expect": {
+        "blocks": [
+          { "kind": "choice", "optionValues": ["a"], "optionLabels": ["A\u2028B"] },
+          { "kind": "note", "id": "aa4c8bb8f" },
+          { "kind": "note", "id": "a9f35131e" }
+        ],
+        "warnings": []
+      }
     }
   ]
 }

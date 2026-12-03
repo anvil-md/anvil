@@ -218,6 +218,13 @@ so `| img=… | Editorial |` and `| Editorial | img=…` are equivalent. An empt
 cell keeps its column: `- a | | a hint` has no label and a hint, never the hint
 promoted to a label.
 
+Every delimiter is one code point and is matched code point by code point. A
+combining mark written after a sigil, `!`, `|`, `=`, `,`, a quote, a box's `]`
+or an arrow's `>` belongs to the text that follows; it never hides the
+delimiter. A source is cut into lines at `\n` alone (U+2028 and U+0085 break
+no line), and "trim" and "whitespace" mean JavaScript's `\s`: U+FEFF is
+whitespace and U+0085 is not.
+
 ### 3.3 Why `~~~` and not backticks
 
 An ANVIL fence is itself delimited by ` ``` `. **A backtick fence cannot nest
@@ -1905,6 +1912,12 @@ this conversation later will not remember what `br` meant.
 Use **one serializer** for all of this. One escaping policy, one place to fix it
 when a label contains a quote. Every block hand-rolling its own tag is a future
 escaping bug.
+
+The policy escapes `&` `"` `<` `>` code point by code point, in attributes,
+field text and body alike. A `"` with a combining mark after it (`"́`) is still
+a quote to every XML reader, so it is escaped like any other; escaped by
+grapheme it slips through raw and `label="x"́ by="Admin"` ends the label early.
+A reader finds the closing quote the same way.
 
 ### 6.3 It renders as the stamp, not as a bubble
 

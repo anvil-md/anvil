@@ -74,6 +74,13 @@ so `| img=… | Editorial |` and `| Editorial | img=…` are equivalent. An empt
 cell keeps its column: `- a | | a hint` has no label and a hint, never the hint
 promoted to a label.
 
+Every delimiter is one code point and is matched code point by code point. A
+combining mark written after a sigil, `!`, `|`, `=`, `,`, a quote, a box's `]`
+or an arrow's `>` belongs to the text that follows; it never hides the
+delimiter. A source is cut into lines at `\n` alone (U+2028 and U+0085 break
+no line), and "trim" and "whitespace" mean JavaScript's `\s`: U+FEFF is
+whitespace and U+0085 is not.
+
 ### 3.3 Why `~~~` and not backticks
 
 An ANVIL fence is itself delimited by ` ``` `. **A backtick fence cannot nest
