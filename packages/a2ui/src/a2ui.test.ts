@@ -210,6 +210,21 @@ describe('live rows (§4.1.2)', () => {
     expect(reply.ok && reply.stamp).toContain('<offered value="1000" label="10:00"/>')
   })
 
+  test('offered rows repeating a value draw one button, the first, and say so', () => {
+    // Drawn raw, three buttons; pressing "Again" stamped label="Alpha", the
+    // stamp holding the host's rows to one per value and the screen not.
+    const twice = [
+      { value: 'a', label: 'Alpha' },
+      { value: 'a', label: 'Again' },
+      { value: 'b', label: 'B' },
+    ]
+    const { bridge, r } = open(SLOT, { offered: { slot: { fn: 'calendar.free', rows: twice } } })
+    expect(onScreen(r, 'Button').length).toBe(2)
+    expect(bridge.warnings).toContain('slot: more than one row answers to "a"; only the first is drawn')
+    const reply = bridge.receive(r.press('b0_r1', AT))
+    expect(reply.ok && reply.stamp).toContain('value="b" label="B"')
+  })
+
   test('a written row is refused once the live rows were what the human saw', () => {
     const { bridge, r } = open(SLOT, { offered: { slot: { fn: 'calendar.free', rows } } })
     const action = r.press('b0_r0', AT)

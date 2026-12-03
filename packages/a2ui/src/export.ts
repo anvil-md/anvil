@@ -28,10 +28,12 @@ import {
   attrString,
   blockA11y,
   defaulted,
+  firstOfEach,
   galleryRender,
   isContainer,
   isMulti,
   liveSource,
+  onlyTheFirst,
   optionAlt,
   parseAnvil,
   recommended,
@@ -156,11 +158,15 @@ class Build {
     const offer = given && given.fn === source?.fn ? given : undefined
     if (given && !offer) this.warn(b, `rows were offered by ${given.fn}, not query=${source?.fn}; the written rows are offered`)
     else if (source && !offer) this.warn(b, `query=${source.fn} was not resolved; the written rows are offered`)
-    const rows = offer?.rows ?? b.options
+    // One row per value, the first winning, as the parser holds written rows
+    // and the stamp holds offered ones: drawn raw, a second `a` was a button
+    // whose press stamped the first one's label.
+    const { kept: rows, repeated } = firstOfEach(offer?.rows ?? b.options, r => r.value)
+    for (const value of repeated) this.warn(b, onlyTheFirst('row', value))
     const mark = recommended(b)
     const marked = mark && rows.some(r => r.value === mark) ? mark : undefined
     const slot: Slot = { block: b, scope: s, rows, bodyId: `${s}_body`, head, controls: [] }
-    if (offer) slot.offer = offer
+    if (offer) slot.offer = { fn: offer.fn, rows }
     this.slots.push(slot)
     const images = b.kind === 'gallery' && galleryRender(b) === 'image'
     if (b.kind === 'gallery' && !images) this.warn(b, `render=${galleryRender(b)} is drawn as labels; the basic catalog has no swatch or type specimen`)

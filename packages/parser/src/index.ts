@@ -5,6 +5,8 @@
  */
 export { parseAnvil } from './parse'
 export { safeColor, safeFont, safeUrl } from './allow'
+export { firstOfEach, onlyTheFirst } from './first'
+export type { FirstOfEach } from './first'
 export { STAMP_MASK, STAMP_REFUSALS, stampAnswer, stampXml } from './stamp'
 export type { AnvilAnswer, AnvilStamp, StampAttr, StampChild, StampOptions, StampRefusal, StampResult } from './stamp'
 export { A11Y_ATTRS, a11yProblems, blockA11y, LIVE_MODES, optionAlt } from './a11y'
