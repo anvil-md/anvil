@@ -85,9 +85,10 @@ export interface BlockExpectation {
   liveArgs?: Record<string, string>
   /**
    * A function's result turned into rows (§4.1.2). `result` is the INPUT, as a
-   * host would receive it; the rest is what must come out.
+   * host would receive it; the rest is what must come out. `warnings` is
+   * exact, in order, like the case's own.
    */
-  liveRows?: { result: unknown; values: string[]; labels?: string[]; alts?: string[] }[]
+  liveRows?: { result: unknown; values: string[]; labels?: string[]; alts?: string[]; warnings?: string[] }[]
 }
 
 export interface TreeExpectation {

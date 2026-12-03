@@ -128,6 +128,8 @@ enum Corpus {
         var values: [String]
         var labels: [String]?
         var alts: [String]?
+        /// Exact, in order.
+        var warnings: [String]?
     }
 
     struct A11y: Sendable, Decodable {

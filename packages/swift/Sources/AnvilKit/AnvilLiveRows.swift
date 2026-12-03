@@ -47,6 +47,10 @@ public struct AnvilLiveRows: Sendable, Hashable {
             return
         }
         var values = AnvilFirstOfEach(.row)
+        // Said after the rows' own warnings, in the order each value first
+        // repeated, as the reference says them: inline, the corpus's exact
+        // list came out in another order.
+        var repeats: [String] = []
         var options: [AnvilOption] = []
         for item in list {
             guard case let .object(row) = item else {
@@ -61,7 +65,7 @@ public struct AnvilLiveRows: Sendable, Hashable {
                 continue
             }
             if let repeated = values.repeated(value) {
-                warnings.append(contentsOf: repeated)
+                repeats.append(contentsOf: repeated)
                 continue
             }
             var attributes: [String: String] = [:]
@@ -78,6 +82,7 @@ public struct AnvilLiveRows: Sendable, Hashable {
                 id: value, title: label, subtitle: hint, destructive: row["danger"] == .bool(true), attributes: attributes
             ))
         }
+        warnings += repeats
         if options.count > Self.warnAt {
             warnings.append("\(options.count) live rows is past the point a human scans; all are shown")
         }

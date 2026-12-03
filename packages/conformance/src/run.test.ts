@@ -151,10 +151,12 @@ function checkBlock(actual: AnvilBlock, want: BlockExpectation, where: string): 
     expect(Object.entries(liveSource(actual)?.args ?? {}), at('live args')).toEqual(Object.entries(want.liveArgs))
   }
   for (const [i, r] of (want.liveRows ?? []).entries()) {
-    const got = liveRows(r.result).options
+    const read = liveRows(r.result)
+    const got = read.options
     expect(got.map(o => o.value), at(`live rows ${i} values`)).toEqual(r.values)
     if (r.labels) expect(got.map(o => o.label), at(`live rows ${i} labels`)).toEqual(r.labels)
     if (r.alts) expect(got.map(optionAlt), at(`live rows ${i} alts`)).toEqual(r.alts)
+    if (r.warnings) expect(read.warnings, at(`live rows ${i} warnings`)).toEqual(r.warnings)
   }
 }
 
@@ -254,6 +256,7 @@ describe('conformance corpus', () => {
     expect(() => checkBlock(live, { liveArgs: { k: 'w' } }, 'self')).toThrow()
     expect(() => checkBlock(live, { liveRows: [{ result: [{ value: 'a' }], values: ['a'] }] }, 'self')).not.toThrow()
     expect(() => checkBlock(live, { liveRows: [{ result: [{ value: 'a' }], values: [] }] }, 'self')).toThrow()
+    expect(() => checkBlock(live, { liveRows: [{ result: [{ value: 'a' }, { value: 'a' }], values: ['a'], warnings: [] }] }, 'self')).toThrow()
 
     const flow = parseAnvil('@flow id=f\n- a -> b\n- b -> a').blocks[0] as AnvilBlock
     expect(() => checkBlock(flow, { nodeIds: ['a', 'b'], backEdges: ['b>a'] }, 'self')).not.toThrow()

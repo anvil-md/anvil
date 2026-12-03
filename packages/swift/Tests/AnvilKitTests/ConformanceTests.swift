@@ -179,7 +179,11 @@ struct ConformanceTests {
                 #expect((got.liveSource?.args ?? [:]) == args, "\(testCase.id): block \(index) liveArgs")
             }
             for (row, live) in (want.liveRows ?? []).enumerated() {
-                let have = AnvilLiveRows(live.result).options
+                let read = AnvilLiveRows(live.result)
+                let have = read.options
+                if let said = live.warnings {
+                    #expect(Self.exact(read.warnings) == Self.exact(said), "\(testCase.id): live rows \(row) warnings \(read.warnings)")
+                }
                 #expect(have.map(\.id) == live.values, "\(testCase.id): live rows \(row) values")
                 if let labels = live.labels { #expect(have.map(\.title) == labels, "\(testCase.id): live rows \(row) labels") }
                 if let alts = live.alts { #expect(have.map(\.accessibleName) == alts, "\(testCase.id): live rows \(row) alts") }

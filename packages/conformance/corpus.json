@@ -1301,9 +1301,15 @@
                 ],
                 "values": ["1000", "1030", "1400"],
                 "labels": ["10:00", "1030", "14:00"],
-                "alts": ["10:00", "1030", "two in the afternoon"]
+                "alts": ["10:00", "1030", "two in the afternoon"],
+                "warnings": [
+                  "a row with no value was skipped",
+                  "a row that is not an object was skipped",
+                  "a row with no value was skipped",
+                  "more than one row answers to \"1000\"; only the first is drawn"
+                ]
               },
-              { "result": { "rows": [{ "value": "x" }] }, "values": [] }
+              { "result": { "rows": [{ "value": "x" }] }, "values": [], "warnings": ["the function did not return a list of rows"] }
             ]
           }
         ]
