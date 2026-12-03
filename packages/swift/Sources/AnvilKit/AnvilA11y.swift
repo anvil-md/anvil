@@ -27,41 +27,45 @@ public struct AnvilA11y: Sendable, Hashable {
 enum AnvilA11yRules {
     static let askKinds: Set<AnvilKind> = [.choice, .gallery, .input, .scale, .upload, .link, .order, .connect]
 
-    static func asks(kind: AnvilKind?, attributes: [String: String]) -> Bool {
+    static func asks(kind: AnvilKind?, attributes: [String: AnvilAttribute]) -> Bool {
         guard let kind else { return false }
         if askKinds.contains(kind) { return true }
-        if kind == .card || kind == .message { return !(attributes["ask"] ?? "").isEmpty }
+        if kind == .card || kind == .message { return !(attributes["ask"]?.text ?? "").isEmpty }
         return false
     }
 
-    static func liveMode(_ attributes: [String: String]) -> AnvilA11y.Live? {
-        attributes["live"].flatMap { AnvilA11y.Live(rawValue: $0.lowercased()) }
+    static func liveMode(_ attributes: [String: AnvilAttribute]) -> AnvilA11y.Live? {
+        attributes["live"]?.text.flatMap { AnvilA11y.Live(rawValue: $0.lowercased()) }
     }
 
     /// The one inferred announcement: a danger note, the block an agent uses
     /// for "production is down".
-    static func inferredLive(kind: AnvilKind?, attributes: [String: String]) -> AnvilA11y.Live {
+    static func inferredLive(kind: AnvilKind?, attributes: [String: AnvilAttribute]) -> AnvilA11y.Live {
         kind == .note && attributes["tone"] == "danger" ? .assertive : .off
     }
 
-    static func isDecorative(_ attributes: [String: String]) -> Bool {
+    /// A switch: a bare `decorative` is on, and only `decorative=false` is off.
+    static func isDecorative(_ attributes: [String: AnvilAttribute]) -> Bool {
         guard let value = attributes["decorative"] else { return false }
         return value != "false"
     }
 
-    static func problems(kind: AnvilKind?, attributes: [String: String], line: Int?) -> [AnvilWarning] {
+    /// `alt=` or `desc=` when it holds words. A bare key holds none, and
+    /// `alt="true"` is the word true.
+    static func words(_ attributes: [String: AnvilAttribute], _ key: String) -> String? {
+        guard let value = attributes[key]?.text, !value.jsTrimmed.isEmpty else { return nil }
+        return value.jsTrimmed
+    }
+
+    static func problems(kind: AnvilKind?, attributes: [String: AnvilAttribute], line: Int?) -> [AnvilWarning] {
         var out: [AnvilWarning] = []
-        for key in ["alt", "desc"] {
-            guard let value = attributes[key] else { continue }
-            // A bare `alt` lands as "true", which is not words either.
-            if value.trimmingCharacters(in: .whitespaces).isEmpty || value == "true" {
-                out.append(AnvilWarning("\(key)= needs words; it is ignored", line: line))
-            }
+        for key in ["alt", "desc"] where attributes[key] != nil && words(attributes, key) == nil {
+            out.append(AnvilWarning("\(key)= needs words; it is ignored", line: line))
         }
         if let live = attributes["live"], liveMode(attributes) == nil {
             let fallback = inferredLive(kind: kind, attributes: attributes).rawValue
             out.append(AnvilWarning(
-                "live=\"\(live)\" is not one of off, polite, assertive; the block is announced as \(fallback)",
+                "live=\"\(live.said)\" is not one of off, polite, assertive; the block is announced as \(fallback)",
                 line: line
             ))
         }
@@ -84,13 +88,8 @@ enum AnvilA11yRules {
 public extension AnvilDocument.Parsed {
     var a11y: AnvilA11y {
         let resolved = AnvilKind(rawValue: kind)
-        let words = { (key: String) -> String? in
-            guard let value = attributes[key]?.trimmingCharacters(in: .whitespaces), !value.isEmpty, value != "true"
-            else { return nil }
-            return value
-        }
-        let alt = words("alt")
-        let desc = words("desc")
+        let alt = AnvilA11yRules.words(attributes, "alt")
+        let desc = AnvilA11yRules.words(attributes, "desc")
         return AnvilA11y(
             label: alt ?? prompt,
             description: desc ?? subtext ?? "",

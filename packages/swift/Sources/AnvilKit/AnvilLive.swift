@@ -28,17 +28,15 @@ enum AnvilLiveRules {
     static let maxArgs = 12
 
     /// What `query=` says, or nil when it says nothing usable. A bare `query`
-    /// lands as "true", which names nothing, exactly as the reference parser's
-    /// boolean does.
-    static func raw(_ attributes: [String: String]) -> String? {
-        guard let value = attributes["query"], value != "true" else { return nil }
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
+    /// names nothing; `query="true"` names the function `true`.
+    static func raw(_ attributes: [String: AnvilAttribute]) -> String? {
+        guard let trimmed = attributes["query"]?.text?.jsTrimmed, !trimmed.isEmpty else { return nil }
+        return trimmed
     }
 
-    static func source(kind: String, attributes: [String: String]) -> AnvilLiveSource? {
+    static func source(kind: String, attributes: [String: AnvilAttribute]) -> AnvilLiveSource? {
         guard let raw = raw(attributes), kinds.contains(kind) else { return nil }
-        let words = raw.split(whereSeparator: \.isWhitespace).map(String.init)
+        let words = raw.jsWords
         guard let head = words.first, isFunctionName(head) else { return nil }
         var args: [String: String] = [:]
         for arg in arguments(in: words.dropFirst().joined(separator: " ")).matches {
@@ -48,7 +46,7 @@ enum AnvilLiveRules {
         return AnvilLiveSource(fn: head, args: args)
     }
 
-    static func problems(kind: String, attributes: [String: String], hasRows: Bool, line: Int?) -> [AnvilWarning] {
+    static func problems(kind: String, attributes: [String: AnvilAttribute], hasRows: Bool, line: Int?) -> [AnvilWarning] {
         guard attributes["query"] != nil else { return [] }
         guard let raw = raw(attributes) else {
             return [AnvilWarning("query= names no function; the written rows are shown", line: line)]
@@ -56,7 +54,7 @@ enum AnvilLiveRules {
         guard kinds.contains(kind) else {
             return [AnvilWarning("query= only fills @choice and @gallery rows; on @\(kind) it is ignored", line: line)]
         }
-        let words = raw.split(whereSeparator: \.isWhitespace).map(String.init)
+        let words = raw.jsWords
         let head = words.first ?? ""
         guard isFunctionName(head) else {
             return [AnvilWarning(

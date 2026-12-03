@@ -21,7 +21,7 @@ import Testing
 struct ConformanceTests {
     @Test("the corpus loaded, so a zero-case pass is impossible")
     func corpusIsPresent() {
-        #expect(Corpus.cases.count == 215, "found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
+        #expect(Corpus.cases.count == 222, "found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
     }
 
     /// Prints the score. A conformance suite that can be filtered without
@@ -159,7 +159,7 @@ struct ConformanceTests {
             // The attribute itself: the resolved value is written back, so
             // nothing downstream re-derives a different one (SPEC 4.8).
             if let steps = want.steps {
-                #expect(Int(got.attributes["steps"] ?? "5") == steps, "\(testCase.id): block \(index) steps")
+                #expect(Int(got.attributes["steps"]?.text ?? "5") == steps, "\(testCase.id): block \(index) steps")
             }
             if let types = want.fieldTypes {
                 #expect(got.fields.map(\.type) == types, "\(testCase.id): block \(index) fieldTypes")

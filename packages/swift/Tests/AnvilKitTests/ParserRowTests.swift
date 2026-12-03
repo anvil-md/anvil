@@ -40,7 +40,7 @@ struct ParserRowTests {
         for (header, steps, said) in cases {
             let document = AnvilParser.parse("@scale id=s \(header)\n% a | Lo | Hi | 2")
             let block = try #require(document.blocks.first)
-            #expect(block.attributes["steps"] == steps, "\(header)")
+            #expect(block.attributes["steps"]?.text == steps, "\(header)")
             #expect(document.warnings.map(\.message).filter { $0.hasPrefix("steps") } == said, "\(header)")
         }
         // 4.5, not 3.5: a lenient read of 3.5 is 3, the middle notch anyway,

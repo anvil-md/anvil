@@ -59,6 +59,12 @@ extension String {
         unicodeScalars.split(separator: separator, omittingEmptySubsequences: false).map { String($0) }
     }
 
+    /// `trim().split(/\s+/)` on text that is not blank: the runs between
+    /// JavaScript whitespace.
+    var jsWords: [String] {
+        unicodeScalars.split(whereSeparator: Self.isJSSpace).map { String($0) }
+    }
+
     /// The text before and after the first `separator`, or nil.
     func splitOnce(_ separator: Unicode.Scalar) -> (before: String, after: String)? {
         let s = unicodeScalars

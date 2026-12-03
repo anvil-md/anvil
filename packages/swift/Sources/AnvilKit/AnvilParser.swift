@@ -24,7 +24,9 @@ public struct AnvilDocument: Sendable {
         /// True when nobody wrote `id=` and the id came from the content.
         public let derivedId: Bool
         public let kind: String
-        public let attributes: [String: String]
+        /// The header's attributes. A bare key is `.bare`, never the text
+        /// "true" (SPEC 3.2).
+        public let attributes: [String: AnvilAttribute]
         public let prompt: String
         public let subtext: String?
         public let options: [AnvilOption]
@@ -62,7 +64,7 @@ public struct AnvilDocument: Sendable {
         public var selectMany: Bool { attributes["select"] == "many" }
         /// SPEC 4.16.5: each row's change from `was=`, computed. Nil where the
         /// row has none.
-        public var deltas: [AnvilDelta?] { data.map { $0.delta(blockBetter: attributes["better"]) } }
+        public var deltas: [AnvilDelta?] { data.map { $0.delta(blockBetter: attributes["better"]?.text) } }
         public var isContainer: Bool { AnvilKind(rawValue: kind)?.isContainer ?? false }
     }
 
@@ -386,7 +388,7 @@ public enum AnvilParser {
         let kind: String
         let resolvedKind: AnvilKind?
         let headerLine: Int
-        var attributes: [String: String] = [:]
+        var attributes: [String: AnvilAttribute] = [:]
         /// The notch count, resolved from `steps=` once (SPEC 11).
         private(set) var steps = 5
         /// No id at all, as the reference leaves the note a stray `@end`
@@ -447,7 +449,7 @@ public enum AnvilParser {
             // whole number outside 2...11 is clamped to the nearer end;
             // anything else is 5. Both are said. A @scale's only (SPEC 4.8):
             // anywhere else it is neither resolved nor warned about.
-            if resolvedKind == .scale, let raw = attributes["steps"] {
+            if resolvedKind == .scale, let raw = attributes["steps"]?.said {
                 let authored = AnvilParser.wholeNumber(raw)
                 steps = authored.map { min(max($0, 2), 11) } ?? 5
                 if authored == nil {
@@ -455,14 +457,16 @@ public enum AnvilParser {
                 } else if authored != steps {
                     headerWarnings.append(AnvilWarning("steps=\"\(raw)\" is out of range 2..11, using \(steps)", line: line))
                 }
-                attributes["steps"] = String(steps)
+                attributes["steps"] = .text(String(steps))
             }
 
             // SPEC 4.14: layout has no identity, because layout cannot be
-            // answered. The id is refused rather than honoured.
-            if resolvedKind?.isContainer == true, attributes["id"] != nil {
-                headerWarnings.append(AnvilWarning("layout has no id, so it was dropped", line: line))
-                attributes["id"] = nil
+            // answered. The id is refused rather than honoured, and said when
+            // it named something: `id=""` names nothing.
+            if resolvedKind?.isContainer == true, let id = attributes.removeValue(forKey: "id"), id.text?.isEmpty != true {
+                headerWarnings.append(AnvilWarning(
+                    "layout has no id: a @grid or @stack is never stamped, voided or targeted", line: line
+                ))
             }
         }
 
@@ -674,13 +678,13 @@ public enum AnvilParser {
         func addChips(_ body: String) {
             let cells = AnvilParser.cells(body).filter { !$0.isEmpty }
             guard !cells.isEmpty else { return }
-            attributes["chips"] = cells.joined(separator: "|")
+            attributes["chips"] = .text(cells.joined(separator: "|"))
         }
 
         /// `= field=value`, an `@example` prefill.
         func addPrefill(_ body: String) {
             guard let (key, value) = body.splitOnce("=") else { return }
-            attributes["prefill.\(key.jsTrimmed)"] = value.jsTrimmed
+            attributes["prefill.\(key.jsTrimmed)"] = .text(value.jsTrimmed)
         }
 
         func addField(_ body: String, line: Int) -> [AnvilWarning] {
@@ -807,7 +811,7 @@ public enum AnvilParser {
             // SPEC 4.16.4: the rows ARE the data, so `values=` is sugar for
             // when there are none. With rows present it is a second source of
             // truth, and the rows win.
-            if let sugar = attributes["values"] {
+            if let sugar = attributes["values"]?.text {
                 if data.isEmpty {
                     for (index, cell) in sugar.jsSplit(",").filter({ !$0.jsTrimmed.isEmpty }).enumerated() {
                         let raw = cell.jsTrimmed
@@ -825,8 +829,8 @@ public enum AnvilParser {
 
             let (resolved, domainWarnings) = AnvilDomain.resolve(
                 values: data.map(\.value),
-                min: attributes["min"].flatMap(AnvilParser.chartValue),
-                max: attributes["max"].flatMap(AnvilParser.chartValue),
+                min: attributes["min"]?.text.flatMap(AnvilParser.chartValue),
+                max: attributes["max"]?.text.flatMap(AnvilParser.chartValue),
                 line: line
             )
             domain = resolved
@@ -834,7 +838,7 @@ public enum AnvilParser {
             // SPEC 4.16.5: a stat has no scale, so min/max/goal draw nothing
             // and the clip warnings do not apply; every other mode has nowhere
             // to print a change. Parsed and then not drawn, in both directions.
-            if attributes["render"]?.lowercased() == "stat" {
+            if attributes["render"]?.text?.lowercased() == "stat" {
                 let inert = ["min", "max", "goal"].filter { attributes[$0] != nil }
                 if !inert.isEmpty {
                     warnings.append(AnvilWarning(
@@ -848,9 +852,9 @@ public enum AnvilParser {
                     warnings.append(AnvilWarning("was= and better= are only drawn by render=stat", line: line))
                 }
             }
-            if let better = attributes["better"], AnvilParser.chartBetter(better) == nil {
+            if let better = attributes["better"], AnvilParser.chartBetter(better.text ?? "") == nil {
                 warnings.append(AnvilWarning(
-                    "better=\"\(better)\" is not up or down; changes are drawn without a verdict",
+                    "better=\"\(better.said)\" is not up or down; changes are drawn without a verdict",
                     line: line
                 ))
             }
@@ -902,7 +906,7 @@ public enum AnvilParser {
         /// open subtasks is a hand-typed claim the rows contradict, so the
         /// count wins.
         func statusWarnings(line: Int?) -> [AnvilWarning] {
-            guard let claimed = attributes["status"], let counted = progress else { return [] }
+            guard let claimed = attributes["status"]?.text, let counted = progress else { return [] }
             let impliedDone = counted.total > 0 && counted.done == counted.total
             guard claimed == "done", !impliedDone else { return [] }
             return [
@@ -917,7 +921,8 @@ public enum AnvilParser {
             // A container has no identity at all -- not a derived one either,
             // because there is nothing to answer.
             let container = resolvedKind?.isContainer == true
-            let authored = attributes["id"].flatMap { $0.isEmpty ? nil : $0 }
+            // Authored only as non-empty text: a bare `id` and `id=` name none.
+            let authored = attributes["id"]?.text.flatMap { $0.isEmpty ? nil : $0 }
             return AnvilDocument.Parsed(
                 id: container || anonymous ? "" : authored ?? AnvilParser.deriveID(kind: kind, body: body),
                 derivedId: !container && authored == nil,
@@ -951,11 +956,11 @@ public enum AnvilParser {
                 return (nil, "recommend= has nothing to mark on @\(kind); "
                     + "only @choice, @gallery and an asking @card have rows to pick")
             }
-            let want = raw.trimmingCharacters(in: .whitespaces)
+            let want = (raw.text ?? "").jsTrimmed
             guard !want.isEmpty else { return (nil, "recommend= names no option; nothing is marked") }
 
             if kind == .card {
-                guard !(attributes["ask"] ?? "").isEmpty else {
+                guard !(attributes["ask"]?.text ?? "").isEmpty else {
                     return (nil, "recommend= needs ask=; a record has nothing to recommend")
                 }
                 guard let row = tasks.first(where: { $0.ref.isExactly(want) }) else {
@@ -989,7 +994,7 @@ public enum AnvilParser {
             // per name is quadratic in it.
             var names: [String] = []
             var named: Set<AnvilKey> = []
-            for part in raw.jsSplit(",") {
+            for part in (raw.text ?? "").jsSplit(",") {
                 let name = part.jsTrimmed
                 if !name.isEmpty, named.insert(AnvilKey(name)).inserted { names.append(name) }
             }
@@ -1041,8 +1046,8 @@ public enum AnvilParser {
             }
             guard !kept.isEmpty else { return ([], problems) }
 
-            let min = attributes["min"].flatMap(AnvilParser.wholeNumber) ?? 1
-            let max = attributes["max"].flatMap(AnvilParser.wholeNumber) ?? options.count
+            let min = attributes["min"]?.text.flatMap(AnvilParser.wholeNumber) ?? 1
+            let max = attributes["max"]?.text.flatMap(AnvilParser.wholeNumber) ?? options.count
             if kept.count < min || kept.count > max {
                 let bound = kept.count > max ? "max=\(max)" : "min=\(min)"
                 problems.append("default= checks \(kept.count) row\(kept.count == 1 ? "" : "s") and \(bound) refuses that; "
@@ -1113,12 +1118,12 @@ public enum AnvilParser {
     ///   anything that cannot start one is skipped, so `-live=x` is `live`;
     /// - its value is `"double quoted"`, `'single quoted'`, or the run of
     ///   non-space after the `=`, a quote that never closes included;
-    /// - a bare `key`, or `key=` with nothing after it, is `"true"`, and only
+    /// - a bare `key`, or `key=` with nothing after it, is `.bare`, and only
     ///   `key=""` is the empty string;
     /// - a key written twice keeps the later value.
     ///
     /// Not split on spaces: a tab separates too, and `alt="a b"desc=c` is two.
-    static func attributes(_ text: String) -> [String: String] {
+    static func attributes(_ text: String) -> [String: AnvilAttribute] {
         let s = text.unicodeScalars
         let isSpace = { (c: Unicode.Scalar) in AnvilPattern.CharSet.space.contains(c.value) }
         let isWord = { (c: Unicode.Scalar) in AnvilPattern.CharSet.word.contains(c.value) }
@@ -1132,22 +1137,22 @@ public enum AnvilParser {
             return (String(s[open ..< close]), s.index(after: close))
         }
 
-        var attributes: [String: String] = [:]
+        var attributes: [String: AnvilAttribute] = [:]
         var i = s.startIndex
         while i < s.endIndex {
             guard startsKey(s[i]) else { i = s.index(after: i); continue }
             let keyEnd = s[i...].firstIndex { !isWord($0) && $0 != "-" } ?? s.endIndex
             let key = String(s[i ..< keyEnd])
             i = keyEnd
-            var value = "true"
+            var value = AnvilAttribute.bare
             if i < s.endIndex, s[i] == "=" {
                 let at = s.index(after: i)
                 if let (inner, next) = quoted(at, by: "\"") ?? quoted(at, by: "'") {
-                    value = inner
+                    value = .text(inner)
                     i = next
                 } else if at < s.endIndex, !isSpace(s[at]) {
                     let end = s[at...].firstIndex(where: isSpace) ?? s.endIndex
-                    value = String(s[at ..< end])
+                    value = .text(String(s[at ..< end]))
                     i = end
                 }
             }

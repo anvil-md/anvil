@@ -59,7 +59,7 @@ public struct AnvilTranscript: Sendable {
                     if block.kind == AnvilKind.void.rawValue {
                         // `@void id=<target>`: the id names the block it withdraws.
                         if !block.derivedId {
-                            ledger.void(block.id, reason: block.attributes["reason"] ?? "Withdrawn")
+                            ledger.void(block.id, reason: block.attributes["reason"]?.text ?? "Withdrawn")
                         }
                     } else if !block.isContainer {
                         asked.insert(AnvilKey(block.id))

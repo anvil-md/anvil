@@ -2422,6 +2422,91 @@
         ],
         "warnings": []
       }
+    },
+    {
+      "id": "empty-and-bare-id-are-derived",
+      "spec": "11",
+      "title": "`id=` and a bare `id` name no id: each block derives its own from its content, never the text \"true\"",
+      "source": "@choice id=\n? One\n- a | A\n@choice id\n? Two\n- a | A",
+      "expect": {
+        "blocks": [
+          { "kind": "choice", "id": "a26ee92d6", "derivedId": true },
+          { "kind": "choice", "id": "ac56d9040", "derivedId": true }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "bare-default-names-nothing",
+      "spec": "4.1.3",
+      "title": "a bare `default` names no row and no switch, and the warning quotes no name",
+      "source": "@choice select=many default\n? Q\n- a | A\n- b | B\n@input id=f default\n_ ok | bool",
+      "expect": {
+        "blocks": [
+          { "kind": "choice", "defaults": [] },
+          { "kind": "input", "defaults": [] }
+        ],
+        "warnings": ["default= names no option; nothing is pre-checked", "default= names no field; nothing is switched on"]
+      }
+    },
+    {
+      "id": "bare-query-names-no-function-but-query-true-does",
+      "spec": "4.1.2",
+      "title": "a bare `query` names no function; `query=\"true\"` is the function `true`",
+      "source": "@choice id=q query\n? Q\n- a | A\n@choice id=r query=\"true\"\n? Q\n- a | A",
+      "expect": {
+        "blocks": [
+          { "kind": "choice", "id": "q" },
+          { "kind": "choice", "id": "r", "liveFn": "true" }
+        ],
+        "warnings": ["query= names no function; the written rows are shown"]
+      }
+    },
+    {
+      "id": "bare-alt-needs-words-but-alt-true-is-words",
+      "spec": "9.13",
+      "title": "a bare `alt` has no words; `alt=\"true\"` is the word true",
+      "source": "@choice id=c alt=\"true\"\n? Q\n- a | A\n@choice id=d alt\n? Q\n- a | A",
+      "expect": {
+        "blocks": [
+          { "kind": "choice", "id": "c", "a11y": { "label": "true" } },
+          { "kind": "choice", "id": "d", "a11y": { "label": "Q" } }
+        ],
+        "warnings": ["alt= needs words; it is ignored"]
+      }
+    },
+    {
+      "id": "bare-ask-asks-nothing",
+      "spec": "4.12.4",
+      "title": "a bare `ask` on a card asks nothing, so the card is a record and recommend= has nothing to mark",
+      "source": "@card id=k ask recommend=a\n? T\n- [ ] a | A",
+      "expect": {
+        "blocks": [{ "kind": "card", "id": "k" }],
+        "warnings": ["recommend= needs ask=; a record has nothing to recommend"]
+      }
+    },
+    {
+      "id": "layout-empty-id-is-no-id",
+      "spec": "4.14",
+      "title": "`id=\"\"` on a layout names nothing and is not warned about; a bare `id` is",
+      "source": "@grid id=\"\"\n@note\n> x\n@end\n@grid id\n@note\n> y\n@end",
+      "expect": {
+        "blocks": [
+          { "kind": "grid", "id": "" },
+          { "kind": "grid", "id": "" }
+        ],
+        "warnings": ["layout has no id: a @grid or @stack is never stamped, voided or targeted"]
+      }
+    },
+    {
+      "id": "bare-steps-is-said-as-true",
+      "spec": "11",
+      "title": "a bare `steps` is no number and the warning quotes it as `true`",
+      "source": "@scale id=s steps\n% a | L | R",
+      "expect": {
+        "blocks": [{ "kind": "scale", "id": "s", "steps": 5 }],
+        "warnings": ["steps=\"true\" is not a whole number, using 5"]
+      }
     }
   ]
 }

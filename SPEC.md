@@ -212,6 +212,14 @@ two attributes and `alt="a b"desc=c` is two. A quote that never closes quotes
 nothing. `key=` with nothing after it is a bare `key`; only `key=""` is empty.
 A key written twice keeps the later value.
 
+A bare key is present and has no value. It is not the text `true`. An
+attribute that takes text reads a bare key as no text: a bare `id` (or `id=`)
+is no id, so the block derives its own (§11) and two of them are two blocks; a
+bare `default`, `query`, `alt` or `ask` names nothing. A switch such as
+`decorative` reads a bare key as on. `query="true"` and `alt="true"` are the
+text `true`. A warning that quotes a bare key quotes it as `true`
+(`steps="true"`).
+
 Pipes are the only column separator. Pad them for readability; the parser trims.
 A literal pipe inside a label is `\|`. Trailing `key=value` cells are unordered,
 so `| img=… | Editorial |` and `| Editorial | img=…` are equivalent. An empty
@@ -1128,7 +1136,8 @@ mid-grid must still render what arrived (§5).
 **L5. Layout has no identity.** No `id`, no stamp, no `for=` target, no `@void`.
 Layout is the one thing in ANVIL that cannot be answered, so it must not carry a
 single pixel that suggests otherwise. An `id=` on a container is a warning and
-is ignored.
+is ignored; so is a bare `id`. `id=""` names nothing and is ignored without
+one.
 
 ### 4.15 `@message`
 

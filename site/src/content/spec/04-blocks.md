@@ -893,7 +893,8 @@ mid-grid must still render what arrived (§5).
 **L5. Layout has no identity.** No `id`, no stamp, no `for=` target, no `@void`.
 Layout is the one thing in ANVIL that cannot be answered, so it must not carry a
 single pixel that suggests otherwise. An `id=` on a container is a warning and
-is ignored.
+is ignored; so is a bare `id`. `id=""` names nothing and is ignored without
+one.
 
 ### 4.15 `@message`
 

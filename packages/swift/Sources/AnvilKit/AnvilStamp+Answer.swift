@@ -110,7 +110,7 @@ public extension AnvilAnswer {
             return ([.init("steps", "\(steps)")], children, "I set \(Self.list(said)).")
 
         case let .connect(state, granted, account):
-            let provider = block.attributes["provider"] ?? "unknown"
+            let provider = block.attributes["provider"]?.text ?? "unknown"
             let asked = block.options
             let kept = asked.filter { granted.contains($0.id) }
             let refused = state == "partial" ? asked.filter { !granted.contains($0.id) } : []
@@ -222,7 +222,7 @@ public extension AnvilAnswer {
 
     /// `min=` / `max=` as SPEC 11 reads a whole number; nil when absent or not one.
     private static func number(_ block: AnvilDocument.Parsed, _ key: String) -> Int? {
-        block.attributes[key].flatMap(AnvilParser.wholeNumber)
+        block.attributes[key]?.text.flatMap(AnvilParser.wholeNumber)
     }
 
     /// SPEC 4.1.3: `accepted` when the human submitted exactly what arrived
@@ -242,7 +242,7 @@ public extension AnvilAnswer {
     /// `steps=`, 5 when none was written. Not clamped a second time: one
     /// number, resolved once, in the parser.
     static func steps(of block: AnvilDocument.Parsed) -> Int {
-        block.attributes["steps"].flatMap(AnvilParser.wholeNumber) ?? 5
+        block.attributes["steps"]?.text.flatMap(AnvilParser.wholeNumber) ?? 5
     }
 
     /// The notch as `0..1`, two places at most and no trailing zeros: `0.25`,
