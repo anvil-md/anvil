@@ -21,7 +21,7 @@ import Testing
 struct ConformanceTests {
     @Test("the corpus loaded, so a zero-case pass is impossible")
     func corpusIsPresent() {
-        #expect(Corpus.cases.count == 134, "found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
+        #expect(Corpus.cases.count == 135, "found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
     }
 
     /// Prints the score. A conformance suite that can be filtered without
@@ -102,6 +102,17 @@ struct ConformanceTests {
             }
             if let defaults = want.defaults {
                 #expect(got.defaulted == defaults, "\(testCase.id): block \(index) defaults")
+            }
+            // Decoded and never asserted until 2026-12-03, while a card row
+            // with no box was read as an option and not as a task.
+            if let states = want.taskStates {
+                #expect(got.tasks.map(\.state.rawValue) == states, "\(testCase.id): block \(index) taskStates")
+            }
+            if let refs = want.taskRefs {
+                #expect(got.tasks.map(\.ref) == refs, "\(testCase.id): block \(index) taskRefs")
+            }
+            if let labels = want.taskLabels {
+                #expect(got.tasks.map(\.label) == labels, "\(testCase.id): block \(index) taskLabels")
             }
             if let labels = want.dataLabels {
                 #expect(got.data.map(\.label) == labels, "\(testCase.id): block \(index) dataLabels")

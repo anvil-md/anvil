@@ -485,9 +485,17 @@ public enum AnvilParser {
                 return warnings
             }
 
-            // `- [ ] ref | Label | meta` -- the box is the state.
-            if let box = AnvilParser.boxState(text) {
+            // `- [ ] ref | Label | meta` -- the box is the state. On a card or
+            // board a row with no box is still a task, todo until it says
+            // otherwise, as the reference reads it. Read as an option, it was
+            // drawn by nothing, and a second `- a` was refused as a repeat.
+            let boxed = AnvilParser.boxState(text)
+            let tasked = resolvedKind == .card || resolvedKind == .board
+            if let box = boxed ?? (tasked ? (state: AnvilDocument.Task.State.todo, rest: text) : nil) {
                 var warnings: [AnvilWarning] = []
+                if boxed == nil {
+                    warnings.append(AnvilWarning("task row with no [ ] state, using todo", line: line))
+                }
                 if resolvedKind?.usesBoxRows != true {
                     // SPEC 4.12: it still renders, with a complaint. The row is
                     // read as an ordinary option so nothing is lost.

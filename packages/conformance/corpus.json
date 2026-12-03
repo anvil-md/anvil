@@ -460,6 +460,16 @@
       }
     },
     {
+      "id": "card-row-with-no-box-is-a-todo-task",
+      "spec": "4.12",
+      "title": "a card row with no box is a todo task, said, and two with one ref are two tasks",
+      "source": "@card id=c\n- a | A\n- a | B",
+      "expect": {
+        "blocks": [{ "taskStates": ["todo", "todo"], "taskRefs": ["a", "a"], "taskLabels": ["A", "B"] }],
+        "warningsContain": ["task row with no [ ] state, using todo"]
+      }
+    },
+    {
       "id": "card-ref-doubles-as-label",
       "spec": "4.12",
       "title": "one cell means the ref is the label, exactly as an option value is",
