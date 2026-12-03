@@ -21,7 +21,7 @@ import Testing
 struct ConformanceTests {
     @Test("the corpus loaded, so a zero-case pass is impossible")
     func corpusIsPresent() {
-        #expect(Corpus.cases.count == 196, "found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
+        #expect(Corpus.cases.count == 200, "found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
     }
 
     /// Prints the score. A conformance suite that can be filtered without
@@ -98,6 +98,9 @@ struct ConformanceTests {
             }
             if let labels = want.optionLabels {
                 #expect(got.options.map(\.title) == labels, "\(testCase.id): block \(index) optionLabels")
+            }
+            if let danger = want.optionDanger {
+                #expect(got.options.map(\.destructive) == danger, "\(testCase.id): block \(index) optionDanger")
             }
             if let recommended = want.recommended {
                 #expect((got.recommended ?? "") == recommended, "\(testCase.id): block \(index) recommended")

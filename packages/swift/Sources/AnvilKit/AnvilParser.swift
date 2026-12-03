@@ -476,11 +476,7 @@ public enum AnvilParser {
 
         /// A `-` row. What it means depends on the block, so this is where the
         /// box-row rule lives.
-        func addRow(_ body: String, line: Int) -> [AnvilWarning] {
-            var text = body
-            let destructive = text.hasPrefix("!")
-            if destructive { text = String(text.dropFirst()).trimmingCharacters(in: .whitespaces) }
-
+        func addRow(_ text: String, line: Int) -> [AnvilWarning] {
             // A `@flow` row is an edge when it carries an arrow. A `- [x] id`
             // row in a flow is a NODE and falls through to the box branch.
             if resolvedKind == .flow, AnvilParser.boxState(text) == nil {
@@ -557,12 +553,10 @@ public enum AnvilParser {
             if let boxed, resolvedKind?.usesBoxRows != true {
                 guard boxed.state != nil else {
                     let said = AnvilWarning("unknown task state \"[\(boxed.glyph)]\", using todo", line: line)
-                    return [said] + addOption(text, destructive: destructive, line: line)
+                    return [said] + addOption(text, line: line)
                 }
                 let said = AnvilWarning("[\(boxed.glyph)] state ignored: only @card and @board have task rows", line: line)
-                let danger = boxed.rest.hasPrefix("!")
-                let rest = danger ? String(boxed.rest.dropFirst()).trimmingCharacters(in: .whitespaces) : boxed.rest
-                return [said] + addOption(rest, destructive: destructive || danger, line: line)
+                return [said] + addOption(boxed.rest, line: line)
             }
             let tasked = resolvedKind == .card || resolvedKind == .board
             if let box = boxed ?? (tasked ? (state: AnvilDocument.Task.State.todo, glyph: " ", rest: text) : nil) {
@@ -597,19 +591,26 @@ public enum AnvilParser {
                 )
                 // The value is the REF, never the box glyph.
                 options.append(
-                    AnvilOption(id: ref, title: label, subtitle: meta, side: nil, destructive: destructive)
+                    AnvilOption(id: ref, title: label, subtitle: meta, side: nil)
                 )
                 return warnings
             }
 
-            return addOption(text, destructive: destructive, line: line)
+            return addOption(text, line: line)
         }
 
         /// `- value | Label | hint | img= swatch= font= sample=`, the row
         /// everywhere a `-` is not a task, a datum or a flow row.
-        private func addOption(_ text: String, destructive: Bool, line: Int) -> [AnvilWarning] {
+        private func addOption(_ text: String, line: Int) -> [AnvilWarning] {
             let all = AnvilParser.cells(text)
-            guard let value = all.cell(0) else { return [AnvilWarning("option row with no value", line: line)] }
+            // SPEC 4.1: `- !value` is a destructive row. The `!` is read off
+            // the value cell, after the box test, as the reference reads it:
+            // `- ![x] a` is the destructive value `[x] a`, never a boxed row,
+            // and a task, datum or flow row has no `!` form at all.
+            var value = all.cell(0) ?? ""
+            let destructive = value.hasPrefix("!")
+            if destructive { value = String(value.dropFirst()).trimmingCharacters(in: .whitespaces) }
+            guard !value.isEmpty else { return [AnvilWarning("option row with no value", line: line)] }
             if isRepeat(value, line: line) { return [] }
 
             // `- value | Label | hint | img= swatch= font= sample=`. The

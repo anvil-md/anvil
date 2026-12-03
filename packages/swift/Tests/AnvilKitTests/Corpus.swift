@@ -82,6 +82,8 @@ enum Corpus {
         var subtext: String?
         var optionValues: [String]?
         var optionLabels: [String]?
+        /// SPEC 4.1: whether each row is destructive (`!value`), in row order.
+        var optionDanger: [Bool]?
         /// SPEC 4.1.1. `""` means nothing is marked; absent means not asserted.
         var recommended: String?
         /// SPEC 4.1.3. `[]` means nothing arrives checked; absent means not asserted.

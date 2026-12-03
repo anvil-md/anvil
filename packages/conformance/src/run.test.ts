@@ -72,6 +72,7 @@ function checkBlock(actual: AnvilBlock, want: BlockExpectation, where: string): 
 
   if (want.optionValues) expect(actual.options.map(o => o.value), at('option values')).toEqual(want.optionValues)
   if (want.optionLabels) expect(actual.options.map(o => o.label), at('option labels')).toEqual(want.optionLabels)
+  if (want.optionDanger) expect(actual.options.map(o => o.danger === true), at('option danger')).toEqual(want.optionDanger)
   if (want.recommended !== undefined) expect(recommended(actual) ?? '', at('recommended')).toBe(want.recommended)
   if (want.defaults) expect(defaulted(actual), at('defaults')).toEqual(want.defaults)
 
@@ -240,6 +241,8 @@ describe('conformance corpus', () => {
     const pick = parseAnvil('@choice id=p recommend=b\n- a | A\n- b | B').blocks[0] as AnvilBlock
     expect(() => checkBlock(pick, { recommended: 'b' }, 'self')).not.toThrow()
     expect(() => checkBlock(pick, { recommended: '' }, 'self')).toThrow()
+    expect(() => checkBlock(pick, { optionDanger: [false, false] }, 'self')).not.toThrow()
+    expect(() => checkBlock(pick, { optionDanger: [true, false] }, 'self')).toThrow()
 
     const preset = parseAnvil('@choice id=p select=many default=b\n- a | A\n- b | B').blocks[0] as AnvilBlock
     expect(() => checkBlock(preset, { defaults: ['b'] }, 'self')).not.toThrow()

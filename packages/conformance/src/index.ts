@@ -22,6 +22,8 @@ export interface BlockExpectation {
   subtext?: string
   optionValues?: string[]
   optionLabels?: string[]
+  /** Whether each row is destructive, its value written `!value` (§4.1), in row order. */
+  optionDanger?: boolean[]
   /**
    * The row `recommend=` marks (§4.1.1). `""` means NOTHING is marked -- an
    * empty string rather than `null` because a null and an absent key decode

@@ -26,7 +26,7 @@
       "spec": "4.1",
       "title": "a ! prefix marks one row destructive without touching the value",
       "source": "@choice id=c\n? Q\n- !wipe | Start over",
-      "expect": { "blocks": [{ "kind": "choice", "optionValues": ["wipe"] }], "warnings": [] }
+      "expect": { "blocks": [{ "kind": "choice", "optionValues": ["wipe"], "optionDanger": [true] }], "warnings": [] }
     },
     {
       "id": "choice-row-value-twice",
@@ -2205,6 +2205,46 @@
           "field \"b\": min=\"x\" is not a number; not checked",
           "more than one field is named \"a\"; only the first is drawn"
         ]
+      }
+    },
+    {
+      "id": "bang-before-a-box-on-a-choice-is-part-of-the-value",
+      "spec": "4.1",
+      "title": "the ! is read off an option's value, after the box test: `![x] a` is the destructive value `[x] a`, and only a box that leads the row is ignored and said",
+      "source": "@choice id=c\n? Q\n- ![x] a | A\n- [x] !b | B\n- ![?] c | C",
+      "expect": {
+        "blocks": [{ "kind": "choice", "optionValues": ["[x] a", "b", "[?] c"], "optionDanger": [true, true, true] }],
+        "warnings": ["[x] state ignored: only @card and @board have task rows"]
+      }
+    },
+    {
+      "id": "bang-before-a-box-on-a-card-is-no-box",
+      "spec": "4.12",
+      "title": "a task row's box must lead it: `- ![x] a` has no box, so it is a todo whose ref is `![x] a`, and that is said",
+      "source": "@card id=c\n- ![x] a\n- [x] b",
+      "expect": {
+        "blocks": [{ "kind": "card", "taskStates": ["todo", "done"], "taskRefs": ["![x] a", "b"] }],
+        "warnings": ["task row with no [ ] state, using todo"]
+      }
+    },
+    {
+      "id": "bang-on-a-chart-row-is-part-of-the-label",
+      "spec": "4.16",
+      "title": "a chart row has no destructive form, so a leading ! stays in its label",
+      "source": "@chart id=c\n- !Rev | 5\n- Cost | 3",
+      "expect": {
+        "blocks": [{ "kind": "chart", "dataLabels": ["!Rev", "Cost"], "dataValues": [5, 3] }],
+        "warnings": []
+      }
+    },
+    {
+      "id": "bang-on-a-flow-row-is-part-of-the-node",
+      "spec": "4.17",
+      "title": "a flow row has no destructive form, so a leading ! stays in the node it names",
+      "source": "@flow id=f\n- !b -> c",
+      "expect": {
+        "blocks": [{ "kind": "flow", "edges": ["!b>c"] }],
+        "warnings": []
       }
     }
   ]
