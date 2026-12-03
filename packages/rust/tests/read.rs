@@ -98,9 +98,11 @@ fn what_is_not_the_stamp_shape_is_not_read() {
         // not a stamp tag at all
         "<stamps block=\"a\" kind=\"choice\">\n</stamps>",
         "<stamp>\n</stamp>",
-        // block= or kind= missing
+        // block= or kind= missing or empty
         "<stamp block=\"a\">\n</stamp>",
         "<stamp kind=\"choice\">\n</stamp>",
+        "<stamp block=\"\" kind=\"choice\">\n</stamp>",
+        "<stamp block=\"a\" kind=\"\">\n</stamp>",
         // a quote style, a gap or a value the stamp never writes
         "<stamp block='a' kind=\"choice\">\n</stamp>",
         "<stamp block=a kind=\"choice\">\n</stamp>",

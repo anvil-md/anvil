@@ -53,15 +53,10 @@ pub enum Refusal {
         /// The function the rows were offered by.
         function: String,
     },
-    /// A value that was not among the rows offered.
+    /// A value that was not among the rows offered. A value holding a `,`
+    /// never is, even in a host's offered rows (§4.1): a stamp's `values=`
+    /// is a comma list, and it would read back as two picks.
     NotOffered {
-        /// The value.
-        value: String,
-    },
-    /// A row whose value holds a `,`: a stamp's `values=` is a comma list,
-    /// so the record could not say which rows were picked. The parse warns
-    /// about such a row; it is drawn and never picked.
-    Comma {
         /// The value.
         value: String,
     },
@@ -123,10 +118,6 @@ impl fmt::Display for Refusal {
                 write!(f, "\"{function}\" is not this block's query=")
             }
             Self::NotOffered { value } => write!(f, "\"{value}\" was not one of the rows offered"),
-            Self::Comma { value } => write!(
-                f,
-                "\"{value}\" holds a comma, which a stamp's values= cannot carry"
-            ),
             Self::NotOne => f.write_str("select=one takes exactly one row"),
             Self::TooFew { min } => write!(f, "at least {min} rows must be picked"),
             Self::TooMany { max } => write!(f, "at most {max} rows can be picked"),
@@ -152,7 +143,7 @@ impl Refusal {
             }
             Self::NotQueried { .. } => RefusalCode::NotQueried,
             Self::PickedTwice => RefusalCode::PickedTwice,
-            Self::NotOffered { .. } | Self::Comma { .. } => RefusalCode::NotOffered,
+            Self::NotOffered { .. } => RefusalCode::NotOffered,
             Self::NotOne => RefusalCode::WrongCount,
             Self::TooFew { .. } | Self::TooMany { .. } => RefusalCode::OutOfRange,
             Self::NotAField { .. } => RefusalCode::NotAField,
@@ -179,7 +170,7 @@ pub enum RefusalCode {
     NotQueried,
     /// `pickedTwice`: one value picked twice.
     PickedTwice,
-    /// `notOffered`: a value that was not a row offered, or one no stamp can carry.
+    /// `notOffered`: a value that was not a row offered; one holding a `,` never is.
     NotOffered,
     /// `wrongCount`: no row, or several, on a select=one block.
     WrongCount,

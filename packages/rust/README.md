@@ -40,13 +40,13 @@ cargo test --test corpus -- --nocapture
 
 | What the corpus checks | Passed |
 |---|---|
-| Totality: no panic on any prefix of any source, partial and complete | 209 / 209 |
-| Block model: every `blocks` key | 127 / 127 |
+| Totality: no panic on any prefix of any source, partial and complete | 227 / 227 |
+| Block model: every `blocks` key | 142 / 142 |
 | Layout: `tree`, `topLevelKinds`, `maxDepth` | 9 / 9 |
-| Clean parse: `warnings` exactly | 67 / 67 |
+| Clean parse: `warnings` exactly | 82 / 82 |
 | Required warnings: `warningsContain` | 53 / 53 |
 | Derived ids: `sameDerivedIdAs` | 1 / 1 |
-| Stamps: `stamp`, byte for byte, or the refusal's §6.5 code | 41 / 41 |
+| Stamps: `stamp`, byte for byte, or the refusal's §6.5 code | 44 / 44 |
 | HTML: `htmlContains`, `htmlExcludes`, `htmlCount` | not run (55 cases) |
 
 Every key the reference runner reads is asserted, the task, progress, flow
@@ -88,10 +88,10 @@ reference's `parse.test.ts`, every prefix of each, and seeded mutations that
 splice in the characters JavaScript and Rust read differently (U+2028,
 U+FEFF, U+0085, the Kelvin sign, an astral emoji, a lone `\r`).
 
-The default run compares 24,504 sources. A deeper run
-(`ANVIL_DIFF_MUTANTS=1000 ANVIL_DIFF_SEED=987654321`) compared 348,536, 631 of
-which differ only by the two rules under "Ahead of the reference" below,
-which it undoes; nothing else differs.
+The default run compares 25,892 sources. A deeper run
+(`ANVIL_DIFF_MUTANTS=1000 ANVIL_DIFF_SEED=987654321`) compared 367,492, 193 of
+which differ only by the attribute escaping under "Ahead of the reference"
+below, which it undoes; nothing else differs.
 
 ### Where this crate is deliberately not the reference
 
@@ -107,19 +107,12 @@ them.
 
 ### Ahead of the reference
 
-Two rules this crate has that SPEC, the reference and the corpus have not
-written down yet. Both may change with them.
-
-1. A line break or a tab in a stamp's attribute value is written `&#10;`,
-   `&#13;` or `&#9;`. Written raw, an XML reader folds it into a space and
-   the record reads back as something nobody wrote. Text content keeps its
-   line breaks. `read_stamps` undoes exactly this escaping.
-2. A @choice or @gallery row whose value holds a `,` is drawn, warned about
-   (`"a,b" holds a comma, which a stamp's values= cannot carry; the row is
-   drawn and cannot be picked`), and refused for picking
-   (`Refusal::Comma`, code `notOffered`), written and live rows alike, on
-   select=one and select=many: `values="a,b,c"` could not say which rows were
-   picked.
+One rule this crate has that SPEC, the reference and the corpus have not
+written down yet, and which may change with them: a line break or a tab in a
+stamp's attribute value is written `&#10;`, `&#13;` or `&#9;`. Written raw,
+an XML reader folds it into a space and the record reads back as something
+nobody wrote. Text content keeps its line breaks. `read_stamps` undoes
+exactly this escaping.
 
 The model also says some things in Rust's terms rather than JavaScript's: a
 block with no id (a layout container, a stray `@end`) has `id: None` rather

@@ -129,7 +129,7 @@ fn the_rust_parser_answers_what_the_reference_answers() {
         let Some(path) = first_difference(&got, want, String::new()) else {
             continue;
         };
-        as_the_reference_writes_it(&mut got, want);
+        as_the_reference_writes_it(&mut got);
         if first_difference(&got, want, String::new()).is_none() {
             known += 1;
             continue;
@@ -140,24 +140,20 @@ fn the_rust_parser_answers_what_the_reference_answers() {
         }
     }
     println!(
-        "{} sources: {differ} differ from the reference, {known} only by the two rules it has not landed yet",
+        "{} sources: {differ} differ from the reference, {known} only by the attribute escaping it has not landed yet",
         inputs.len()
     );
     assert_eq!(differ, 0);
 }
 
-/// The two rules this crate has and the reference has not landed yet,
-/// undone so that nothing else hides behind them (README, "Where this crate
-/// is not the reference yet"):
-///
-/// 1. A line break or tab in a stamp's attribute value is written `&#10;`,
-///    `&#13;`, `&#9;`; the reference writes it raw.
-/// 2. A pick row whose value holds a `,` is warned about and refused for
-///    picking (`notOffered`); the reference stamps it.
-fn as_the_reference_writes_it(got: &mut Value, want: &Value) {
-    match (got, want) {
-        (Value::Object(got), Value::Object(want)) => {
-            if let Some(Value::Array(stamps)) = got.get_mut("stamps") {
+/// The one rule this crate has and the reference has not landed yet, undone
+/// so that nothing else hides behind it (README, "Ahead of the reference"):
+/// a line break or tab in a stamp's attribute value is written `&#10;`,
+/// `&#13;`, `&#9;`, where the reference writes it raw.
+fn as_the_reference_writes_it(v: &mut Value) {
+    match v {
+        Value::Object(map) => {
+            if let Some(Value::Array(stamps)) = map.get_mut("stamps") {
                 for stamp in stamps.iter_mut() {
                     if let Some(xml) = stamp.as_str() {
                         let raw = xml
@@ -168,51 +164,10 @@ fn as_the_reference_writes_it(got: &mut Value, want: &Value) {
                     }
                 }
             }
-            undo_the_comma_rule(got, want);
-            for (key, value) in got.iter_mut() {
-                if let Some(theirs) = want.get(key) {
-                    as_the_reference_writes_it(value, theirs);
-                }
-            }
+            map.values_mut().for_each(as_the_reference_writes_it);
         }
-        (Value::Array(got), Value::Array(want)) => {
-            for (value, theirs) in got.iter_mut().zip(want) {
-                as_the_reference_writes_it(value, theirs);
-            }
-        }
+        Value::Array(items) => items.iter_mut().for_each(as_the_reference_writes_it),
         _ => {}
-    }
-}
-
-/// Divergence 2 on one recorded block: its comma warnings dropped, and each
-/// of record.ts's first two picks (the first row, the first two) that named
-/// a comma value and was refused taken as the reference stamped it.
-fn undo_the_comma_rule(
-    got: &mut serde_json::Map<String, Value>,
-    want: &serde_json::Map<String, Value>,
-) {
-    const SAID: &str = "holds a comma, which a stamp's values= cannot carry; the row is drawn and cannot be picked";
-    let values: Vec<String> = (got
-        .get("options")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten())
-    .filter_map(|o| o["value"].as_str().map(str::to_owned))
-    .collect();
-    if !values.iter().any(|v| v.contains(',')) {
-        return;
-    }
-    if let Some(Value::Array(warnings)) = got.get_mut("warnings") {
-        warnings.retain(|w| !w.as_str().is_some_and(|w| w.ends_with(SAID)));
-    }
-    let comma = |n: usize| values.iter().take(n).any(|v| v.contains(','));
-    let theirs = want.get("stamps").and_then(Value::as_array);
-    if let (Some(Value::Array(stamps)), Some(theirs)) = (got.get_mut("stamps"), theirs) {
-        for (i, picked) in [(0, 1), (1, 2)] {
-            if comma(picked) && stamps[i] == "refused: notOffered" {
-                stamps[i] = theirs[i].clone();
-            }
-        }
     }
 }
 

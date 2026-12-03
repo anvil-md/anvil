@@ -1,9 +1,11 @@
 //! A block's last step: its id, and the checks that need every row.
 
+use std::collections::HashSet;
+
 use crate::first::{Said, keep_first};
 use crate::flow::Spill;
 use crate::model::{Block, BlockId, Kind};
-use crate::row::OptionRow;
+use crate::row::pickable_value;
 use crate::{a11y, chart, flow, js, live, pick, task};
 
 /// Past this many rows a human stops scanning a list.
@@ -15,6 +17,9 @@ pub(super) fn finish(mut block: Block, body: &[&str], spill: &Spill) -> Block {
     // Only where the rows are drawn: a warning about a repeat nobody sees is
     // noise, and "only the first is drawn" over rows none of which is drawn is
     // false. Elsewhere they are said once, in `problems`.
+    if block.kind.picks() {
+        drop_unpickable(&mut block);
+    }
     let repeats = match block.kind {
         Kind::Input => keep_first(&mut block.fields, |f| &f.name, Said::Field),
         Kind::Scale => keep_first(&mut block.dials, |d| &d.name, Said::Dial),
@@ -22,10 +27,6 @@ pub(super) fn finish(mut block: Block, body: &[&str], spill: &Spill) -> Block {
         _ => Vec::new(),
     };
     block.warnings.extend(repeats);
-    if block.kind.picks() {
-        let unpickable = block.options.iter().filter_map(OptionRow::unpickable);
-        block.warnings.extend(unpickable);
-    }
     // `subject=` is the `?` line's alias on a @message; the `?` line wins.
     if block.kind == Kind::Message
         && block.prompt.is_empty()
@@ -45,6 +46,25 @@ pub(super) fn finish(mut block: Block, body: &[&str], spill: &Spill) -> Block {
     let warnings = problems(&block);
     block.warnings.extend(warnings);
     block
+}
+
+/// Drops every row a stamp could not name (§4.1), each value said once.
+/// Before the repeat check: "only the first is drawn" over a row none of
+/// whose copies is drawn would be false.
+fn drop_unpickable(block: &mut Block) {
+    let mut said = HashSet::new();
+    let mut warnings = Vec::new();
+    block.options.retain(|o| {
+        let keep = pickable_value(&o.value);
+        if !keep && said.insert(o.value.clone()) {
+            warnings.push(format!(
+                "option \"{}\" is not drawn: a comma in a value reads as two picks",
+                o.value
+            ));
+        }
+        keep
+    });
+    block.warnings.extend(warnings);
 }
 
 /// Everything wrong across the block's rows and attributes.

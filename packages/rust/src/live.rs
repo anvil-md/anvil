@@ -13,7 +13,7 @@ use crate::first::{Said, keep_first};
 use crate::header::{self, Pair};
 use crate::js;
 use crate::model::Block;
-use crate::row::OptionRow;
+use crate::row::{OptionRow, pickable_value};
 
 /// No live block takes more arguments than a sentence can explain.
 const MAX_LIVE_ARGS: usize = 12;
@@ -84,8 +84,9 @@ pub struct LiveRows {
 
 impl LiveRows {
     /// Reads a function's result. It is data from outside the transcript, so
-    /// it is read field by field: a row with no `value` is skipped, a value of
-    /// the wrong type is ignored, a whole number is taken as its digits, and
+    /// it is read field by field: a row with no `value` is skipped, and so is
+    /// one whose value holds a comma (§4.1), a value of the wrong type is
+    /// ignored, a whole number is taken as its digits, and
     /// of the rows that answer to one value only the first is kept, because a
     /// stamp names a row by its value.
     ///
@@ -129,10 +130,15 @@ impl LiveRows {
                 warnings.push("a row with no value was skipped".to_owned());
                 continue;
             };
+            if !pickable_value(&value) {
+                warnings.push(format!(
+                    "a row valued \"{value}\" was skipped: a comma in a value reads as two picks"
+                ));
+                continue;
+            }
             options.push(option_row(record, value));
         }
         warnings.extend(keep_first(&mut options, |o| &o.value, Said::Row));
-        warnings.extend(options.iter().filter_map(OptionRow::unpickable));
         if options.len() > LIVE_ROW_WARN {
             warnings.push(format!(
                 "{} live rows is past the point a human scans; all are shown",

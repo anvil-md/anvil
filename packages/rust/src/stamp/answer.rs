@@ -6,7 +6,7 @@ use super::child::{ACCEPTED, dial_child, field_child, list, offered_child, verdi
 use super::{Answer, Child, Offered, Pairs, Refusal, Stamp, StampOptions};
 use crate::first::first_of_each;
 use crate::model::{Block, Kind, count};
-use crate::row::{FieldType, OptionRow};
+use crate::row::{FieldType, OptionRow, pickable_value};
 
 /// What a kind of answer writes: the payload attributes, the children, and
 /// the default sentence.
@@ -38,8 +38,8 @@ impl Block {
     ///
     /// A [`Refusal`] when the block came from a still-streaming fence, has no
     /// id, the answer is not the block's kind of answer, it holds a value the
-    /// block could not have produced or a row value with a `,` in it, which no
-    /// stamp can carry, or the options offer rows from a function the
+    /// block could not have produced (a value holding a `,` among them, which
+    /// no stamp can carry), or the options offer rows from a function the
     /// block's `query=` does not call. [`Refusal::code`] is the stable reason.
     pub fn stamp(&self, answer: &Answer, options: &StampOptions) -> Result<Stamp, Refusal> {
         if self.is_streaming() {
@@ -137,17 +137,15 @@ impl Block {
         if chosen.len() != values.len() {
             return Err(Refusal::PickedTwice);
         }
-        for value in values {
-            if !shown.contains(value.as_str()) {
-                return Err(Refusal::NotOffered {
-                    value: value.clone(),
-                });
-            }
-            if value.contains(',') {
-                return Err(Refusal::Comma {
-                    value: value.clone(),
-                });
-            }
+        // §4.1: a value holding a comma is offered for nothing, even by a
+        // host whose rows hold one: values="a,b" for one row reads as two.
+        let unknown = values
+            .iter()
+            .find(|v| !pickable_value(v) || !shown.contains(v.as_str()));
+        if let Some(value) = unknown {
+            return Err(Refusal::NotOffered {
+                value: value.clone(),
+            });
         }
         let picked: Vec<&OptionRow> = rows
             .iter()

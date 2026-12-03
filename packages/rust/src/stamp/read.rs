@@ -8,7 +8,7 @@ use std::collections::HashSet;
 /// the courtesy.
 ///
 /// A tag is read only when it is the shape the stamp writes: double-quoted
-/// attributes, `block=` and `kind=` among them, each named once; child
+/// attributes, a non-empty `block=` and `kind=` among them, each named once; child
 /// elements, each self-closing or closed by its own name; then the body; then
 /// `</stamp>`. Anything else is not a stamp and is skipped, so a label that
 /// tried to close the tag and forge a second `by=` makes the tag unreadable
@@ -197,7 +197,8 @@ impl<'t> Reader<'t> {
     /// A stamp after its `<stamp`: attributes, children, body, `</stamp>`.
     fn stamp(&mut self) -> Option<StampTag> {
         let (attrs, closed) = self.attrs()?;
-        if closed || find(&attrs, "block").is_none() || find(&attrs, "kind").is_none() {
+        let named = |key| find(&attrs, key).is_some_and(|v| !v.is_empty());
+        if closed || !named("block") || !named("kind") {
             return None;
         }
         let mut children = Vec::new();

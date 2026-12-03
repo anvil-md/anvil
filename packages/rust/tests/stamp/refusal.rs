@@ -252,34 +252,20 @@ fn every_refusal_carries_its_section_6_5_code() {
 }
 
 #[test]
-fn a_row_whose_value_holds_a_comma_is_drawn_and_never_picked() {
-    let fence = "@choice id=c select=many\n- a,b | A and B\n- c | C";
-    let doc = parse(fence, Fence::Complete);
-    let rows = &doc.blocks[0];
-    assert_eq!(rows.options.len(), 2);
-    assert_eq!(rows.warnings.len(), 1);
+fn a_value_holding_a_comma_is_never_picked_even_when_a_host_offers_it() {
     // values="a,b,c" could not say whether two rows were picked or three.
-    let refusal = refused(fence, &pick(&["a,b", "c"]), &none());
+    let read = live(&[&[("value", s("x,y"))], &[("value", s("z"))]]);
+    assert_eq!(read.len(), 1);
+    // A host that built its own rows still cannot get one picked.
+    let mut forged = read;
+    forged[0].value = "x,y".to_owned();
+    let options = StampOptions::new().offered("calendar.free", forged);
+    let refusal = refused(SLOT, &pick(&["x,y"]), &options);
     assert_eq!(
         refusal,
-        Refusal::Comma {
-            value: "a,b".to_owned()
+        Refusal::NotOffered {
+            value: "x,y".to_owned()
         }
     );
     assert_eq!(refusal.code(), RefusalCode::NotOffered);
-    assert!(rows.stamp(&pick(&["c"]), &none()).is_ok());
-    // A single select refuses it too: one rule for every pick.
-    let one = "@choice id=c\n- a,b | A and B\n- c | C";
-    assert_eq!(
-        refused(one, &pick(&["a,b"]), &none()).code(),
-        RefusalCode::NotOffered
-    );
-    // And so does a live row: the same warning where it is read.
-    let read = live(&[&[("value", s("x,y"))], &[("value", s("z"))]]);
-    assert_eq!(read.len(), 2);
-    let options = StampOptions::new().offered("calendar.free", read);
-    assert_eq!(
-        refused(SLOT, &pick(&["x,y"]), &options).code(),
-        RefusalCode::NotOffered
-    );
 }

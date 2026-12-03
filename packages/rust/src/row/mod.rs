@@ -8,6 +8,14 @@ use crate::check::Checks;
 
 /// A `-` row on a @choice or @gallery: one thing a human can pick.
 ///
+/// Whether a stamp can name a row by this value (§4.1). A stamp lists picks
+/// with commas (`values="a,b"`), so a value holding one reads back as two
+/// rows: such a row is never drawn, never taken from a function, and never
+/// picked.
+pub(crate) fn pickable_value(value: &str) -> bool {
+    !value.contains(',')
+}
+
 /// `- [!]value | Label | hint | img=… | swatch=… | font=… | sample=… | alt=…`.
 /// The trailing `key=value` cells are unordered (§3.2). An empty one reads
 /// as absent.
@@ -48,18 +56,6 @@ impl OptionRow {
             sample: None,
             alt: None,
         }
-    }
-
-    /// What is wrong with picking this row, if anything: a value holding a
-    /// `,` cannot ride in a stamp's comma-separated `values=`, so the row is
-    /// drawn and the stamp refuses it ([`Refusal::Comma`](crate::Refusal::Comma)).
-    pub(crate) fn unpickable(&self) -> Option<String> {
-        self.value.contains(',').then(|| {
-            format!(
-                "\"{}\" holds a comma, which a stamp's values= cannot carry; the row is drawn and cannot be picked",
-                self.value
-            )
-        })
     }
 
     /// The row's accessible name: its `alt=`, else its label (§9.13).
