@@ -445,15 +445,30 @@ export function parseMeta(rest: string, block: AnvilBlock): void {
   if (row.length) block.meta.push(row)
 }
 
-/** `% name | leftPole | rightPole | default` */
+/**
+ * A whole number as §11 reads one: an optional sign and ASCII digits, nothing
+ * else. parseInt read `2.5` as 2 and `4px` as 4, a number nobody wrote.
+ */
+export function wholeNumber(raw: string): number | null {
+  return /^[+-]?\d+$/.test(raw) ? Number.parseInt(raw, 10) : null
+}
+
+/**
+ * `% name | leftPole | rightPole | default`. No default is the middle notch.
+ * A default outside 1..steps would put the knob off its track: it is clamped
+ * to the nearer end, and one that is not a whole number is the middle notch,
+ * both said (§11).
+ */
 export function parseDial(rest: string, block: AnvilBlock, steps: number): void {
   const [name = '', left = '', right = '', def = ''] = cells(rest)
   if (!name) {
     block.warnings.push('scale row with no name')
     return
   }
-  const parsed = Number.parseInt(def, 10)
-  const fallback = Math.ceil(steps / 2)
-  const value = Math.min(steps, Math.max(1, Number.isFinite(parsed) ? parsed : fallback))
+  const middle = Math.ceil(steps / 2)
+  const n = def ? wholeNumber(def) : middle
+  const value = n === null ? middle : Math.min(steps, Math.max(1, n))
+  if (n === null) block.warnings.push(`dial "${name}" default "${def}" is not a whole number, using ${value}`)
+  else if (n !== value) block.warnings.push(`dial "${name}" default ${def} is out of range 1..${steps}, using ${value}`)
   block.dials.push({ name, left: left || 'Less', right: right || 'More', value })
 }

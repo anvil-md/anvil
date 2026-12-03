@@ -356,6 +356,8 @@ public enum AnvilParser {
         let resolvedKind: AnvilKind?
         let headerLine: Int
         var attributes: [String: String] = [:]
+        /// The notch count, resolved from `steps=` once (SPEC 11).
+        private(set) var steps = 5
         var prompt: [String] = []
         var subtext: String?
         var prose: [String] = []
@@ -404,6 +406,21 @@ public enum AnvilParser {
                     value = String(value.dropFirst().dropLast())
                 }
                 attributes[key] = value
+            }
+
+            // SPEC 11: `steps=` resolves once, here, and is written back, so
+            // the dials, the stamp and any renderer hold to one number. A
+            // whole number outside 2...11 is clamped to the nearer end;
+            // anything else is 5. Both are said.
+            if let raw = attributes["steps"] {
+                let authored = AnvilParser.wholeNumber(raw)
+                steps = authored.map { min(max($0, 2), 11) } ?? 5
+                if authored == nil {
+                    headerWarnings.append(AnvilWarning("steps=\"\(raw)\" is not a whole number, using \(steps)", line: line))
+                } else if authored != steps {
+                    headerWarnings.append(AnvilWarning("steps=\"\(raw)\" is out of range 2..11, using \(steps)", line: line))
+                }
+                attributes["steps"] = String(steps)
             }
 
             // SPEC 4.14: layout has no identity, because layout cannot be
@@ -671,18 +688,27 @@ public enum AnvilParser {
             // `Less` / `More` rather than a row dropped without a word.
             guard let name = cells.cell(0) else { return [AnvilWarning("scale row with no name", line: line)] }
 
-            // SPEC 4.8: the knob stays on its track. A default outside
-            // 1...steps would place the handle off the rail, so it is clamped
-            // and reported rather than drawn at 300%.
-            let steps = Int(attributes["steps"] ?? "") ?? 5
-            let authored = cells.cell(3).flatMap { Int($0) }
+            // SPEC 4.8, 11: the knob stays on its track. No default is the
+            // middle notch. A default outside 1...steps is clamped to the
+            // nearer end, and one that is not a whole number is the middle
+            // notch, both said. Held to the RESOLVED steps: against the raw
+            // `steps=20` a default of 15 passed while the stamp said 11.
+            let middle = (steps + 1) / 2
             var warnings: [AnvilWarning] = []
-            var value = authored
-            if let authored, authored < 1 || authored > steps {
-                warnings.append(
-                    AnvilWarning("scale default \(authored) is out of range 1...\(steps)", line: line)
-                )
-                value = min(max(authored, 1), steps)
+            var value = middle
+            if let raw = cells.cell(3) {
+                if let authored = AnvilParser.wholeNumber(raw) {
+                    value = min(max(authored, 1), steps)
+                    if authored != value {
+                        warnings.append(AnvilWarning(
+                            "dial \"\(name)\" default \(raw) is out of range 1..\(steps), using \(value)", line: line
+                        ))
+                    }
+                } else {
+                    warnings.append(AnvilWarning(
+                        "dial \"\(name)\" default \"\(raw)\" is not a whole number, using \(value)", line: line
+                    ))
+                }
             }
             // A stamp names a dial by its name: a second `x` was drawn and
             // stamped too, with the first one's setting lost.
@@ -979,6 +1005,16 @@ public enum AnvilParser {
         let rest = String(afterBracket[afterBracket.index(after: close)...])
             .trimmingCharacters(in: .whitespaces)
         return (AnvilDocument.Task.State(box: inside.first ?? " "), rest)
+    }
+
+    /// A whole number as SPEC 11 reads one, the reference's `wholeNumber`: an
+    /// optional sign and ASCII digits, nothing else. Past Int's range it
+    /// saturates, so a huge one still clamps rather than reading as no number.
+    static func wholeNumber(_ raw: String) -> Int? {
+        let signed = raw.hasPrefix("-") || raw.hasPrefix("+")
+        let digits = signed ? raw.dropFirst() : Substring(raw)
+        guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        return Int(raw) ?? (raw.hasPrefix("-") ? Int.min : Int.max)
     }
 
     /// Splits a header on whitespace, keeping `key="quoted value"` together.

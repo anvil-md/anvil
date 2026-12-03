@@ -471,7 +471,10 @@ SSRF egress rules as any other server-side fetch.
 ```
 
 `% name | leftPole | rightPole | default`. `steps` (default 5, range 2-11) is the
-notch count; the stamp reports both the notch and a normalised `0..1`.
+notch count; the stamp reports both the notch and a normalised `0..1`. `default`
+is a whole number from 1 to `steps`; without one a dial starts at the middle
+notch, `ceil(steps / 2)`. A whole number out of range is clamped and anything
+else falls back, both with a warning (§11).
 
 The poles are what the human reads; `name` is the machine key. Reads well when
 poles differ, ambiguously when they repeat.

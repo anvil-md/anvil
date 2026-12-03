@@ -69,6 +69,10 @@ enum Corpus {
         var fieldTypes: [String]?
         /// SPEC 4.8, 11: dial names in row order, one dial per name.
         var dialNames: [String]?
+        /// SPEC 4.8, 11: dial defaults after clamping, a notch from 1 to steps.
+        var dialValues: [Int]?
+        /// SPEC 4.8, 11: the notch count after `steps=` is resolved.
+        var steps: Int?
         /// SPEC 4.3.1: `check` run on a value. `reason` only when given.
         var verdicts: [Verdict]?
         /// SPEC 4.1.2: the function `query=` names. `""` means it calls nothing.

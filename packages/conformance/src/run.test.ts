@@ -16,6 +16,7 @@ import {
   type AnvilBlock,
   type AnvilDoc,
   type AnvilField,
+  attrNumber,
   blockA11y,
   checkField,
   optionAlt,
@@ -128,6 +129,8 @@ function checkBlock(actual: AnvilBlock, want: BlockExpectation, where: string): 
   if (want.optionAlts) expect(actual.options.map(optionAlt), at('option alts')).toEqual(want.optionAlts)
   if (want.fieldTypes) expect(actual.fields.map(f => String(f.type)), at('field types')).toEqual(want.fieldTypes)
   if (want.dialNames) expect(actual.dials.map(d => d.name), at('dial names')).toEqual(want.dialNames)
+  if (want.dialValues) expect(actual.dials.map(d => d.value), at('dial values')).toEqual(want.dialValues)
+  if (want.steps !== undefined) expect(attrNumber(actual, 'steps', 5), at('steps')).toBe(want.steps)
   for (const v of want.verdicts ?? []) {
     const field = actual.fields.find(f => f.name === v.field)
     expect(field, at(`field ${v.field}`)).toBeDefined()

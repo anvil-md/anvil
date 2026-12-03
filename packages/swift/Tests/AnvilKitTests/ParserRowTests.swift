@@ -24,6 +24,34 @@ struct ParserRowTests {
         }
     }
 
+    /// SPEC 11: AnvilKit clamped `steps=` only when stamping, so a dial was
+    /// held to 1...20 while its stamp said 11 steps, and nothing was said.
+    @Test("SPEC 11: steps= resolves once, clamped and said, and the dials are held to it")
+    func stepsResolveOnce() throws {
+        let cases: [(String, String?, [String])] = [
+            ("steps=20", "11", ["steps=\"20\" is out of range 2..11, using 11"]),
+            ("steps=1", "2", ["steps=\"1\" is out of range 2..11, using 2"]),
+            ("steps=0", "2", ["steps=\"0\" is out of range 2..11, using 2"]),
+            ("steps=lots", "5", ["steps=\"lots\" is not a whole number, using 5"]),
+            ("steps", "5", ["steps=\"true\" is not a whole number, using 5"]),
+            ("steps=7", "7", []),
+            ("", nil, []),
+        ]
+        for (header, steps, said) in cases {
+            let document = AnvilParser.parse("@scale id=s \(header)\n% a | Lo | Hi | 2")
+            let block = try #require(document.blocks.first)
+            #expect(block.attributes["steps"] == steps, "\(header)")
+            #expect(document.warnings.map(\.message).filter { $0.hasPrefix("steps") } == said, "\(header)")
+        }
+        let document = AnvilParser.parse("@scale id=t steps=5\n% a | Lo | Hi | 99\n% b | Lo | Hi | -4\n% c | Lo | Hi | 3.5\n% d | Lo | Hi\n% e | Lo | Hi | 4")
+        #expect(try #require(document.blocks.first).scales.map(\.value) == [5, 1, 3, 3, 4])
+        #expect(document.warnings.map(\.message).filter { $0.hasPrefix("dial") } == [
+            "dial \"a\" default 99 is out of range 1..5, using 5",
+            "dial \"b\" default -4 is out of range 1..5, using 1",
+            "dial \"c\" default \"3.5\" is not a whole number, using 3",
+        ])
+    }
+
     /// SPEC 4.12: AnvilKit read a card row with no box as an option no card
     /// draws, and the repeat check then dropped the second `- a` row too.
     @Test("SPEC 4.12: a card or board row with no box is a todo task, said once per row")

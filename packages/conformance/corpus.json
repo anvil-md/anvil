@@ -839,6 +839,66 @@
       "expect": { "warningsContain": ["out of range"], "htmlExcludes": ["left:300.0%"] }
     },
     {
+      "id": "scale-steps-above-range-clamps",
+      "spec": "11",
+      "title": "a whole steps= above 11 is 11, said, and the dials are held to it",
+      "source": "@scale id=s steps=20\n% a | Lo | Hi | 15",
+      "expect": {
+        "blocks": [{ "kind": "scale", "steps": 11, "dialValues": [11] }],
+        "warningsContain": ["steps=\"20\" is out of range 2..11, using 11", "dial \"a\" default 15 is out of range 1..11, using 11"]
+      }
+    },
+    {
+      "id": "scale-steps-below-range-clamps",
+      "spec": "11",
+      "title": "a whole steps= below 2 is 2, said",
+      "source": "@scale id=s steps=-3\n% a | Lo | Hi | 2",
+      "expect": {
+        "blocks": [{ "kind": "scale", "steps": 2, "dialValues": [2] }],
+        "warningsContain": ["steps=\"-3\" is out of range 2..11, using 2"]
+      }
+    },
+    {
+      "id": "scale-steps-not-a-whole-number",
+      "spec": "11",
+      "title": "a steps= that is not a whole number is 5, said",
+      "source": "@scale id=s steps=2.5\n% a | Lo | Hi | 4",
+      "expect": {
+        "blocks": [{ "kind": "scale", "steps": 5, "dialValues": [4] }],
+        "warningsContain": ["steps=\"2.5\" is not a whole number, using 5"]
+      }
+    },
+    {
+      "id": "scale-dial-default-above-range",
+      "spec": "11",
+      "title": "a dial default past steps is the last notch, said with the dial and both numbers",
+      "source": "@scale id=s steps=5\n% a | Lo | Hi | 9",
+      "expect": {
+        "blocks": [{ "kind": "scale", "steps": 5, "dialValues": [5] }],
+        "warningsContain": ["dial \"a\" default 9 is out of range 1..5, using 5"]
+      }
+    },
+    {
+      "id": "scale-dial-default-below-range",
+      "spec": "11",
+      "title": "a dial default under 1 is the first notch, said with the dial and both numbers",
+      "source": "@scale id=s steps=5\n% a | Lo | Hi | 0",
+      "expect": {
+        "blocks": [{ "kind": "scale", "steps": 5, "dialValues": [1] }],
+        "warningsContain": ["dial \"a\" default 0 is out of range 1..5, using 1"]
+      }
+    },
+    {
+      "id": "scale-dial-default-not-a-whole-number",
+      "spec": "11",
+      "title": "a dial default that is not a whole number is the middle notch, said; no default is the middle notch, silently",
+      "source": "@scale id=s steps=5\n% a | Lo | Hi | 3.5\n% b | Lo | Hi",
+      "expect": {
+        "blocks": [{ "kind": "scale", "steps": 5, "dialValues": [3, 3] }],
+        "warningsContain": ["dial \"a\" default \"3.5\" is not a whole number, using 3"]
+      }
+    },
+    {
       "id": "note-carries-its-warnings-inside",
       "spec": "4.5",
       "title": "a note has no frame to hang a warning off, so it holds its own",

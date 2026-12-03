@@ -124,10 +124,31 @@ describe('parseAnvil', () => {
     expect(written).toEqual(live)
   })
 
-  test('dial default is clamped into the step range', () => {
-    const src = '@scale id=t steps=5\n% a | Lo | Hi | 99\n% b | Lo | Hi | -4\n% c | Lo | Hi'
+  test('steps= out of range clamps to the nearer bound and says so; not a whole number is 5 (§11)', () => {
+    const read = (steps: string) => {
+      const [b] = parseAnvil(`@scale id=s ${steps}\n% a | Lo | Hi | 2`).blocks
+      return [b?.attrs.steps, b?.warnings.filter(w => w.startsWith('steps'))]
+    }
+    expect(read('steps=20')).toEqual(['11', ['steps="20" is out of range 2..11, using 11']])
+    expect(read('steps=1')).toEqual(['2', ['steps="1" is out of range 2..11, using 2']])
+    expect(read('steps=0')).toEqual(['2', ['steps="0" is out of range 2..11, using 2']])
+    expect(read('steps=-3')).toEqual(['2', ['steps="-3" is out of range 2..11, using 2']])
+    expect(read('steps=2.5')).toEqual(['5', ['steps="2.5" is not a whole number, using 5']])
+    expect(read('steps=lots')).toEqual(['5', ['steps="lots" is not a whole number, using 5']])
+    expect(read('steps')).toEqual(['5', ['steps="true" is not a whole number, using 5']])
+    expect(read('steps=7')).toEqual(['7', []])
+    expect(read('')).toEqual([undefined, []])
+  })
+
+  test('a dial default out of range clamps and names the dial and both numbers (§11)', () => {
+    const src = '@scale id=t steps=5\n% a | Lo | Hi | 99\n% b | Lo | Hi | -4\n% c | Lo | Hi | 3.5\n% d | Lo | Hi\n% e | Lo | Hi | 4'
     const [b] = parseAnvil(src).blocks
-    expect(b?.dials.map(d => d.value)).toEqual([5, 1, 3])
+    expect(b?.dials.map(d => d.value)).toEqual([5, 1, 3, 3, 4])
+    expect(b?.warnings.filter(w => w.startsWith('dial'))).toEqual([
+      'dial "a" default 99 is out of range 1..5, using 5',
+      'dial "b" default -4 is out of range 1..5, using 1',
+      'dial "c" default "3.5" is not a whole number, using 3',
+    ])
   })
 
   test('unknown block degrades to a warned note, never a throw', () => {

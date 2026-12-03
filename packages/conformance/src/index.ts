@@ -70,6 +70,10 @@ export interface BlockExpectation {
   fieldTypes?: string[]
   /** @scale dial names, in row order: one dial per name (§4.8, §11). */
   dialNames?: string[]
+  /** @scale dial defaults after §11 has resolved them: a notch from 1 to `steps`. */
+  dialValues?: number[]
+  /** The notch count after §11 has resolved `steps=`, written back onto the attribute (§4.8). */
+  steps?: number
   /**
    * `checkField` run on a value (§4.3.1). `reason` is asserted only when given;
    * an implementation's own error wording is never part of conformance.

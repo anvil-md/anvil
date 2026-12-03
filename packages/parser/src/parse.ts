@@ -23,6 +23,7 @@ import {
   parseTask,
   TASK_BOX,
   taskState,
+  wholeNumber,
 } from './rows'
 import {
   ANVIL_KINDS,
@@ -44,6 +45,8 @@ import {
 
 const KIND_SET = new Set<string>(ANVIL_KINDS)
 const DEFAULT_STEPS = 5
+const MIN_STEPS = 2
+const MAX_STEPS = 11
 const HEADER = /^@(\w+)\s*(.*)$/
 const ATTR = /([A-Za-z_][\w-]*)(?:=(?:"([^"]*)"|'([^']*)'|(\S+)))?/g
 
@@ -212,7 +215,8 @@ const LINES: Record<string, (rest: string, cur: Cursor) => void> = {
 }
 
 /**
- * Reads `steps=` off a freshly opened block, warning when out of range.
+ * Reads `steps=` off a freshly opened block (§11): a whole number outside
+ * 2..11 is clamped to the nearer bound, anything else is 5, and both say so.
  *
  * The resolved value is written BACK onto the attribute. A renderer that
  * re-derives it from the raw string reaches a different number -- clamping
@@ -221,12 +225,14 @@ const LINES: Record<string, (rest: string, cur: Cursor) => void> = {
  */
 function readSteps(block: AnvilBlock): number {
   const raw = block.attrs.steps
-  if (typeof raw !== 'string') return DEFAULT_STEPS
-  const n = Number.parseInt(raw, 10)
-  if (Number.isFinite(n) && n >= 2 && n <= 11) return n
-  block.warnings.push(`steps="${raw}" out of range, using ${DEFAULT_STEPS}`)
-  block.attrs.steps = String(DEFAULT_STEPS)
-  return DEFAULT_STEPS
+  if (raw === undefined) return DEFAULT_STEPS
+  const said = String(raw)
+  const n = wholeNumber(said)
+  const steps = n === null ? DEFAULT_STEPS : Math.min(MAX_STEPS, Math.max(MIN_STEPS, n))
+  if (n === null) block.warnings.push(`steps="${said}" is not a whole number, using ${steps}`)
+  else if (n !== steps) block.warnings.push(`steps="${said}" is out of range ${MIN_STEPS}..${MAX_STEPS}, using ${steps}`)
+  block.attrs.steps = String(steps)
+  return steps
 }
 
 function unknownBlock(line: string, what: string): AnvilBlock {

@@ -688,7 +688,10 @@ SSRF egress rules as any other server-side fetch.
 ```
 
 `% name | leftPole | rightPole | default`. `steps` (default 5, range 2-11) is the
-notch count; the stamp reports both the notch and a normalised `0..1`.
+notch count; the stamp reports both the notch and a normalised `0..1`. `default`
+is a whole number from 1 to `steps`; without one a dial starts at the middle
+notch, `ceil(steps / 2)`. A whole number out of range is clamped and anything
+else falls back, both with a warning (§11).
 
 The poles are what the human reads; `name` is the machine key. Reads well when
 poles differ, ambiguously when they repeat.
@@ -2254,7 +2257,10 @@ takes down far more than the block.
 | unclosed fence (streaming) | render what parsed, mark `partial`, suppress interaction |
 | `@gallery` row with no `img=` | placeholder for that row only |
 | `> 12` options on a `@choice` or `@gallery` | render all of them plus a warning. **Never truncate.** |
-| out-of-range `steps` / dial default | clamp, warn |
+| `steps=` a whole number outside 2-11 | clamp to the nearer bound (`steps=20` is 11; `steps=1`, `0` and `-3` are 2), warn, and write the resolved value back onto the attribute |
+| `steps=` not a whole number (`2.5`, `lots`, a bare `steps`) | 5, warn, written back |
+| a dial default that is a whole number outside 1..steps | clamp to the nearer bound, warn naming the dial and both numbers: `dial "a" default 9 is out of range 1..5, using 5` |
+| a dial default that is not a whole number | the middle notch, `ceil(steps / 2)`, warn: `dial "a" default "3.5" is not a whole number, using 3`. A dial with no default starts at the middle notch without a warning |
 | non-string input | coerce, never throw |
 
 Warnings are **surfaced in the rendered block**, not swallowed. An agent that
