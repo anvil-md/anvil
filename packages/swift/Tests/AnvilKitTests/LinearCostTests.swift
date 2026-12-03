@@ -9,20 +9,27 @@ import Testing
 /// A Swift struct's property has no getter to count reads through, so these
 /// time a hostile input against an ordinary one of the same size and shape,
 /// differing only in the feature that set off a scan per item, on the same
-/// machine in the same run. Best of three, the two sides interleaved so a
-/// pause lands on both rather than on whichever ran second. Below a
-/// millisecond the timer is what gets measured, so that is the floor. Every
-/// hostile input below cost the quadratic code well past the margin.
+/// machine in the same run. Best of three on the thread's CPU clock, the two
+/// sides interleaved so a pause lands on both rather than on whichever ran
+/// second. Below a millisecond the timer is what gets measured, so that is
+/// the floor. Every hostile input below cost the quadratic code well past
+/// the margin.
 enum Cost {
     /// How many times the ordinary input's cost a hostile one may take.
     static let margin = 10.0
 
     /// The hostile run's cost over the ordinary run's.
     static func ratio(hostile: () throws -> Void, ordinary: () throws -> Void) rethrows -> Double {
-        let clock = ContinuousClock()
+        // The calling thread's CPU clock, not the wall clock: Swift Testing
+        // runs suites in parallel, and the wall clock measured a linear parse
+        // at 14x while the corpus's prefix runs held the cores.
         func time(_ run: () throws -> Void) rethrows -> Double {
-            let elapsed = try clock.measure(run).components
-            return Double(elapsed.seconds) * 1000 + Double(elapsed.attoseconds) / 1e15
+            var start = timespec()
+            var end = timespec()
+            clock_gettime(CLOCK_THREAD_CPUTIME_ID, &start)
+            try run()
+            clock_gettime(CLOCK_THREAD_CPUTIME_ID, &end)
+            return Double(end.tv_sec - start.tv_sec) * 1000 + Double(end.tv_nsec - start.tv_nsec) / 1e6
         }
         var bestHostile = Double.infinity
         var bestOrdinary = Double.infinity
