@@ -1,3 +1,26 @@
+/// A key the language compares (a row's value, a field's or a dial's name, a
+/// pick, a `default=` or `recommend=` name), compared as the reference compares
+/// it: scalar for scalar.
+///
+/// Swift's `==`, `Set` and `Dictionary` treat canonically equivalent strings
+/// (`é` and `e` + U+0301) as one; JavaScript, and so the reference and every
+/// stamp it writes, as two. Keyed on the String, AnvilKit dropped the second
+/// spelling's row as a repeat and refused a pick of both as the same row twice.
+struct AnvilKey: Hashable {
+    let scalars: [Unicode.Scalar]
+
+    init(_ string: String) {
+        scalars = Array(string.unicodeScalars)
+    }
+}
+
+extension String {
+    /// `==` as the reference means it: the same scalars, in the same order.
+    func isExactly(_ other: String) -> Bool {
+        unicodeScalars.elementsEqual(other.unicodeScalars)
+    }
+}
+
 /// SPEC 11: one row per value, one field per name, one dial per name: the
 /// first wins.
 ///
@@ -16,8 +39,8 @@ struct AnvilFirstOfEach {
     }
 
     let what: What
-    private var seen: Set<String> = []
-    private var said: Set<String> = []
+    private var seen: Set<AnvilKey> = []
+    private var said: Set<AnvilKey> = []
 
     init(_ what: What) {
         self.what = what
@@ -26,8 +49,8 @@ struct AnvilFirstOfEach {
     /// Nil when `key` is new and the item is kept. Otherwise the item is
     /// dropped, with the warning the first time its key repeats and none after.
     mutating func repeated(_ key: String) -> [String]? {
-        if seen.insert(key).inserted { return nil }
-        guard said.insert(key).inserted else { return [] }
+        if seen.insert(AnvilKey(key)).inserted { return nil }
+        guard said.insert(AnvilKey(key)).inserted else { return [] }
         return [Self.onlyTheFirst(what, key)]
     }
 
@@ -35,8 +58,8 @@ struct AnvilFirstOfEach {
     /// is no one to warn: a host's offered rows, untrusted input (SPEC 8.1)
     /// held to the parser's rule. A pick repeated is refused, not dropped.
     static func kept<T>(_ items: [T], by key: (T) -> String) -> [T] {
-        var seen: Set<String> = []
-        return items.filter { seen.insert(key($0)).inserted }
+        var seen: Set<AnvilKey> = []
+        return items.filter { seen.insert(AnvilKey(key($0))).inserted }
     }
 
     static func onlyTheFirst(_ what: What, _ key: String) -> String {

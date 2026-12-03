@@ -52,14 +52,22 @@ public extension AnvilAnswer {
     /// name the first in sorted order, so the refusal does not depend on a
     /// dictionary's iteration order.
     private static func checkDials(_ values: [String: Int], of block: AnvilDocument.Parsed) throws(AnvilRefusal) {
-        let names = Set(block.scales.map(\.name))
-        if let stray = values.keys.filter({ !names.contains($0) }).min() { throw .notADial(name: stray) }
+        let names = Set(block.scales.map { AnvilKey($0.name) })
+        if let stray = values.keys.filter({ !names.contains(AnvilKey($0)) }).min() { throw .notADial(name: stray) }
         let steps = steps(of: block)
+        let given = exactly(values)
         for dial in block.scales {
-            if let notch = values[dial.name] ?? dial.value, !(1 ... steps).contains(notch) {
+            if let notch = given[AnvilKey(dial.name)] ?? dial.value, !(1 ... steps).contains(notch) {
                 throw .notANotch(dial: dial.name, value: notch, steps: steps)
             }
         }
+    }
+
+    /// A host's answer keyed as the reference keys it, scalar for scalar
+    /// (`AnvilKey`): looked up by String, a field named `é` took the value
+    /// sent for `e` + U+0301.
+    private static func exactly<Value>(_ values: [String: Value]) -> [AnvilKey: Value] {
+        Dictionary(values.map { (AnvilKey($0.key), $0.value) }, uniquingKeysWith: { first, _ in first })
     }
 
     /// SPEC 7.6: "replaced by `••••••` in the stamp record, the rendered
@@ -86,9 +94,10 @@ public extension AnvilAnswer {
             guard block.kind == AnvilKind.scale.rawValue else { throw .wrongKind(kind: block.kind, lacks: "dials") }
             try Self.checkDials(values, of: block)
             let steps = Self.steps(of: block)
+            let given = Self.exactly(values)
             // Every notch is on the track: `checkDials` refused the rest.
             let dials = block.scales.compactMap { dial -> (AnvilDocument.Scale, Int)? in
-                (values[dial.name] ?? dial.value).map { (dial, $0) }
+                (given[AnvilKey(dial.name)] ?? dial.value).map { (dial, $0) }
             }
             let children = dials.map { dial, notch in
                 AnvilStamp.Child("dial", [
@@ -138,13 +147,13 @@ public extension AnvilAnswer {
         // rows to: the host's rows are untrusted (SPEC 8.1), and two rows
         // answering to `a` stamped `values="a,a"` with two `<offered value="a">`.
         let rows = AnvilFirstOfEach.kept(offered?.rows ?? block.options, by: \.id)
-        let shown = Set(rows.map(\.id))
-        let chosen = Set(values)
+        let shown = Set(rows.map { AnvilKey($0.id) })
+        let chosen = Set(values.map(AnvilKey.init))
         if chosen.count != values.count { throw .pickedTwice }
-        if let unknown = values.first(where: { !shown.contains($0) }) { throw .notOffered(value: unknown) }
+        if let unknown = values.first(where: { !shown.contains(AnvilKey($0)) }) { throw .notOffered(value: unknown) }
         // Row order, not click order, and the row's own label: the same answer
         // is the same stamp, from the phone or from a bridge on a server.
-        let picked = rows.filter { chosen.contains($0.id) }
+        let picked = rows.filter { chosen.contains(AnvilKey($0.id)) }
         let many = block.selectMany
         if !many, picked.count != 1 { throw .wrongCount }
         if many {
@@ -162,7 +171,7 @@ public extension AnvilAnswer {
         // SPEC 4.1.3: only the defaults the human was SHOWN count, so a live
         // block whose function did not return a defaulted row carries none.
         let verdict = defaultVerdict(
-            preset: block.defaulted.filter { shown.contains($0) },
+            preset: block.defaulted.filter { shown.contains(AnvilKey($0)) },
             submitted: picked.map(\.id)
         )
         if let verdict { attributes.append(.init("default", verdict)) }
@@ -186,15 +195,17 @@ public extension AnvilAnswer {
     /// default, the way a dial left alone keeps its notch.
     private static func fill(_ values: [String: String], on block: AnvilDocument.Parsed) throws(AnvilRefusal) -> Payload {
         guard block.kind == AnvilKind.input.rawValue else { throw .wrongKind(kind: block.kind, lacks: "fields") }
-        let names = Set(block.fields.map(\.name))
+        let names = Set(block.fields.map { AnvilKey($0.name) })
         // The first stray in sorted order, so the refusal does not depend on
         // a dictionary's iteration order.
-        if let stray = values.keys.filter({ !names.contains($0) }).min() { throw .notAField(name: stray) }
-        let preset = Set(block.defaulted)
+        if let stray = values.keys.filter({ !names.contains(AnvilKey($0)) }).min() { throw .notAField(name: stray) }
+        let preset = Set(block.defaulted.map(AnvilKey.init))
+        let given = exactly(values)
         var children: [AnvilStamp.Child] = []
         var on: [String] = []
         for field in block.fields {
-            let value = values[field.name] ?? (preset.contains(field.name) ? "true" : "")
+            let key = AnvilKey(field.name)
+            let value = given[key] ?? (preset.contains(key) ? "true" : "")
             if case let .failed(reason, error) = field.check(value) {
                 throw .failsCheck(field: field.name, reason: error ?? reason.rawValue)
             }
@@ -225,7 +236,7 @@ public extension AnvilAnswer {
     /// untouched answer into `changed` on a count.
     static func defaultVerdict(preset: [String], submitted: [String]) -> String? {
         guard !preset.isEmpty else { return nil }
-        return Set(preset) == Set(submitted) ? "accepted" : "changed"
+        return Set(preset.map(AnvilKey.init)) == Set(submitted.map(AnvilKey.init)) ? "accepted" : "changed"
     }
 
     /// SPEC 4.8: default 5, range 2-11.

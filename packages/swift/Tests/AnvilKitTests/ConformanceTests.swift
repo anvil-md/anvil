@@ -21,7 +21,7 @@ import Testing
 struct ConformanceTests {
     @Test("the corpus loaded, so a zero-case pass is impossible")
     func corpusIsPresent() {
-        #expect(Corpus.cases.count == 183, "found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
+        #expect(Corpus.cases.count == 186, "found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
     }
 
     /// Prints the score. A conformance suite that can be filtered without
@@ -94,7 +94,7 @@ struct ConformanceTests {
                 #expect(got.subtext == subtext, "\(testCase.id): block \(index) subtext")
             }
             if let values = want.optionValues {
-                #expect(got.options.map(\.id) == values, "\(testCase.id): block \(index) optionValues")
+                #expect(Self.exact(got.options.map(\.id)) == Self.exact(values), "\(testCase.id): block \(index) optionValues")
             }
             if let labels = want.optionLabels {
                 #expect(got.options.map(\.title) == labels, "\(testCase.id): block \(index) optionLabels")
@@ -103,7 +103,7 @@ struct ConformanceTests {
                 #expect((got.recommended ?? "") == recommended, "\(testCase.id): block \(index) recommended")
             }
             if let defaults = want.defaults {
-                #expect(got.defaulted == defaults, "\(testCase.id): block \(index) defaults")
+                #expect(Self.exact(got.defaulted) == Self.exact(defaults), "\(testCase.id): block \(index) defaults")
             }
             // Decoded and never asserted until 2026-12-03, while a card row
             // with no box was read as an option and not as a task.
@@ -253,7 +253,14 @@ struct ConformanceTests {
     func reportsExactWarnings(_ testCase: Corpus.Case) throws {
         let expected = try #require(testCase.expect.warnings)
         let produced = AnvilParser.parse(testCase.source).warnings.map(\.message)
-        #expect(produced == expected, "\(testCase.id) (SPEC \(testCase.spec))")
+        #expect(Self.exact(produced) == Self.exact(expected), "\(testCase.id) (SPEC \(testCase.spec)): \(produced)")
+    }
+
+    /// Strings as the corpus means them, scalar for scalar. Swift's `==`
+    /// holds `é` and `e` + U+0301 equal, so a port that merged the two
+    /// passed every comparison that read them.
+    static func exact(_ strings: [String]) -> [[Unicode.Scalar]] {
+        strings.map { Array($0.unicodeScalars) }
     }
 
     /// SPEC 6.2, 6.5: the stamp an answer writes, byte for byte, or the code
@@ -275,10 +282,9 @@ struct ConformanceTests {
 
         let answer: AnvilAnswer
         if let picks = want.answer.picks {
-            // A host hands over the rows it drew, so a pick is looked up
-            // among them; one it never drew arrives as a bare value.
-            let shown = offer?.rows ?? block.options
-            let options = picks.map { id in shown.first { $0.id == id } ?? AnvilOption(id: id, title: id) }
+            // Bare values: the stamp writes the row's own label, never the
+            // answer's, so a title here would prove nothing.
+            let options = picks.map { AnvilOption(id: $0, title: $0) }
             answer = picks.count == 1 && !block.selectMany ? .choice(options[0]) : .choices(options)
         } else if let fields = want.answer.fields {
             answer = .input(fields: fields)
@@ -298,7 +304,7 @@ struct ConformanceTests {
             if let refused = want.refused {
                 Issue.record("\(where_): stamped, the corpus expects \(refused)\n\(stamp.xml)")
             } else {
-                #expect(stamp.xml == want.xml, "\(where_)")
+                #expect(Self.exact([stamp.xml]) == Self.exact([want.xml ?? ""]), "\(where_)\n\(stamp.xml)")
             }
         } catch {
             if want.refused == nil {

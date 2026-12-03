@@ -845,10 +845,10 @@ public enum AnvilParser {
         func flowWarnings(line: Int?) -> [AnvilWarning] {
             guard resolvedKind == .flow else { return [] }
             // A Set: a scan of the names seen per name is quadratic.
-            var seen = Set<String>()
+            var seen = Set<AnvilKey>()
             for edge in edges {
-                seen.insert(edge.from)
-                seen.insert(edge.to)
+                seen.insert(AnvilKey(edge.from))
+                seen.insert(AnvilKey(edge.to))
             }
             let over = seen.count - AnvilParser.flowNodeCap
             guard over > 0 else { return [] }
@@ -940,7 +940,7 @@ public enum AnvilParser {
                 guard !(attributes["ask"] ?? "").isEmpty else {
                     return (nil, "recommend= needs ask=; a record has nothing to recommend")
                 }
-                guard let row = tasks.first(where: { $0.ref == want }) else {
+                guard let row = tasks.first(where: { $0.ref.isExactly(want) }) else {
                     return (nil, "recommend=\"\(want)\" names no row; nothing is marked")
                 }
                 guard row.state == .todo else {
@@ -950,7 +950,7 @@ public enum AnvilParser {
                 return (want, nil)
             }
 
-            return options.contains { $0.id == want }
+            return options.contains { $0.id.isExactly(want) }
                 ? (want, nil)
                 : (nil, "recommend=\"\(want)\" names no option; nothing is marked")
         }
@@ -970,19 +970,19 @@ public enum AnvilParser {
             // the rows and the fields are all the agent's length, and a scan
             // per name is quadratic in it.
             var names: [String] = []
-            var named: Set<String> = []
+            var named: Set<AnvilKey> = []
             for part in raw.split(separator: ",") {
                 let name = part.trimmingCharacters(in: .whitespaces)
-                if !name.isEmpty, named.insert(name).inserted { names.append(name) }
+                if !name.isEmpty, named.insert(AnvilKey(name)).inserted { names.append(name) }
             }
 
             if resolvedKind == .input {
                 guard !names.isEmpty else { return ([], ["default= names no field; nothing is switched on"]) }
-                let byName = Dictionary(fields.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
-                var kept: Set<String> = []
+                let byName = Dictionary(fields.map { (AnvilKey($0.name), $0) }, uniquingKeysWith: { first, _ in first })
+                var kept: Set<AnvilKey> = []
                 var problems: [String] = []
                 for name in names {
-                    guard let field = byName[name] else {
+                    guard let field = byName[AnvilKey(name)] else {
                         problems.append("default=\"\(name)\" names no field; it is not switched on")
                         continue
                     }
@@ -991,10 +991,10 @@ public enum AnvilParser {
                     } else if field.required {
                         problems.append("default=\"\(name)\" is a required switch, which is consent; consent is never pre-checked")
                     } else {
-                        kept.insert(name)
+                        kept.insert(AnvilKey(name))
                     }
                 }
-                return (fields.map(\.name).filter { kept.contains($0) }, problems)
+                return (fields.map(\.name).filter { kept.contains(AnvilKey($0)) }, problems)
             }
 
             guard let kind = resolvedKind, [.choice, .gallery].contains(kind) else {
@@ -1007,18 +1007,18 @@ public enum AnvilParser {
             }
             guard !names.isEmpty else { return ([], ["default= names no option; nothing is pre-checked"]) }
 
-            let byId = Dictionary(options.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            var kept: Set<String> = []
+            let byId = Dictionary(options.map { (AnvilKey($0.id), $0) }, uniquingKeysWith: { first, _ in first })
+            var kept: Set<AnvilKey> = []
             var problems: [String] = []
             for name in names {
-                guard let row = byId[name] else {
+                guard let row = byId[AnvilKey(name)] else {
                     problems.append("default=\"\(name)\" names no option; it is not pre-checked")
                     continue
                 }
                 if row.destructive {
                     problems.append("default=\"\(name)\" is a destructive row; a destructive row is never pre-checked")
                 } else {
-                    kept.insert(name)
+                    kept.insert(AnvilKey(name))
                 }
             }
             guard !kept.isEmpty else { return ([], problems) }
@@ -1033,7 +1033,7 @@ public enum AnvilParser {
             }
             // Row order: the stamp's values= is in row order, and "accepted"
             // compares the two.
-            return (options.map(\.id).filter { kept.contains($0) }, problems)
+            return (options.map(\.id).filter { kept.contains(AnvilKey($0)) }, problems)
         }
 
         func defaultWarnings(line: Int?) -> [AnvilWarning] {

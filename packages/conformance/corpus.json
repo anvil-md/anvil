@@ -2037,6 +2037,42 @@
         "blocks": [{ "kind": "choice", "optionValues": ["a"] }],
         "warnings": ["% rows are not drawn on @choice"]
       }
+    },
+    {
+      "id": "values-compare-code-units",
+      "spec": "11",
+      "title": "two row values that are canonically equivalent but spelled apart are two rows, and default= names one of them",
+      "source": "@choice id=c select=many default=e\u0301\n? Which?\n- \u00e9 | Composed\n- e\u0301 | Decomposed",
+      "expect": {
+        "blocks": [{ "kind": "choice", "optionValues": ["\u00e9", "e\u0301"], "optionLabels": ["Composed", "Decomposed"], "defaults": ["e\u0301"] }],
+        "warnings": []
+      }
+    },
+    {
+      "id": "stamp-picks-compare-code-units",
+      "spec": "6.5",
+      "title": "picking both spellings of one letter is two picks, not the same row picked twice",
+      "source": "@choice id=c select=many default=e\u0301\n? Which?\n- \u00e9 | Composed\n- e\u0301 | Decomposed",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["e\u0301", "\u00e9"] },
+          "xml": "<stamp block=\"c\" kind=\"choice\" values=\"\u00e9,e\u0301\" labels=\"Composed,Decomposed\" default=\"changed\">\nI picked Composed and Decomposed.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "stamp-fields-compare-code-units",
+      "spec": "6.5",
+      "title": "two field names spelled apart are two fields, and an answer names exactly one of them",
+      "source": "@input id=i\n_ \u00e9 | text\n_ e\u0301 | text",
+      "expect": {
+        "blocks": [{ "kind": "input", "fieldTypes": ["text", "text"] }],
+        "warnings": [],
+        "stamp": {
+          "answer": { "fields": { "e\u0301": "two" } },
+          "xml": "<stamp block=\"i\" kind=\"input\">\n  <field name=\"e\u0301\">two</field>\nI filled it in.\n</stamp>"
+        }
+      }
     }
   ]
 }
