@@ -2193,6 +2193,19 @@
           "more than one dial is named \"d\"; only the first is drawn"
         ]
       }
+    },
+    {
+      "id": "dropped-field-checks-are-not-said",
+      "spec": "11",
+      "title": "a repeated field is dropped, so its type and checks are never drawn and never warned about; the repeat is",
+      "source": "@input id=i\n_ a | number | A\n_ a | emial | B | min=x | pattern=[\n_ b | number | B | min=x",
+      "expect": {
+        "blocks": [{ "kind": "input", "fieldTypes": ["number", "number"] }],
+        "warnings": [
+          "field \"b\": min=\"x\" is not a number; not checked",
+          "more than one field is named \"a\"; only the first is drawn"
+        ]
+      }
     }
   ]
 }

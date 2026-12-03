@@ -122,9 +122,9 @@ export const FIELD_CHECK_KEYS = ['min', 'max', 'pattern', 'error'] as const
 
 /**
  * Validate the check cells a row carried and keep the ones that can work.
- * Everything dropped is named in a warning on the block.
+ * Everything dropped is named in a warning, pushed to `warnings`.
  */
-export function settleChecks(field: AnvilField, raw: Partial<Record<(typeof FIELD_CHECK_KEYS)[number], string>>, block: AnvilBlock): void {
+export function settleChecks(field: AnvilField, raw: Partial<Record<(typeof FIELD_CHECK_KEYS)[number], string>>, warnings: string[]): void {
   const where = `field "${field.name}"`
   const checks: FieldChecks = {}
 
@@ -133,23 +133,23 @@ export function settleChecks(field: AnvilField, raw: Partial<Record<(typeof FIEL
     if (v === undefined) continue
     const b = bound(field.type, v)
     if (b.ok) checks[key] = b.value
-    else block.warnings.push(`${where}: ${key}="${v}" ${b.why}; not checked`)
+    else warnings.push(`${where}: ${key}="${v}" ${b.why}; not checked`)
   }
 
   if (checks.min !== undefined && checks.max !== undefined && compare(field.type, checks.min, checks.max) > 0) {
     // Satisfiable or gone: an impossible range would lock the block forever.
-    block.warnings.push(`${where}: min="${checks.min}" is above max="${checks.max}"; no value could pass, so neither is checked`)
+    warnings.push(`${where}: min="${checks.min}" is above max="${checks.max}"; no value could pass, so neither is checked`)
     delete checks.min
     delete checks.max
   }
 
   if (raw.pattern !== undefined) {
     if (!PATTERN_TYPES.has(field.type)) {
-      block.warnings.push(`${where}: pattern= does not apply to a ${field.type} field${field.type === 'bool' ? '' : '; use min= and max='}`)
+      warnings.push(`${where}: pattern= does not apply to a ${field.type} field${field.type === 'bool' ? '' : '; use min= and max='}`)
     } else {
       const compiled = compilePattern(raw.pattern)
       if (compiled.ok) checks.pattern = raw.pattern
-      else block.warnings.push(`${where}: pattern refused, ${compiled.why}; not checked`)
+      else warnings.push(`${where}: pattern refused, ${compiled.why}; not checked`)
     }
   }
 
@@ -157,7 +157,7 @@ export function settleChecks(field: AnvilField, raw: Partial<Record<(typeof FIEL
     const hasCheck = field.required || checks.min !== undefined || checks.max !== undefined || checks.pattern !== undefined || FORMATS[field.type] !== undefined
     // Parsed and then never shown is the silent drop §11 forbids.
     if (hasCheck && raw.error) checks.error = raw.error
-    else block.warnings.push(`${where}: error= has no check to explain; it is never shown`)
+    else warnings.push(`${where}: error= has no check to explain; it is never shown`)
   }
 
   field.checks = checks

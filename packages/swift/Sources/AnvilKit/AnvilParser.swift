@@ -699,6 +699,19 @@ public enum AnvilParser {
             if required { name = String(name.dropLast()).trimmingCharacters(in: .whitespaces) }
             guard !name.isEmpty else { return [AnvilWarning("field row with no name", line: line)] }
 
+            // Checked for repeats only where fields are drawn: "only the first
+            // is drawn" over fields none of which is drawn is false. The repeat
+            // is dropped before its type and checks are read: what is wrong
+            // with a field nobody sees is not warned about.
+            if resolvedKind?.drawsFieldRows == true {
+                if let repeated = fieldNames.repeated(name) {
+                    fieldRepeats += repeated.map { AnvilWarning($0, line: line) }
+                    return []
+                }
+            } else if undrawnField == nil {
+                undrawnField = line
+            }
+
             // SPEC 4.3.1: `min=` `max=` `pattern=` `error=` are trailing
             // key=value cells, unordered, like an option row's `img=`. The
             // positional cells are whatever is left.
@@ -726,17 +739,6 @@ public enum AnvilParser {
 
             let warnings = (fellBack ? [AnvilWarning("unknown field type \"\(raw)\", using text", line: line)] : [])
                 + complaints
-
-            // Checked for repeats only where fields are drawn: "only the first
-            // is drawn" over fields none of which is drawn is false.
-            if resolvedKind?.drawsFieldRows == true {
-                if let repeated = fieldNames.repeated(name) {
-                    fieldRepeats += repeated.map { AnvilWarning($0, line: line) }
-                    return warnings
-                }
-            } else if undrawnField == nil {
-                undrawnField = line
-            }
 
             let label = cells.cell(1)
             fields.append(

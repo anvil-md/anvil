@@ -6,8 +6,8 @@
  * and returns, never throws.
  */
 import { FIELD_CHECK_KEYS, settleChecks } from './checks'
-import type { AnvilBlock, AnvilDatum, AnvilField, AnvilOption, FieldType, FlowShape, TaskState } from './types'
-import { chartBetter, chartNumber, DIAL_KINDS, FIELD_TYPES, FLOW_SHAPES, wholeNumber } from './types'
+import type { AnvilBlock, AnvilDatum, AnvilField, AnvilKind, AnvilOption, FieldType, FlowShape, TaskState } from './types'
+import { chartBetter, chartNumber, DIAL_KINDS, FIELD_KINDS, FIELD_TYPES, FLOW_SHAPES, wholeNumber } from './types'
 
 const FIELD_TYPE_SET = new Set<string>(FIELD_TYPES)
 
@@ -104,8 +104,24 @@ function unquote(v: string): string {
   return t
 }
 
-/** `_ name[*] | type | Label | placeholder | min= | max= | pattern= | error=` */
-export function parseField(rest: string, block: AnvilBlock): void {
+/**
+ * The warnings a row may say. A repeat where its kind draws the row is dropped
+ * when the block finishes (§11), so what is wrong with its type, checks or
+ * default is never drawn, and saying it would be a warning about a row nobody
+ * sees. Its own list goes nowhere; the drop itself is said by the finish.
+ */
+function rowSays(block: AnvilBlock, kinds: ReadonlySet<AnvilKind>, seen: Set<string>, name: string): string[] {
+  const dropped = kinds.has(block.kind) && seen.has(name)
+  seen.add(name)
+  return dropped ? [] : block.warnings
+}
+
+/**
+ * `_ name[*] | type | Label | placeholder | min= | max= | pattern= | error=`
+ *
+ * `seen` is the block's field names so far (see rowSays).
+ */
+export function parseField(rest: string, block: AnvilBlock, seen: Set<string>): void {
   const [rawName = '', ...after] = cells(rest)
   const required = rawName.endsWith('*')
   const name = (required ? rawName.slice(0, -1) : rawName).trim()
@@ -113,6 +129,7 @@ export function parseField(rest: string, block: AnvilBlock): void {
     block.warnings.push('field row with no name')
     return
   }
+  const says = rowSays(block, FIELD_KINDS, seen, name)
 
   // Trailing key=value cells are unordered, like an option row's img=, and the
   // positional cells are whatever is left -- so `| min=3 | Label` still reads.
@@ -130,7 +147,7 @@ export function parseField(rest: string, block: AnvilBlock): void {
 
   const lower = rawType.toLowerCase()
   const known = FIELD_TYPE_SET.has(lower)
-  if (rawType && !known) block.warnings.push(`unknown field type "${rawType}", using text`)
+  if (rawType && !known) says.push(`unknown field type "${rawType}", using text`)
   const field: AnvilField = {
     name,
     type: known ? (lower as FieldType) : 'text',
@@ -139,7 +156,7 @@ export function parseField(rest: string, block: AnvilBlock): void {
     required,
     checks: {},
   }
-  settleChecks(field, raw, block)
+  settleChecks(field, raw, says)
   block.fields.push(field)
 }
 
@@ -451,9 +468,7 @@ export function parseMeta(rest: string, block: AnvilBlock): void {
  * to the nearer end, and one that is not a whole number is the middle notch,
  * both said (§11).
  *
- * `seen` is the block's dial names so far. A repeat where dials are drawn is dropped
- * when the block finishes (§11), so its default is never drawn, and saying it
- * is out of range would be a warning about a knob nobody sees.
+ * `seen` is the block's dial names so far (see rowSays).
  */
 export function parseDial(rest: string, block: AnvilBlock, steps: number, seen: Set<string>): void {
   const [name = '', left = '', right = '', def = ''] = cells(rest)
@@ -461,12 +476,11 @@ export function parseDial(rest: string, block: AnvilBlock, steps: number, seen: 
     block.warnings.push('scale row with no name')
     return
   }
+  const says = rowSays(block, DIAL_KINDS, seen, name)
   const middle = Math.ceil(steps / 2)
   const n = def ? wholeNumber(def) : middle
   const value = n === null ? middle : Math.min(steps, Math.max(1, n))
-  const dropped = DIAL_KINDS.has(block.kind) && seen.has(name)
-  seen.add(name)
-  if (!dropped && n === null) block.warnings.push(`dial "${name}" default "${def}" is not a whole number, using ${value}`)
-  else if (!dropped && n !== value) block.warnings.push(`dial "${name}" default ${def} is out of range 1..${steps}, using ${value}`)
+  if (n === null) says.push(`dial "${name}" default "${def}" is not a whole number, using ${value}`)
+  else if (n !== value) says.push(`dial "${name}" default ${def} is out of range 1..${steps}, using ${value}`)
   block.dials.push({ name, left: left || 'Less', right: right || 'More', value })
 }

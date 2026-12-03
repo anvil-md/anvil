@@ -120,7 +120,8 @@ function join(prev: string, next: string, sep: string): string {
 interface Cursor {
   block: AnvilBlock
   steps: number
-  /** The dial names so far, so a repeat's default is not said (parseDial). */
+  /** The field and dial names so far, so what a repeat gets wrong is not said (rowSays). */
+  fields: Set<string>
   dials: Set<string>
   /** Containers are placed in the tree the moment they open, so close() must
    *  not place them a second time. */
@@ -210,7 +211,7 @@ const LINES: Record<string, (rest: string, cur: Cursor) => void> = {
   '>': (rest, { block }) => proseRow(rest, block),
   '-': (rest, { block }) => dashRow(rest, block),
   '+': (rest, { block }) => parseMeta(rest, block),
-  _: (rest, { block }) => parseField(rest, block),
+  _: (rest, cur) => parseField(rest, cur.block, cur.fields),
   '%': (rest, cur) => parseDial(rest, cur.block, cur.steps, cur.dials),
 }
 
@@ -250,7 +251,7 @@ function openBlock(line: string): Cursor {
   const block = known ? blank(rawKind as AnvilKind) : unknownBlock(line, `unknown block "@${rawKind || '?'}"`)
   if (known) block.attrs = parseAttrs(m?.[2] ?? '')
   // steps= is a @scale's (§4.8): read, clamped and warned about there only.
-  return { block, steps: block.kind === 'scale' ? readSteps(block) : DEFAULT_STEPS, dials: new Set(), attached: false }
+  return { block, steps: block.kind === 'scale' ? readSteps(block) : DEFAULT_STEPS, fields: new Set(), dials: new Set(), attached: false }
 }
 
 /**
@@ -468,7 +469,7 @@ export function parseAnvil(source: string, opts: { partial?: boolean } = {}): An
     }
 
     // Content before any @ header is an implicit note.
-    if (!cur) cur = { block: blank('note'), steps: DEFAULT_STEPS, dials: new Set(), attached: false }
+    if (!cur) cur = { block: blank('note'), steps: DEFAULT_STEPS, fields: new Set(), dials: new Set(), attached: false }
     body.push(line)
 
     // The first code point, not charAt(0): an emoji is two UTF-16 units, and
