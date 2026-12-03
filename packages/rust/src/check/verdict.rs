@@ -4,11 +4,10 @@ use std::cmp::Ordering;
 use std::error::Error;
 use std::fmt;
 
+use super::Bound;
 use super::format::format_holds;
-use super::{compare, counts_length};
 use crate::js;
-use crate::pattern::Pattern;
-use crate::row::{Checks, Field, FieldType};
+use crate::row::{Field, FieldType};
 
 /// Why a value failed a field's checks (§4.3.1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -117,26 +116,13 @@ impl Field {
         if !format_holds(self.kind, value) {
             return Some(Reason::Format);
         }
-        let length;
-        let measure = if counts_length(self.kind) {
-            length = value.chars().count().to_string();
-            length.as_str()
-        } else {
-            value
-        };
-        let Checks {
-            min, max, pattern, ..
-        } = &self.checks;
-        if min.as_deref().and_then(|m| compare(self.kind, measure, m)) == Some(Ordering::Less) {
+        let place = |bound: &Option<Bound>| bound.as_ref().and_then(|b| b.place(value));
+        if place(&self.checks.min) == Some(Ordering::Less) {
             return Some(Reason::Min);
         }
-        if max.as_deref().and_then(|m| compare(self.kind, measure, m)) == Some(Ordering::Greater) {
+        if place(&self.checks.max) == Some(Ordering::Greater) {
             return Some(Reason::Max);
         }
-        // The parse proved the pattern compiles; one that does not checks nothing.
-        match pattern.as_deref().map(Pattern::compile) {
-            Some(Ok(p)) if !p.matches(value) => Some(Reason::Pattern),
-            _ => None,
-        }
+        (!self.checks.pattern_holds(value)).then_some(Reason::Pattern)
     }
 }

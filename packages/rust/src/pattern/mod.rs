@@ -26,7 +26,7 @@ const MAX_MATCH_LENGTH: usize = 4096;
 type CharSet = Vec<(u32, u32)>;
 
 /// A pattern that passed the dialect, ready to match.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Pattern {
     states: Vec<State>,
     start: usize,
@@ -49,6 +49,19 @@ impl Pattern {
         let ast = read::Reader::new(&cps).parse()?;
         let (states, start) = nfa::build(&ast)?;
         Ok(Self { states, start })
+    }
+
+    /// What the machine costs to keep: its states plus the ranges their sets
+    /// hold. A short pattern can expand to thousands of states, each with its
+    /// own copy of a set.
+    pub(crate) fn weight(&self) -> usize {
+        self.states
+            .iter()
+            .map(|s| match s {
+                State::Set { set, .. } => 1 + set.len(),
+                _ => 1,
+            })
+            .sum()
     }
 
     /// Does the WHOLE value match? `\d{10}` means ten digits, not ten digits

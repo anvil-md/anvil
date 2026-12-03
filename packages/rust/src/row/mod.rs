@@ -4,6 +4,7 @@
 mod figure;
 
 pub use self::figure::{Better, Datum, Edge, Node, Shape, Was};
+use crate::check::Checks;
 
 /// A `-` row on a @choice or @gallery: one thing a human can pick.
 ///
@@ -133,22 +134,6 @@ pub struct Field {
     pub required: bool,
     /// The checks that survived the parse (§4.3.1).
     pub checks: Checks,
-}
-
-/// A field's checks, every one already proven satisfiable: an impossible
-/// check would lock the block forever, so the parser drops it with a warning
-/// instead (§4.3.1). [`Field::check`] runs them.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct Checks {
-    /// The lower bound: a length in characters, a number or a date, by type.
-    pub min: Option<String>,
-    /// The upper bound, read the same way.
-    pub max: Option<String>,
-    /// A pattern in the §4.3.1 dialect, matched against the whole value.
-    pub pattern: Option<String>,
-    /// What the human is told when a check fails, instead of the host's words.
-    pub error: Option<String>,
 }
 
 /// A `%` row on a @scale: `% name | leftPole | rightPole | default`.

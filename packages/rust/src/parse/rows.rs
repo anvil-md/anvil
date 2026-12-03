@@ -1,6 +1,7 @@
 //! A block's header, and what one sigil line adds to it.
 
 use crate::cells::{dial_row, field_row, meta_row, option_row};
+use crate::check::PatternRoom;
 use crate::flow::Spill;
 use crate::header::{self, key_at};
 use crate::model::{Attr, Block, DEFAULT_STEPS, Kind, valid_steps};
@@ -70,10 +71,18 @@ pub(super) fn container_row(line: &str, container: &mut Block) {
     }
 }
 
+/// What rows spend of the parse's caps: the cursor's edges counted but not
+/// kept, and what is left of the whole parse's room for compiled patterns.
+#[derive(Debug, Default)]
+pub(super) struct Spent {
+    pub(super) spill: Spill,
+    pub(super) patterns: PatternRoom,
+}
+
 /// One line under a block header. The first character is the sigil; a line
 /// with none folds into the prompt, so a forgotten sigil draws slightly wrong
 /// instead of vanishing.
-pub(super) fn content_row(line: &str, block: &mut Block, steps: u32, spill: &mut Spill) {
+pub(super) fn content_row(line: &str, block: &mut Block, steps: u32, spent: &mut Spent) {
     let Some(sigil) = line.chars().next() else {
         return;
     };
@@ -82,9 +91,9 @@ pub(super) fn content_row(line: &str, block: &mut Block, steps: u32, spill: &mut
         '?' => join(&mut block.prompt, rest, "\n"),
         ':' => join(&mut block.subtext, rest, " "),
         '>' => prose_row(rest, block),
-        '-' => dash_row(rest, block, spill),
+        '-' => dash_row(rest, block, &mut spent.spill),
         '+' => meta_row(rest, block),
-        '_' => field_row(rest, block),
+        '_' => field_row(rest, block, &mut spent.patterns),
         '%' => dial_row(rest, block, steps),
         _ => {
             // A header is ONE line (§3.2). A wrapped one would otherwise fold

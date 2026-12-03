@@ -2,10 +2,10 @@
 //! chips. Every function here is total: a malformed row warns on the block and
 //! returns.
 
-use crate::check::{self, RawChecks};
+use crate::check::{self, Checks, PatternRoom, RawChecks};
 use crate::js;
 use crate::model::Block;
-use crate::row::{Checks, Dial, Field, FieldType, OptionRow};
+use crate::row::{Dial, Field, FieldType, OptionRow};
 
 /// Split on unescaped pipes, then trim each cell. `\|` is a literal pipe and
 /// the only escape: every other backslash is the author's (§3.2).
@@ -115,7 +115,7 @@ fn unquote(v: &str) -> &str {
 }
 
 /// `_ name[*] | type | Label | placeholder | min= | max= | pattern= | error=`
-pub(crate) fn field_row(rest: &str, block: &mut Block) {
+pub(crate) fn field_row(rest: &str, block: &mut Block, room: &mut PatternRoom) {
     let mut parts = cells(rest).into_iter();
     let raw_name = parts.next().unwrap_or_default();
     let required = raw_name.ends_with('*');
@@ -157,7 +157,7 @@ pub(crate) fn field_row(rest: &str, block: &mut Block) {
         required,
         checks: Checks::default(),
     };
-    check::settle(&mut field, &raw, &mut block.warnings);
+    check::settle(&mut field, &raw, &mut block.warnings, room);
     block.fields.push(field);
 }
 

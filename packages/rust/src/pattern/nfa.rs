@@ -10,7 +10,7 @@ const MAX_STATES: usize = 5000;
 /// An edge not yet patched. Never left in a finished machine.
 const DANGLING: usize = usize::MAX;
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(super) enum State {
     /// Reads one code point in `set`.
     Set {

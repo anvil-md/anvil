@@ -46,14 +46,14 @@ mod task;
 
 pub use a11y::{A11y, Live};
 pub use chart::{Delta, Direction, Domain, Tone};
-pub use check::{FieldError, Reason};
+pub use check::{Bound, Checks, FieldError, Reason};
 pub use flow::{FlowEdge, FlowLayout};
 pub use live::{Json, LiveRows, LiveSource};
 pub use model::{Attr, Attrs, Block, BlockId, Doc, Fence, Kind};
 pub use parse::parse;
 pub use row::{
-    Better, Checks, Datum, Dial, Edge, Field, FieldType, Node, OptionRow, Rollup, Shape, Task,
-    TaskState, Was,
+    Better, Datum, Dial, Edge, Field, FieldType, Node, OptionRow, Rollup, Shape, Task, TaskState,
+    Was,
 };
 pub use stamp::{Answer, Refusal, STAMP_MASK, Stamp, StampOptions};
 pub use task::Progress;

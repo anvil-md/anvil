@@ -1,6 +1,6 @@
 //! The record a block is compared by: the same shape `record.ts` writes.
 
-use anvil_md::{Answer, Attr, Block, Refusal, StampOptions};
+use anvil_md::{Answer, Attr, Block, Bound, Refusal, StampOptions};
 use serde_json::{Value, json};
 
 /// The values every field is checked against, as record.ts lists them.
@@ -25,6 +25,15 @@ const PROBES: &[&str] = &[
 
 fn text(s: Option<&str>) -> Value {
     s.filter(|s| !s.is_empty()).map_or(Value::Null, Value::from)
+}
+
+/// A bound as the reference holds it: a length as its count, anything else
+/// as written.
+fn bound(b: Option<&Bound>) -> Option<String> {
+    b.map(|b| match b {
+        Bound::Length { chars, .. } => chars.to_string(),
+        _ => b.raw().to_owned(),
+    })
 }
 
 fn number(n: f64) -> Value {
@@ -75,7 +84,7 @@ fn answered(b: &Block) -> Value {
             "label": f.label,
             "placeholder": text(f.placeholder.as_deref()),
             "required": f.required,
-            "checks": [f.checks.min, f.checks.max, f.checks.pattern, f.checks.error],
+            "checks": [bound(f.checks.min.as_ref()), bound(f.checks.max.as_ref()), f.checks.pattern, f.checks.error],
             "probes": PROBES.iter().map(|v| f.check(v).map_or_else(|e| e.reason.as_str(), |()| "ok")).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
         "dials": b.dials.iter().map(|d| json!([d.name, d.left, d.right, d.value])).collect::<Vec<_>>(),

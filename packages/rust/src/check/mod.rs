@@ -9,21 +9,35 @@
 //! with a warning. A `min=5 max=2` that survived would lock the block forever:
 //! no value passes, and the human cannot answer a question the agent waits on.
 
+mod checks;
 mod format;
 mod verdict;
 
-use std::cmp::Ordering;
-
-use self::format::{has_format, is_date, is_number};
+pub use self::checks::{Bound, Checks};
+use self::format::has_format;
 pub use self::verdict::{FieldError, Reason};
 use crate::pattern::Pattern;
-use crate::row::{Checks, Field, FieldType};
+use crate::row::{Field, FieldType};
 
 /// The cells a field row may carry after its positional ones.
 pub(crate) const KEYS: [&str; 4] = ["min", "max", "pattern", "error"];
 
-/// No transcript field is longer than this; a bigger bound is a typo.
-const MAX_LENGTH_BOUND: u64 = 100_000;
+/// What one parse may spend keeping compiled patterns, in [`Pattern::weight`]
+/// units (a state or a range, some tens of bytes each). A pattern of a few
+/// dozen characters can expand to thousands of states; kept for every field
+/// of a long fence, that is gigabytes. Past the budget a pattern is compiled
+/// again each time it is checked, as the reference does past its cache.
+const PATTERN_BUDGET: usize = 1 << 18;
+
+/// What is left of one parse's [`PATTERN_BUDGET`].
+#[derive(Debug)]
+pub(crate) struct PatternRoom(usize);
+
+impl Default for PatternRoom {
+    fn default() -> Self {
+        Self(PATTERN_BUDGET)
+    }
+}
 
 /// The types whose `min=`/`max=` count characters, and the only ones a
 /// `pattern=` may constrain: a number or a date has a range instead.
@@ -61,14 +75,26 @@ impl RawChecks {
     }
 }
 
-/// Keep the checks a row carried that can work; name every one dropped.
-pub(crate) fn settle(field: &mut Field, raw: &RawChecks, warnings: &mut Vec<String>) {
+/// Keep the checks a row carried that can work; name every one dropped. A
+/// pattern that compiles is kept compiled while `room` lasts.
+pub(crate) fn settle(
+    field: &mut Field,
+    raw: &RawChecks,
+    warnings: &mut Vec<String>,
+    room: &mut PatternRoom,
+) {
     let at = format!("field \"{}\"", field.name);
     let mut checks = bounds(field.kind, raw, &at, warnings);
-    if let Some(pattern) = &raw.pattern {
-        match pattern_problem(field.kind, pattern) {
-            None => checks.pattern = Some(pattern.clone()),
-            Some(why) => warnings.push(format!("{at}: {why}")),
+    if let Some(source) = &raw.pattern {
+        match compile(field.kind, source) {
+            Ok(pattern) => {
+                checks.pattern = Some(source.clone());
+                if let Some(left) = room.0.checked_sub(pattern.weight()) {
+                    room.0 = left;
+                    checks.keep_compiled(source.clone(), pattern);
+                }
+            }
+            Err(why) => warnings.push(format!("{at}: {why}")),
         }
     }
     if let Some(error) = &raw.error {
@@ -98,16 +124,18 @@ fn bounds(kind: FieldType, raw: &RawChecks, at: &str, warnings: &mut Vec<String>
         ("max", &raw.max, &mut checks.max),
     ] {
         let Some(value) = value else { continue };
-        match bound(kind, value) {
+        match Bound::read(kind, value) {
             Ok(read) => *slot = Some(read),
             Err(why) => warnings.push(format!("{at}: {key}=\"{value}\" {why}; not checked")),
         }
     }
     if let (Some(min), Some(max)) = (&checks.min, &checks.max)
-        && compare(kind, min, max) == Some(Ordering::Greater)
+        && min.is_above(max)
     {
         warnings.push(format!(
-            "{at}: min=\"{min}\" is above max=\"{max}\"; no value could pass, so neither is checked"
+            "{at}: min=\"{}\" is above max=\"{}\"; no value could pass, so neither is checked",
+            min.text(),
+            max.text()
         ));
         checks.min = None;
         checks.max = None;
@@ -115,53 +143,18 @@ fn bounds(kind: FieldType, raw: &RawChecks, at: &str, warnings: &mut Vec<String>
     checks
 }
 
-/// Why `pattern=` cannot be checked on this field, or `None` when it can.
-fn pattern_problem(kind: FieldType, pattern: &str) -> Option<String> {
+/// `pattern=` compiled for this field, or why it cannot be checked on it.
+fn compile(kind: FieldType, pattern: &str) -> Result<Pattern, String> {
     if !counts_length(kind) {
         let advice = if kind == FieldType::Bool {
             ""
         } else {
             "; use min= and max="
         };
-        return Some(format!(
+        return Err(format!(
             "pattern= does not apply to a {} field{advice}",
             kind.as_str()
         ));
     }
-    Pattern::compile(pattern)
-        .err()
-        .map(|why| format!("pattern refused, {why}; not checked"))
-}
-
-/// A bound, read for this type, or the reason it cannot be one.
-fn bound(kind: FieldType, raw: &str) -> Result<String, String> {
-    if counts_length(kind) {
-        let digits = !raw.is_empty() && raw.bytes().all(|b| b.is_ascii_digit());
-        // Too many digits for a u64 is past the bound too.
-        return match raw.parse::<u64>() {
-            Ok(n) if digits && n <= MAX_LENGTH_BOUND => Ok(n.to_string()),
-            _ => Err(format!(
-                "is a length on a {} field, so it must be a whole number up to {MAX_LENGTH_BOUND}",
-                kind.as_str()
-            )),
-        };
-    }
-    match kind {
-        FieldType::Number if is_number(raw) => Ok(raw.to_owned()),
-        FieldType::Number => Err("is not a number".to_owned()),
-        FieldType::Date if is_date(raw) => Ok(raw.to_owned()),
-        FieldType::Date => Err("is not a YYYY-MM-DD date".to_owned()),
-        _ => Err(format!("means nothing on a {} field", kind.as_str())),
-    }
-}
-
-/// Orders two values of one type: numbers by value, dates as text (they are
-/// fixed width), lengths as the counts they are. `None` where JavaScript's
-/// subtraction would be `NaN`, which passes every check.
-fn compare(kind: FieldType, a: &str, b: &str) -> Option<Ordering> {
-    if kind == FieldType::Date {
-        return Some(a.cmp(b));
-    }
-    let read = |s: &str| s.parse::<f64>().unwrap_or(f64::NAN);
-    read(a).partial_cmp(&read(b))
+    Pattern::compile(pattern).map_err(|why| format!("pattern refused, {why}; not checked"))
 }
