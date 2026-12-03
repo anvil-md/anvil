@@ -4,11 +4,10 @@ use std::error::Error;
 use std::fmt;
 
 use crate::check::FieldError;
-use crate::js;
 use crate::model::Kind;
 
 /// Why a block refuses an answer: it is one the block could never have produced.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Refusal {
     /// The block has no id: a layout container, or a stray `@end`.
@@ -39,13 +38,16 @@ pub enum Refusal {
     NotOne,
     /// Fewer rows than `min=` on select=many.
     TooFew {
-        /// The block's `min=`, a whole number.
-        min: f64,
+        /// The block's `min=`, as [`Block::pick_bounds`](crate::Block::pick_bounds)
+        /// reads it.
+        min: i64,
     },
-    /// More rows than `max=` on select=many.
+    /// More rows than `max=` on select=many. A `max=` below zero refuses
+    /// every pick, the empty one included.
     TooMany {
-        /// The block's `max=` (the row count when unset), a whole number.
-        max: f64,
+        /// The block's `max=` (the row count when unset), as
+        /// [`Block::pick_bounds`](crate::Block::pick_bounds) reads it.
+        max: i64,
     },
     /// A name that is not one of the block's fields.
     NotAField {
@@ -68,7 +70,7 @@ pub enum Refusal {
     Notch {
         /// The dial's name.
         name: String,
-        /// The notch given, or the dial's default when none was.
+        /// The notch given.
         notch: i64,
         /// The track's length.
         steps: u32,
@@ -85,8 +87,8 @@ impl fmt::Display for Refusal {
             Self::PickedTwice => f.write_str("the same row was picked twice"),
             Self::NotOffered { value } => write!(f, "\"{value}\" was not one of the rows offered"),
             Self::NotOne => f.write_str("select=one takes exactly one row"),
-            Self::TooFew { min } => write!(f, "at least {} rows must be picked", js::number(*min)),
-            Self::TooMany { max } => write!(f, "at most {} rows can be picked", js::number(*max)),
+            Self::TooFew { min } => write!(f, "at least {min} rows must be picked"),
+            Self::TooMany { max } => write!(f, "at most {max} rows can be picked"),
             Self::NotAField { name } => write!(f, "\"{name}\" is not a field of this block"),
             Self::Field { name, .. } => write!(f, "field \"{name}\" refuses its value"),
             Self::NotADial { name } => write!(f, "\"{name}\" is not a dial of this block"),

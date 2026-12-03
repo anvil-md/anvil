@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use super::child::{ACCEPTED, dial_child, field_child, list, offered_child, verdict};
 use super::{Answer, Child, Offered, Pairs, Refusal, Stamp, StampOptions};
-use crate::model::{Block, Kind};
+use crate::model::{Block, Kind, count};
 use crate::row::{FieldType, OptionRow};
 
 /// What a kind of answer writes: the payload attributes, the children, and
@@ -129,9 +129,8 @@ impl Block {
                 Err(Refusal::NotOne)
             };
         }
-        let count = picked.len() as f64;
-        let min = self.attr_number("min", 1.0);
-        let max = self.attr_number("max", rows.len() as f64);
+        let count = count(picked.len());
+        let (min, max) = self.pick_range(rows.len());
         if count < min {
             Err(Refusal::TooFew { min })
         } else if count > max {

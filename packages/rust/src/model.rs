@@ -270,26 +270,58 @@ impl Block {
         self.attrs.get(key).is_some()
     }
 
-    /// `attrNumber`: the attribute read by `parseInt`, else `fallback`.
-    pub(crate) fn attr_number(&self, key: &str, fallback: f64) -> f64 {
-        self.attr(key)
-            .and_then(crate::js::parse_int)
-            .filter(|n| n.is_finite())
-            .unwrap_or(fallback)
-    }
-
     /// `select=many`: checkboxes and a submit button rather than one click.
-    pub(crate) fn is_multi(&self) -> bool {
+    /// Exactly `many`, as [`Block::stamp`] reads it: `select=Many` is a
+    /// single select.
+    #[must_use]
+    pub fn is_multi(&self) -> bool {
         self.attr("select") == Some("many")
     }
 
-    /// The notches on a dial's track. The parse writes an out-of-range
-    /// `steps=` back as the default, so this is the number it used.
-    pub(crate) fn steps(&self) -> u32 {
+    /// The notches on a @scale's track, 2 to 11: `steps=` read the way
+    /// `parseInt` reads it (`7abc` is 7), and 5 when it is missing or out of
+    /// range, which the parse warns about and writes back. The track
+    /// [`Block::stamp`] checks a notch against.
+    #[must_use]
+    pub fn steps(&self) -> u32 {
         self.attr("steps")
             .and_then(valid_steps)
             .unwrap_or(DEFAULT_STEPS)
     }
+
+    /// How many rows a select=many pick must hold, as [`Block::stamp`] counts
+    /// them: `min=` and `max=` read the way `parseInt` reads them. `min=` is 1
+    /// when unset; `max=` is `None` when unset, meaning every row offered. A
+    /// bound past `i64` saturates.
+    ///
+    /// ```
+    /// use anvil_md::{Fence, parse};
+    ///
+    /// let doc = parse("@choice id=m select=many min=2 max=3rows\n- a\n- b\n- c\n- d", Fence::Complete);
+    /// assert_eq!(doc.blocks[0].pick_bounds(), (2, Some(3)));
+    /// ```
+    #[must_use]
+    pub fn pick_bounds(&self) -> (i64, Option<i64>) {
+        let read = |key| {
+            self.attr(key)
+                .and_then(crate::js::parse_int)
+                .filter(|n| n.is_finite())
+                // `as` saturates, which is the reading wanted past i64.
+                .map(|n| n as i64)
+        };
+        (read("min").unwrap_or(1), read("max"))
+    }
+
+    /// [`Block::pick_bounds`] with an unset `max=` read as `rows`.
+    pub(crate) fn pick_range(&self, rows: usize) -> (i64, i64) {
+        let (min, max) = self.pick_bounds();
+        (min, max.unwrap_or_else(|| count(rows)))
+    }
+}
+
+/// A row count as the bounds compare it.
+pub(crate) fn count(n: usize) -> i64 {
+    i64::try_from(n).unwrap_or(i64::MAX)
 }
 
 /// A track with no `steps=`, or one out of range.

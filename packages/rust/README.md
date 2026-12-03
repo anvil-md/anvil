@@ -98,8 +98,11 @@ The model also says some things in Rust's terms rather than JavaScript's: a
 block with no id (a layout container, a stray `@end`) has `id: None` rather
 than `""`; an empty face cell (`img=`) is `None` rather than `""`; a scale
 answer is an `i64`, so a fractional notch cannot be expressed rather than
-being refused; and `Refusal::Field` keeps the failed check as its error
-`source` instead of repeating it in its own message.
+being refused; a pick's `min=` and `max=` are `i64` too, so a bound past
+them saturates (`Refusal::TooFew { min: i64::MAX }` where the reference
+writes `1e+21`) and still refuses what the reference refuses; and
+`Refusal::Field` keeps the failed check as its error `source` instead of
+repeating it in its own message.
 
 ## What is not here
 

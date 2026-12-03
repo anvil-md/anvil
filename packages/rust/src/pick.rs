@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::js;
-use crate::model::{Block, Kind};
+use crate::model::{Block, Kind, count};
 use crate::row::{FieldType, TaskState};
 
 /// What is wrong with `recommend=`, or `None` when it names a row the human
@@ -152,15 +152,16 @@ fn settle_rows<'b>(block: &'b Block, names: &[&'b str]) -> Settled<'b> {
     Settled { kept, problems }
 }
 
-/// The `min=`/`max=` a set of `count` checked rows breaks, as written in the warning.
-fn outside_bounds(block: &Block, count: usize) -> Option<String> {
-    let (n, rows) = (count as f64, block.options.len() as f64);
-    let min = block.attr_number("min", 1.0);
-    let max = block.attr_number("max", rows);
-    if n > max {
-        Some(format!("max={}", js::number(max)))
-    } else if n < min {
-        Some(format!("min={}", js::number(min)))
+/// The `min=`/`max=` a set of `checked` rows breaks, as written in the
+/// warning: the bounds the stamp refuses by, so "accepted" is always an
+/// answer it takes.
+fn outside_bounds(block: &Block, checked: usize) -> Option<String> {
+    let checked = count(checked);
+    let (min, max) = block.pick_range(block.options.len());
+    if checked > max {
+        Some(format!("max={max}"))
+    } else if checked < min {
+        Some(format!("min={min}"))
     } else {
         None
     }

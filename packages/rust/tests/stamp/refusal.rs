@@ -6,14 +6,12 @@ use crate::{COMPANY, KIND, MOOD, SLOT, TONE, block, input, live, none, pick, ref
 
 #[test]
 fn a_value_nobody_was_offered() {
-    let refusal = refused(KIND, &pick(&["admin"]), &none());
     assert_eq!(
-        refusal,
+        refused(KIND, &pick(&["admin"]), &none()),
         Refusal::NotOffered {
             value: "admin".to_owned()
         }
     );
-    assert!(refusal.to_string().contains("not one of the rows offered"));
 }
 
 #[test]
@@ -24,16 +22,60 @@ fn a_written_row_when_the_live_rows_were_what_the_human_saw() {
         &pick(&["morning"]),
         &StampOptions::new().offered("calendar.free", rows),
     );
-    assert!(refusal.to_string().contains("not one of the rows offered"));
+    assert_eq!(
+        refusal,
+        Refusal::NotOffered {
+            value: "morning".to_owned()
+        }
+    );
 }
 
 #[test]
 fn two_picks_on_select_one_and_more_than_max_on_select_many() {
-    let one = refused(KIND, &pick(&["site", "product"]), &none());
-    assert!(one.to_string().contains("exactly one"));
-    let many = refused(MOOD, &pick(&["ed", "sw", "br"]), &none());
-    assert_eq!(many, Refusal::TooMany { max: 2.0 });
-    assert!(many.to_string().contains("at most 2"));
+    assert_eq!(
+        refused(KIND, &pick(&["site", "product"]), &none()),
+        Refusal::NotOne
+    );
+    assert_eq!(
+        refused(MOOD, &pick(&["ed", "sw", "br"]), &none()),
+        Refusal::TooMany { max: 2 }
+    );
+}
+
+#[test]
+fn a_max_below_zero_refuses_even_an_empty_pick() {
+    let fence = "@choice id=m select=many min=0 max=-1\n- a | A";
+    assert_eq!(
+        refused(fence, &pick(&[]), &none()),
+        Refusal::TooMany { max: -1 }
+    );
+}
+
+#[test]
+fn a_bound_past_the_integers_saturates_and_still_refuses() {
+    let fence = "@choice id=m select=many min=99999999999999999999\n- a | A";
+    assert_eq!(
+        refused(fence, &pick(&["a"]), &none()),
+        Refusal::TooFew { min: i64::MAX }
+    );
+}
+
+#[test]
+fn a_renderer_reads_the_bounds_and_the_track_the_stamp_reads() {
+    let rows = block("@choice id=m select=many min=2abc max=3\n- a\n- b\n- c\n- d");
+    assert!(rows.is_multi());
+    assert_eq!(rows.pick_bounds(), (2, Some(3)));
+    assert_eq!(
+        rows.stamp(&pick(&["a"]), &none()),
+        Err(Refusal::TooFew { min: 2 })
+    );
+    assert_eq!(
+        block("@choice id=m select=many\n- a").pick_bounds(),
+        (1, None)
+    );
+    assert!(!block("@choice id=m select=Many\n- a\n- b").is_multi());
+    assert_eq!(block("@scale id=s steps=7abc\n% a | L | R").steps(), 7);
+    assert_eq!(block("@scale id=s steps=12\n% a | L | R").steps(), 5);
 }
 
 #[test]
@@ -42,7 +84,6 @@ fn a_field_that_fails_its_own_check_or_one_the_block_never_asked_for() {
     assert!(
         matches!(&legal, Refusal::Field { name, source } if name == "legal" && source.reason == Reason::Required)
     );
-    assert!(legal.to_string().contains("legal"));
     // The failed check is the source, not repeated in the refusal's own words.
     assert!(std::error::Error::source(&legal).is_some());
 
@@ -55,31 +96,33 @@ fn a_field_that_fails_its_own_check_or_one_the_block_never_asked_for() {
         matches!(&site, Refusal::Field { name, source } if name == "site" && source.reason == Reason::Format)
     );
 
-    let stray = refused(
-        COMPANY,
-        &input(&[("legal", "Acme"), ("admin", "yes")]),
-        &none(),
+    assert_eq!(
+        refused(
+            COMPANY,
+            &input(&[("legal", "Acme"), ("admin", "yes")]),
+            &none(),
+        ),
+        Refusal::NotAField {
+            name: "admin".to_owned()
+        }
     );
-    assert!(stray.to_string().contains("\"admin\""));
 }
 
 #[test]
 fn a_notch_off_the_track_or_a_dial_that_is_not_there() {
-    assert!(
-        refused(TONE, &scale(&[("formal", 6)]), &none())
-            .to_string()
-            .contains("from 1 to 5")
-    );
+    let notch = |notch| Refusal::Notch {
+        name: "formal".to_owned(),
+        notch,
+        steps: 5,
+    };
+    assert_eq!(refused(TONE, &scale(&[("formal", 6)]), &none()), notch(6));
     // The reference also refuses 2.5; an `i64` notch cannot be fractional.
-    assert!(
-        refused(TONE, &scale(&[("formal", 0)]), &none())
-            .to_string()
-            .contains("from 1 to 5")
-    );
-    assert!(
-        refused(TONE, &scale(&[("volume", 2)]), &none())
-            .to_string()
-            .contains("\"volume\"")
+    assert_eq!(refused(TONE, &scale(&[("formal", 0)]), &none()), notch(0));
+    assert_eq!(
+        refused(TONE, &scale(&[("volume", 2)]), &none()),
+        Refusal::NotADial {
+            name: "volume".to_owned()
+        }
     );
 }
 
@@ -89,15 +132,13 @@ fn an_answer_of_the_wrong_shape_for_the_block() {
         refused(KIND, &scale(&[]), &none()),
         Refusal::NoDials { kind: Kind::Choice }
     );
-    assert!(
-        refused(KIND, &scale(&[]), &none())
-            .to_string()
-            .contains("no dials")
+    assert_eq!(
+        refused(TONE, &pick(&["x"]), &none()),
+        Refusal::NoRows { kind: Kind::Scale }
     );
-    assert!(
-        refused(TONE, &pick(&["x"]), &none())
-            .to_string()
-            .contains("no rows to pick")
+    assert_eq!(
+        refused(TONE, &input(&[]), &none()),
+        Refusal::NoFields { kind: Kind::Scale }
     );
 }
 
