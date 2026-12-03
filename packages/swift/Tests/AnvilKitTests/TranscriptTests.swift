@@ -89,6 +89,23 @@ struct TranscriptTests {
         #expect(transcript.folds["plain"] == nil)
     }
 
+    /// A host that reused a turn id took the whole transcript down:
+    /// `Dictionary(uniqueKeysWithValues:)` traps on a repeated key.
+    @Test("two human turns with one id: the first one's fold is kept, and it says so")
+    func repeatedTurnIdIsSaid() throws {
+        let transcript = AnvilTranscript([
+            .agent(id: "1", fences: [Self.ask]),
+            .human(id: "h", text: "First.\n" + Self.stamp("stage")),
+            .human(id: "h", text: "Second.\n" + Self.stamp("prod")),
+            .human(id: "h", text: "Third.\n" + Self.stamp("prod")),
+        ])
+        #expect(transcript.folds["h"]?.prose == "First.")
+        #expect(transcript.warnings.map(\.message) == ["more than one turn has the id \"h\"; only the first is drawn"])
+        // Every stamp is still history: the ledger is keyed by block, not turn.
+        #expect(transcript.ledger["deploy"]?.stamp?.picked == ["stage"])
+        #expect(transcript.ledger["deploy"]?.refused.count == 2)
+    }
+
     @Test("a stamp whose block is not in the transcript is not folded away")
     func orphanStays() throws {
         let transcript = AnvilTranscript([.human(id: "h", text: Self.stamp("prod"))])

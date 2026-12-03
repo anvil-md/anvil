@@ -11,6 +11,8 @@ struct AnvilFirstOfEach {
         case row = "more than one row answers to"
         case field = "more than one field is named"
         case dial = "more than one dial is named"
+        /// AnvilTranscript's own: a fold is found by its human turn's id.
+        case turn = "more than one turn has the id"
     }
 
     let what: What

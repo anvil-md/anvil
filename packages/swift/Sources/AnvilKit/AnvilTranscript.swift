@@ -25,6 +25,9 @@ public struct AnvilTranscript: Sendable {
     public let asked: Set<String>
     /// Per human turn that carried a stamp: what is left to draw.
     public let folds: [String: Fold]
+    /// What the turns got wrong. Today one thing: two human turns with stamps
+    /// that share an id, where only the first one's fold is kept.
+    public let warnings: [AnvilWarning]
 
     /// What a human turn with stamps in it renders as (SPEC 6.3).
     public struct Fold: Sendable, Equatable {
@@ -67,9 +70,22 @@ public struct AnvilTranscript: Sendable {
 
         self.ledger = ledger
         self.asked = asked
-        folds = Dictionary(uniqueKeysWithValues: stamped.map { turn, read in
-            (turn, Fold(prose: read.prose, orphans: read.stamps.filter { !asked.contains($0.block) }))
-        })
+        // A fold is found by its turn's id, so a host that reuses one gets
+        // the first turn's fold, said, rather than a trap: building this with
+        // `uniqueKeysWithValues` crashed on the repeated key. Every stamp is
+        // in the ledger either way; it is keyed by block, not by turn.
+        var turns = AnvilFirstOfEach(.turn)
+        var folds: [String: Fold] = [:]
+        var warnings: [AnvilWarning] = []
+        for (turn, read) in stamped {
+            if let repeated = turns.repeated(turn) {
+                warnings += repeated.map { AnvilWarning($0) }
+                continue
+            }
+            folds[turn] = Fold(prose: read.prose, orphans: read.stamps.filter { !asked.contains($0.block) })
+        }
+        self.folds = folds
+        self.warnings = warnings
     }
 
     /// A stamp that does not say who answered, or when, takes its turn's
