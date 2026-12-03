@@ -442,6 +442,10 @@ public enum AnvilParser {
                 var value = String(token[token.index(after: equals)...])
                 if value.hasPrefix("\""), value.hasSuffix("\""), value.count >= 2 {
                     value = String(value.dropFirst().dropLast())
+                } else if value.isEmpty {
+                    // `key=` with nothing after it is a bare `key`, as the
+                    // reference reads it; only `key=""` is the empty string.
+                    value = "true"
                 }
                 attributes[key] = value
             }
@@ -449,8 +453,9 @@ public enum AnvilParser {
             // SPEC 11: `steps=` resolves once, here, and is written back, so
             // the dials, the stamp and any renderer hold to one number. A
             // whole number outside 2...11 is clamped to the nearer end;
-            // anything else is 5. Both are said.
-            if let raw = attributes["steps"] {
+            // anything else is 5. Both are said. A @scale's only (SPEC 4.8):
+            // anywhere else it is neither resolved nor warned about.
+            if resolvedKind == .scale, let raw = attributes["steps"] {
                 let authored = AnvilParser.wholeNumber(raw)
                 steps = authored.map { min(max($0, 2), 11) } ?? 5
                 if authored == nil {

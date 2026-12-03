@@ -2160,6 +2160,26 @@
           "xml": "<stamp block=\"c\" kind=\"choice\" values=\"a\" labels=\"A\">\nI picked A.\n</stamp>"
         }
       }
+    },
+    {
+      "id": "steps-is-read-on-scale-only",
+      "spec": "4.8",
+      "title": "steps= belongs to @scale: on any other block it is neither resolved nor warned about",
+      "source": "@choice id=c steps=99\n? Q\n- a | A",
+      "expect": {
+        "blocks": [{ "kind": "choice", "optionValues": ["a"] }],
+        "warnings": []
+      }
+    },
+    {
+      "id": "scale-steps-left-empty",
+      "spec": "11",
+      "title": "steps= with nothing after it is a bare steps, read as \"true\", which is not a whole number",
+      "source": "@scale id=s steps=\n% a | Lo | Hi",
+      "expect": {
+        "blocks": [{ "kind": "scale", "steps": 5, "dialValues": [3] }],
+        "warnings": ["steps=\"true\" is not a whole number, using 5"]
+      }
     }
   ]
 }

@@ -249,7 +249,8 @@ function openBlock(line: string): Cursor {
   const known = KIND_SET.has(rawKind)
   const block = known ? blank(rawKind as AnvilKind) : unknownBlock(line, `unknown block "@${rawKind || '?'}"`)
   if (known) block.attrs = parseAttrs(m?.[2] ?? '')
-  return { block, steps: readSteps(block), attached: false }
+  // steps= is a @scale's (§4.8): read, clamped and warned about there only.
+  return { block, steps: block.kind === 'scale' ? readSteps(block) : DEFAULT_STEPS, attached: false }
 }
 
 /**
