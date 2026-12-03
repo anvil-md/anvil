@@ -24,7 +24,6 @@
 import {
   type AnvilBlock,
   type AnvilOption,
-  attrNumber,
   attrString,
   blockA11y,
   defaulted,
@@ -39,6 +38,7 @@ import {
   PICK_KINDS,
   recommended,
   safeUrl,
+  scaleSteps,
 } from '@anvil-md/parser'
 import { fieldChecks } from './checks'
 import { md, ptr } from './text'
@@ -245,7 +245,7 @@ class Build {
   }
 
   private scale(b: AnvilBlock, s: string, head: string[]): [string[], string[]] {
-    const steps = attrNumber(b, 'steps', 5)
+    const steps = scaleSteps(b)
     this.data[s] = { dials: Object.fromEntries(b.dials.map(d => [d.name, d.value])) }
     const controls = b.dials.map((d, i) => {
       return this.add({

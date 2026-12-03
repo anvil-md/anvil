@@ -49,6 +49,7 @@ import {
   safeColor,
   safeFont,
   safeUrl,
+  scaleSteps,
   type TaskState,
   taskProgress,
   withUnit,
@@ -325,11 +326,9 @@ export function renderInput(b: AnvilBlock, ask?: Ask): string {
 
 export function renderScale(b: AnvilBlock, ask?: Ask): string {
   if (!b.dials.length) return '<p class="anvil-empty">No dials.</p>'
-  // The parser already resolved `steps` and wrote it back, so this reads the
-  // same number the dial values were clamped against. Re-deriving it here with
-  // a different rule put the knob at `left: 300%` for `steps=1`: the parser
-  // defaulted to 5 and clamped the value to 4, the renderer clamped to 2.
-  const steps = Math.min(11, Math.max(2, attrNumber(b, 'steps', 5)))
+  // The number the parser resolved and the dial values were clamped against,
+  // with no rule of its own (scaleSteps).
+  const steps = scaleSteps(b)
   const rows = b.dials
     .map(d => {
       const notch = dialNotch(ask, d.name, d.value)

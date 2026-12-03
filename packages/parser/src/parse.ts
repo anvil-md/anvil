@@ -33,6 +33,7 @@ import {
   chartClip,
   chartNumber,
   chartRender,
+  DEFAULT_STEPS,
   DIAL_KINDS,
   defaultProblems,
   FIELD_KINDS,
@@ -47,7 +48,6 @@ import {
 } from './types'
 
 const KIND_SET = new Set<string>(ANVIL_KINDS)
-const DEFAULT_STEPS = 5
 const MIN_STEPS = 2
 const MAX_STEPS = 11
 const HEADER = /^@(\w+)\s*(.*)$/

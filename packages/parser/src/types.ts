@@ -422,6 +422,19 @@ export function attrNumber(block: AnvilBlock, key: string, fallback: number): nu
   return (typeof v === 'string' ? wholeNumber(v) : null) ?? fallback
 }
 
+/** The notches on a @scale that says no steps= (§4.8). */
+export const DEFAULT_STEPS = 5
+
+/**
+ * A @scale's notch count, as the parser resolved it (§11). The parser clamps
+ * steps= once and writes it back; the stamp, a renderer and the a2ui export all
+ * read that number here, and none applies a rule of its own. A renderer with
+ * its own copy of the rule once put the knob at left:300%.
+ */
+export function scaleSteps(block: AnvilBlock): number {
+  return attrNumber(block, 'steps', DEFAULT_STEPS)
+}
+
 /**
  * The kinds whose rows a human picks: the only ones a pick stamps, a `query=`
  * fills (§4.1.2) and `default=` pre-checks (§4.1.3).

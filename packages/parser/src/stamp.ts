@@ -16,7 +16,7 @@ import { checkField } from './checks'
 import { firstOfEach } from './first'
 import { liveSource } from './live'
 import type { AnvilBlock, AnvilOption } from './types'
-import { attrNumber, DIAL_KINDS, defaulted, FIELD_KINDS, isMulti, PICK_KINDS } from './types'
+import { attrNumber, DIAL_KINDS, defaulted, FIELD_KINDS, isMulti, PICK_KINDS, scaleSteps } from './types'
 
 export type StampAttr = readonly [key: string, value: string]
 
@@ -236,7 +236,7 @@ function scale(block: AnvilBlock, values: Record<string, number>): Made {
   const names = new Set(block.dials.map(d => d.name))
   const stray = Object.keys(values).find(name => !names.has(name))
   if (stray !== undefined) return refuse('notADial', `"${stray}" is not a dial of this block`)
-  const steps = attrNumber(block, 'steps', 5)
+  const steps = scaleSteps(block)
   const children: StampChild[] = []
   const said: string[] = []
   for (const d of block.dials) {

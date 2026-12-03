@@ -9,7 +9,7 @@
  * The bridge refuses a second action anyway (law III); this is what makes the
  * refusal visible instead of a button that silently does nothing.
  */
-import { type AnvilOption, type AnvilStamp, attrNumber, isMulti, PICK_KINDS } from '@anvil-md/parser'
+import { type AnvilOption, type AnvilStamp, isMulti, PICK_KINDS, scaleSteps } from '@anvil-md/parser'
 import type { Slot } from './export'
 import { md } from './text'
 import type { Component } from './types'
@@ -34,7 +34,7 @@ export function frozenComponents(slot: Slot, stamp: AnvilStamp): Component[] {
       out.push({ id: `${s}_f${i}`, component: 'Text', text: `**${md(f.label)}**: ${held?.text ? md(held.text) : '—'}` })
     })
   } else if (b.kind === 'scale') {
-    const steps = attrNumber(b, 'steps', 5)
+    const steps = scaleSteps(b)
     b.dials.forEach((d, i) => {
       const dial = stamp.children.find(c => c.name === 'dial' && c.attrs.some(([k, v]) => k === 'name' && v === d.name))
       const n = dial?.attrs.find(([k]) => k === 'value')?.[1] ?? String(d.value)

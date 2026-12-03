@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import { CORPUS } from '@anvil-md/conformance'
 import { EXAMPLES } from '../../../site/src/content/examples'
 import { DEFAULT_SOURCE, PRESETS } from '../../../site/src/scripts/playground'
+import { type AnvilBlock, type AnvilDial, parseAnvil } from '@anvil-md/parser'
+import { renderScale } from './blocks'
 import { type CardFace, renderAnvilFence } from './render'
 
 function stylesheet(): Promise<string> {
@@ -747,6 +749,18 @@ describe('regressions', () => {
         expect(Number(m[1])).toBeLessThanOrEqual(100)
       }
     }
+  })
+
+  test('the knob is placed on the steps the parser resolved, by no rule of its own', () => {
+    // The parser owns steps= (§11): resolved once, written back. The renderer
+    // clamped it again with its own copy of the rule, and two copies of a rule
+    // drift; that is how steps=1 once put the knob at left:300%. Handed steps
+    // resolved to 20, it draws 20 notches: notch 15 sits at 73.7%, not at the
+    // end of an 11-notch track.
+    const b = parseAnvil('@scale id=s steps=5\n% a | Lo | Hi | 3').blocks[0] as AnvilBlock
+    b.attrs.steps = '20'
+    ;(b.dials[0] as AnvilDial).value = 15
+    expect(renderScale(b)).toContain('left:73.7%')
   })
 
   test('an authored status loses to the rows and says so', () => {
