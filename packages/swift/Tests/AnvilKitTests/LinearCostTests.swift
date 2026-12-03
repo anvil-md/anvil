@@ -18,17 +18,17 @@ enum Cost {
     static let margin = 10.0
 
     /// The hostile run's cost over the ordinary run's.
-    static func ratio(hostile: () -> Void, ordinary: () -> Void) -> Double {
+    static func ratio(hostile: () throws -> Void, ordinary: () throws -> Void) rethrows -> Double {
         let clock = ContinuousClock()
-        func time(_ run: () -> Void) -> Double {
-            let elapsed = clock.measure(run).components
+        func time(_ run: () throws -> Void) rethrows -> Double {
+            let elapsed = try clock.measure(run).components
             return Double(elapsed.seconds) * 1000 + Double(elapsed.attoseconds) / 1e15
         }
         var bestHostile = Double.infinity
         var bestOrdinary = Double.infinity
         for _ in 0..<3 {
-            bestHostile = min(bestHostile, time(hostile))
-            bestOrdinary = min(bestOrdinary, time(ordinary))
+            bestHostile = min(bestHostile, try time(hostile))
+            bestOrdinary = min(bestOrdinary, try time(ordinary))
         }
         return bestHostile / max(bestOrdinary, 1)
     }
@@ -66,10 +66,10 @@ struct LinearCostTests {
         let rows = Self.names.map { "- \($0) | V" }.joined(separator: "\n")
         let preset = try #require(AnvilParser.parse("@choice id=c select=many max=\(Self.n) default=\(Self.names.joined(separator: ","))\n\(rows)").blocks.first)
         let plain = try #require(AnvilParser.parse("@choice id=c select=many max=\(Self.n)\n\(rows)").blocks.first)
-        #expect(AnvilAnswer.choices(preset.options).stamp(for: preset).attribute("default") == "accepted")
-        let ratio = Cost.ratio(
-            hostile: { _ = AnvilAnswer.choices(preset.options).stamp(for: preset) },
-            ordinary: { _ = AnvilAnswer.choices(plain.options).stamp(for: plain) }
+        #expect(try AnvilAnswer.choices(preset.options).stamp(for: preset).attribute("default") == "accepted")
+        let ratio = try Cost.ratio(
+            hostile: { _ = try AnvilAnswer.choices(preset.options).stamp(for: preset) },
+            ordinary: { _ = try AnvilAnswer.choices(plain.options).stamp(for: plain) }
         )
         #expect(ratio < Cost.margin, "\(ratio)")
     }

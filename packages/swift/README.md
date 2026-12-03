@@ -36,7 +36,8 @@ same SPEC 6.2 literals. Reading stamps back out of a turn and keeping the first
 one per block (`AnvilStamp.read`, `AnvilTranscript`) is this package's alone.
 
 ```swift
-let stamp = AnvilAnswer.choice(option).stamp(for: block, at: .now, by: "Ana")
+let document = AnvilParser.parse(source, partial: !fenceClosed)  // SPEC 5
+let stamp = try AnvilAnswer.choice(option).stamp(for: block, at: .now, by: "Ana")
 send(stamp.xml)                                  // the one serializer (6.2)
 
 let read = AnvilStamp.read(humanTurnText)        // stamps back out of a turn
@@ -44,6 +45,10 @@ let transcript = AnvilTranscript(turns)          // first stamp per block wins
 transcript.ledger["deploy"]?.stamp               // decided, frozen
 transcript.ledger["deploy"]?.refused             // later ones, kept and inert
 ```
+
+A stamp is refused, as the reference refuses it, with an `AnvilRefusal`: for a
+block of a fence still streaming (`.streaming`, SPEC 5), and for rows offered by
+a function the block's `query=` does not call (`.notQueried`).
 
 Tested against SPEC 6.2's own literals (`StampSerializerTests`). Derived ids
 are the reference parser's, hash for hash (`DerivedIdTests`), because the id

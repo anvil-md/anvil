@@ -30,7 +30,7 @@ struct LiveStampTests {
         let block = try #require(AnvilParser.parse(Self.fence).blocks.first)
         let source = try #require(block.liveSource)
         let rows = try Self.rows(Self.slots).options
-        let stamp = AnvilAnswer.choice(rows[1])
+        let stamp = try AnvilAnswer.choice(rows[1])
             .stamp(for: block, offered: AnvilLiveOffer(fn: source.fn, rows: rows), body: "I picked 10:30.")
         #expect(stamp.xml == """
         <stamp block="slot" kind="choice" value="1030" label="10:30" query="calendar.free">
@@ -51,10 +51,10 @@ struct LiveStampTests {
         """).blocks.first)
         #expect(block.defaulted == ["morning"])
         let rows = try Self.rows(Self.slots).options
-        let stamp = AnvilAnswer.choices([rows[0]]).stamp(for: block, offered: AnvilLiveOffer(fn: "calendar.free", rows: rows))
+        let stamp = try AnvilAnswer.choices([rows[0]]).stamp(for: block, offered: AnvilLiveOffer(fn: "calendar.free", rows: rows))
         #expect(stamp.attribute("default") == nil)
         #expect(stamp.body == "I picked 10:00.")
-        let written = AnvilAnswer.choices([block.options[0]]).stamp(for: block, offered: nil)
+        let written = try AnvilAnswer.choices([block.options[0]]).stamp(for: block, offered: nil)
         #expect(written.attribute("default") == "accepted")
     }
 
@@ -69,7 +69,7 @@ struct LiveStampTests {
         - b | B
         """).blocks.first)
         let rows = [AnvilOption(id: "a", title: "A"), AnvilOption(id: "a", title: "A again"), AnvilOption(id: "b", title: "B")]
-        let stamp = AnvilAnswer.choices([rows[0], rows[1]]).stamp(for: block, offered: AnvilLiveOffer(fn: "x.y", rows: rows))
+        let stamp = try AnvilAnswer.choices([rows[0], rows[1]]).stamp(for: block, offered: AnvilLiveOffer(fn: "x.y", rows: rows))
         #expect(stamp.attribute("values") == "a")
         #expect(stamp.attribute("labels") == "A")
         #expect(stamp.attribute("default") == "accepted")
@@ -77,16 +77,51 @@ struct LiveStampTests {
         #expect(!stamp.xml.contains("A again"))
     }
 
+    /// The stamp writes `query=` as the rows' source: only the function the
+    /// agent asked for can have offered them. Any function's rows were
+    /// stamped, on a block with no `query=` too.
+    @Test("SPEC 4.1.2: rows offered by a function the block does not call are refused")
+    func offeredByAnotherFunctionIsRefused() throws {
+        let block = try #require(AnvilParser.parse(Self.fence).blocks.first)
+        let rows = try Self.rows(Self.slots).options
+        #expect(throws: AnvilRefusal.notQueried(function: "mail.send")) {
+            try AnvilAnswer.choice(rows[0]).stamp(for: block, offered: AnvilLiveOffer(fn: "mail.send", rows: rows))
+        }
+        #expect(AnvilRefusal.notQueried(function: "mail.send").description == "\"mail.send\" is not this block's query=")
+        let plain = try #require(AnvilParser.parse("@choice id=p\n- a | A").blocks.first)
+        #expect(throws: AnvilRefusal.notQueried(function: "calendar.free")) {
+            try AnvilAnswer.choice(rows[0]).stamp(for: plain, offered: AnvilLiveOffer(fn: "calendar.free", rows: rows))
+        }
+        _ = try AnvilAnswer.choice(rows[0]).stamp(for: block, offered: AnvilLiveOffer(fn: "calendar.free", rows: rows))
+    }
+
+    /// Every block renders inert until the fence closes: one answered before
+    /// its last row arrived is a question nobody finished reading.
+    @Test("SPEC 5, 14.4: a block from a fence still streaming is refused, nested ones included")
+    func streamingIsRefused() throws {
+        let fence = "@choice id=c\n? Q\n- a | A\n- b | B"
+        let open = try #require(AnvilParser.parse(fence, partial: true).blocks.first)
+        #expect(open.isPartial)
+        #expect(throws: AnvilRefusal.streaming) { try AnvilAnswer.choice(open.options[0]).stamp(for: open) }
+        #expect(AnvilRefusal.streaming.description == "the fence is still streaming; nothing can be answered yet")
+        let nested = try #require(AnvilParser.parse("@grid\n\(fence)", partial: true).blocks.first?.children.first)
+        #expect(throws: AnvilRefusal.streaming) { try AnvilAnswer.choice(nested.options[0]).stamp(for: nested) }
+        let closed = try #require(AnvilParser.parse(fence).blocks.first)
+        #expect(!closed.isPartial)
+        _ = try AnvilAnswer.choice(closed.options[0]).stamp(for: closed)
+    }
+
     @Test("a stamped live block reads back exactly the rows it was shown, face included")
     func offeredRoundTrips() throws {
-        let block = try #require(AnvilParser.parse(Self.fence).blocks.first)
+        // The block's own function: rows from any other are refused.
+        let block = try #require(AnvilParser.parse("@gallery id=mood query=\"fonts.mood\"\n? Which feels right?").blocks.first)
         let rows = try Self.rows("""
         [{"value": "ed", "label": "Editorial", "img": "https://example.com/ed.jpg", "alt": "a serif page"},
          {"value": "br", "label": "Brutal", "swatch": ["#111", "#fff"], "danger": true},
          {"value": "q", "label": "say \\"hi\\"\\"/><offered value=\\"x"}]
         """).options
         let at = Date(timeIntervalSince1970: 1_800_000_000)
-        let written = AnvilAnswer.choice(rows[0]).stamp(for: block, offered: AnvilLiveOffer(fn: "fonts.mood", rows: rows), at: at)
+        let written = try AnvilAnswer.choice(rows[0]).stamp(for: block, offered: AnvilLiveOffer(fn: "fonts.mood", rows: rows), at: at)
         let read = try #require(AnvilStamp.read(written.xml).stamps.first)
 
         #expect(read.query == "fonts.mood")
@@ -99,8 +134,8 @@ struct LiveStampTests {
     @Test("a stamp with no offer says the written rows were shown")
     func noOfferMeansWrittenRows() throws {
         let block = try #require(AnvilParser.parse(Self.fence).blocks.first)
-        let plain = AnvilAnswer.choice(block.options[0]).stamp(for: block, offered: nil)
-        #expect(plain == AnvilAnswer.choice(block.options[0]).stamp(for: block))
+        let plain = try AnvilAnswer.choice(block.options[0]).stamp(for: block, offered: nil)
+        #expect(try plain == AnvilAnswer.choice(block.options[0]).stamp(for: block))
         #expect(AnvilStamp.read(plain.xml).stamps.first?.offered == nil)
     }
 

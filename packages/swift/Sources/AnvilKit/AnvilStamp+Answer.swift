@@ -8,15 +8,20 @@ public extension AnvilAnswer {
     ///     back days later still knows which day.
     ///   - by: who answered, where more than one human can act.
     ///   - body: the courtesy sentence. Nil writes the default one.
-    func stamp(for block: AnvilDocument.Parsed, at: Date? = nil, by: String? = nil, body: String? = nil) -> AnvilStamp {
-        stamp(for: block, shown: block.options, at: at, by: by, body: body)
+    /// - Throws: ``AnvilRefusal/streaming`` for a block of a fence still
+    ///   arriving (SPEC 5).
+    func stamp(
+        for block: AnvilDocument.Parsed, at: Date? = nil, by: String? = nil, body: String? = nil
+    ) throws(AnvilRefusal) -> AnvilStamp {
+        try stamp(for: block, shown: block.options, at: at, by: by, body: body)
     }
 
     /// `shown` is the rows the human actually saw: the written ones, or a live
     /// block's offered rows (SPEC 4.1.2). Defaults are matched against them.
     internal func stamp(
         for block: AnvilDocument.Parsed, shown: [AnvilOption], at: Date?, by: String?, body: String?
-    ) -> AnvilStamp {
+    ) throws(AnvilRefusal) -> AnvilStamp {
+        if block.isPartial { throw .streaming }
         let (attributes, children, courtesy) = payload(for: block, shown: shown)
         var tail: [AnvilStamp.Attribute] = []
         if let at { tail.append(.init("at", at.ISO8601Format())) }

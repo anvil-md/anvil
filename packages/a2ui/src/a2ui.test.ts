@@ -229,6 +229,15 @@ describe('live rows (§4.1.2)', () => {
     }
   })
 
+  test('rows from a function the block does not call are not drawn, and that is said', () => {
+    // The stamp refuses them (only query='s own function can offer rows), so
+    // drawing them would hand the human buttons no press could ever stamp.
+    const { bridge, r } = open(SLOT, { offered: { slot: { fn: 'mail.send', rows } } })
+    expect(bridge.warnings.join(' ')).toContain('rows were offered by mail.send, not query=calendar.free; the written rows are offered')
+    const reply = bridge.receive(r.press('b0_r0', AT))
+    expect(reply.ok && reply.stamp).toContain('value="morning"')
+  })
+
   test('an unresolved query offers the written rows and says so', () => {
     const { bridge } = open(SLOT)
     expect(bridge.warnings.join(' ')).toContain('query=calendar.free was not resolved')

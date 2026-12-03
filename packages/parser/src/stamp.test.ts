@@ -225,6 +225,31 @@ describe('an answer the block could not have produced is refused', () => {
     expect(refused(KIND, { kind: 'pick', values: ['admin'] })).toContain('not one of the rows offered')
   })
 
+  test('rows offered by a function the block does not call', () => {
+    // The stamp writes query= as the rows' source: only the function the agent
+    // asked for can have offered them. Any function's rows were stamped, on a
+    // block with no query= too, writing a query= the agent never wrote.
+    const rows = liveRows([{ value: '1000', label: '10:00' }]).options
+    expect(refused(SLOT, { kind: 'pick', values: ['1000'] }, { offered: { fn: 'mail.send', rows } })).toBe(
+      '"mail.send" is not this block\'s query=',
+    )
+    expect(refused(KIND, { kind: 'pick', values: ['1000'] }, { offered: { fn: 'calendar.free', rows } })).toBe(
+      '"calendar.free" is not this block\'s query=',
+    )
+    expect(stampAnswer(block(SLOT), { kind: 'pick', values: ['1000'] }, { offered: { fn: 'calendar.free', rows } }).ok).toBe(true)
+  })
+
+  test('a block from a fence still streaming, nested ones included (§5, §14.4)', () => {
+    // Every block renders inert until the fence closes: one answered before
+    // its last row arrived is a question nobody finished reading.
+    const streaming = 'the fence is still streaming; nothing can be answered yet'
+    const open = parseAnvil(KIND, { partial: true }).blocks[0] as AnvilBlock
+    expect(stampAnswer(open, { kind: 'pick', values: ['site'] })).toEqual({ ok: false, refused: streaming })
+    const nested = parseAnvil(`@grid\n${KIND}`, { partial: true }).blocks[0]?.children[0] as AnvilBlock
+    expect(stampAnswer(nested, { kind: 'pick', values: ['site'] })).toEqual({ ok: false, refused: streaming })
+    expect(stampAnswer(block(KIND), { kind: 'pick', values: ['site'] }).ok).toBe(true)
+  })
+
   test('a written row, when the live rows were what the human saw', () => {
     const rows = liveRows([{ value: '1000', label: '10:00' }]).options
     expect(refused(SLOT, { kind: 'pick', values: ['morning'] }, { offered: { fn: 'calendar.free', rows } })).toContain('not one of the rows offered')

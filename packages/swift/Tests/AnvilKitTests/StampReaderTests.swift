@@ -19,9 +19,9 @@ struct StampReaderTests {
         let scale = try #require(AnvilParser.parse("@scale id=tone\n% formal | Formal | Playful | 2").blocks.first)
         let at = try Date("2026-09-23T07:02:11Z", strategy: .iso8601)
         let stamps = [
-            AnvilAnswer.input(fields: ["legal": "Acme & \"Sons\" <Ltd>", "token": "secret"])
+            try AnvilAnswer.input(fields: ["legal": "Acme & \"Sons\" <Ltd>", "token": "secret"])
                 .stamp(for: input, at: at, by: "Ana"),
-            AnvilAnswer.scale(values: ["formal": 4]).stamp(for: scale),
+            try AnvilAnswer.scale(values: ["formal": 4]).stamp(for: scale),
         ]
         for stamp in stamps {
             let read = AnvilStamp.read(stamp.xml)
@@ -87,7 +87,7 @@ struct StampReaderTests {
     @Test("the reader survives every prefix of a real stamp")
     func total() throws {
         let block = try #require(AnvilParser.parse(Self.company).blocks.first)
-        let xml = AnvilAnswer.input(fields: ["legal": "Acme"]).stamp(for: block, by: "Ana").xml
+        let xml = try AnvilAnswer.input(fields: ["legal": "Acme"]).stamp(for: block, by: "Ana").xml
         for end in xml.indices {
             _ = AnvilStamp.read(String(xml[..<end]))
         }

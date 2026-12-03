@@ -25,7 +25,7 @@ struct StampSerializerTests {
         - product | Product UI         | accounts, state, real users
         - !scrap  | Start from scratch | we bin the existing brand
         """)
-        let stamp = AnvilAnswer.choice(block.options[1]).stamp(for: block, body: "It is a product UI.")
+        let stamp = try AnvilAnswer.choice(block.options[1]).stamp(for: block, body: "It is a product UI.")
         #expect(stamp.xml == """
         <stamp block="project-kind" kind="choice" value="product" label="Product UI">
         It is a product UI.
@@ -44,7 +44,7 @@ struct StampSerializerTests {
         - br | Brutal
         - so | Soft
         """)
-        let stamp = AnvilAnswer.choices([block.options[1], block.options[0]])
+        let stamp = try AnvilAnswer.choices([block.options[1], block.options[0]])
             .stamp(for: block, body: "I picked Editorial and Brutal.")
         #expect(stamp.xml == """
         <stamp block="mood" kind="gallery" values="ed,br" labels="Editorial,Brutal">
@@ -63,7 +63,7 @@ struct StampSerializerTests {
         _ token   | secret   | API key
         _ context | longtext | Anything I should know
         """)
-        let stamp = AnvilAnswer.input(fields: ["token": "sk-live-9f8e7d", "legal": "Acme Ltd", "context": ""])
+        let stamp = try AnvilAnswer.input(fields: ["token": "sk-live-9f8e7d", "legal": "Acme Ltd", "context": ""])
             .stamp(for: block, body: "I filled in the company details.")
         #expect(stamp.xml == """
         <stamp block="company" kind="input">
@@ -82,7 +82,7 @@ struct StampSerializerTests {
         ? Set the dials
         % formal | Formal | Playful | 2
         """)
-        let stamp = AnvilAnswer.scale(values: ["formal": 2]).stamp(for: block, body: "")
+        let stamp = try AnvilAnswer.scale(values: ["formal": 2]).stamp(for: block, body: "")
         #expect(stamp.xml == """
         <stamp block="tone" kind="scale" steps="5">
           <dial name="formal" value="2" norm="0.25" poles="Formal|Playful"/>
@@ -98,7 +98,7 @@ struct StampSerializerTests {
         % formal | Formal | Playful | 2
         % dense  | Dense  | Airy    | 3
         """)
-        let stamp = AnvilAnswer.scale(values: ["formal": 5]).stamp(for: block)
+        let stamp = try AnvilAnswer.scale(values: ["formal": 5]).stamp(for: block)
         #expect(stamp.children.map { $0.attribute("value") } == ["5", "3"])
         #expect(stamp.children.map { $0.attribute("norm") } == ["1", "0.5"])
     }
@@ -116,7 +116,7 @@ struct StampSerializerTests {
     func connectConnected() throws {
         let block = try Self.block(Self.gdrive)
         let at = try Date("2026-09-23T14:02:00Z", strategy: .iso8601)
-        let stamp = AnvilAnswer.connect(state: "connected", granted: ["drive.readonly", "drive.metadata"], account: nil)
+        let stamp = try AnvilAnswer.connect(state: "connected", granted: ["drive.readonly", "drive.metadata"], account: nil)
             .stamp(for: block, at: at, by: "Jonas", body: "I connected Google Drive.")
         #expect(stamp.xml == """
         <stamp block="gdrive" kind="connect" state="connected" provider="google-drive" \
@@ -130,7 +130,7 @@ struct StampSerializerTests {
     @Test("@connect partial names the refused scope")
     func connectPartial() throws {
         let block = try Self.block(Self.gdrive)
-        let stamp = AnvilAnswer.connect(state: "partial", granted: ["drive.readonly", "drive.metadata"], account: nil)
+        let stamp = try AnvilAnswer.connect(state: "partial", granted: ["drive.readonly", "drive.metadata"], account: nil)
             .stamp(for: block)
         #expect(stamp.attribute("state") == "partial")
         #expect(stamp.attribute("values") == "drive.readonly,drive.metadata")
@@ -141,7 +141,7 @@ struct StampSerializerTests {
     @Test("@connect declined")
     func connectDeclined() throws {
         let block = try Self.block(Self.gdrive)
-        let stamp = AnvilAnswer.connect(state: "declined", granted: [], account: nil)
+        let stamp = try AnvilAnswer.connect(state: "declined", granted: [], account: nil)
             .stamp(for: block, body: "I would rather not connect that.")
         #expect(stamp.xml == """
         <stamp block="gdrive" kind="connect" state="declined" provider="google-drive">
@@ -156,7 +156,7 @@ struct StampSerializerTests {
         @input id=x
         _ note | text
         """)
-        let stamp = AnvilAnswer.input(fields: ["note": "a</field><field name=\"y\">b & \"c\""])
+        let stamp = try AnvilAnswer.input(fields: ["note": "a</field><field name=\"y\">b & \"c\""])
             .stamp(for: block, by: "Ana \"the\" <boss>", body: "Tom & <Jerry>")
         #expect(stamp.xml.contains("<field name=\"note\">a&lt;/field&gt;&lt;field name=&quot;y&quot;&gt;b &amp; &quot;c&quot;</field>"))
         #expect(stamp.xml.contains("by=\"Ana &quot;the&quot; &lt;boss&gt;\""))
@@ -167,11 +167,11 @@ struct StampSerializerTests {
     func atAndBy() throws {
         let block = try Self.block("@choice id=a\n- x | X")
         let at = try Date("2026-09-23T07:02:11Z", strategy: .iso8601)
-        let with = AnvilAnswer.choice(block.options[0]).stamp(for: block, at: at, by: "Marcus")
+        let with = try AnvilAnswer.choice(block.options[0]).stamp(for: block, at: at, by: "Marcus")
         #expect(with.at == "2026-09-23T07:02:11Z")
         #expect(with.date == at)
         #expect(with.by == "Marcus")
-        let without = AnvilAnswer.choice(block.options[0]).stamp(for: block)
+        let without = try AnvilAnswer.choice(block.options[0]).stamp(for: block)
         #expect(without.at == nil)
         #expect(without.by == nil)
     }
@@ -188,7 +188,7 @@ struct StampSerializerTests {
     func defaultsAccepted() throws {
         let block = try Self.block(Self.alerts)
         #expect(block.defaulted == ["email", "push"])
-        let stamp = AnvilAnswer.choices([block.options[1], block.options[0]]).stamp(for: block)
+        let stamp = try AnvilAnswer.choices([block.options[1], block.options[0]]).stamp(for: block)
         #expect(stamp.xml == """
         <stamp block="alerts" kind="choice" values="email,push" labels="Email,Push" default="accepted">
         I kept the defaults: Email and Push.
@@ -199,16 +199,16 @@ struct StampSerializerTests {
     @Test("SPEC 4.1.3: a row added or removed says changed; no defaults, no marker")
     func defaultsChanged() throws {
         let block = try Self.block(Self.alerts)
-        let fewer = AnvilAnswer.choices([block.options[0]]).stamp(for: block)
+        let fewer = try AnvilAnswer.choices([block.options[0]]).stamp(for: block)
         #expect(fewer.attribute("default") == "changed")
         #expect(fewer.body == "I picked Email.")
-        let more = AnvilAnswer.choices(block.options).stamp(for: block)
+        let more = try AnvilAnswer.choices(block.options).stamp(for: block)
         #expect(more.attribute("default") == "changed")
         let plain = try Self.block("@choice id=p select=many\n- a | A\n- b | B")
-        #expect(AnvilAnswer.choices([plain.options[0]]).stamp(for: plain).attribute("default") == nil)
+        #expect(try AnvilAnswer.choices([plain.options[0]]).stamp(for: plain).attribute("default") == nil)
         let single = try Self.block("@choice id=p default=a\n- a | A\n- b | B")
         #expect(single.defaulted.isEmpty)
-        #expect(AnvilAnswer.choice(single.options[0]).stamp(for: single).attribute("default") == nil)
+        #expect(try AnvilAnswer.choice(single.options[0]).stamp(for: single).attribute("default") == nil)
     }
 
     @Test("SPEC 4.1.3: switches as they arrived say accepted; a left-out default stays on; a flip says changed")
@@ -220,7 +220,7 @@ struct StampSerializerTests {
         _ promo  | bool | Product news
         _ name   | text | Name
         """)
-        let kept = AnvilAnswer.input(fields: ["promo": "false", "name": "Ana"]).stamp(for: block)
+        let kept = try AnvilAnswer.input(fields: ["promo": "false", "name": "Ana"]).stamp(for: block)
         #expect(kept.xml == """
         <stamp block="prefs" kind="input" default="accepted">
           <field name="digest">true</field>
@@ -229,16 +229,16 @@ struct StampSerializerTests {
         I filled it in.
         </stamp>
         """)
-        let off = AnvilAnswer.input(fields: ["digest": "false"]).stamp(for: block)
+        let off = try AnvilAnswer.input(fields: ["digest": "false"]).stamp(for: block)
         #expect(off.attribute("default") == "changed")
         #expect(off.xml.contains("<field name=\"digest\">false</field>"))
-        #expect(AnvilAnswer.input(fields: ["promo": "true"]).stamp(for: block).attribute("default") == "changed")
+        #expect(try AnvilAnswer.input(fields: ["promo": "true"]).stamp(for: block).attribute("default") == "changed")
     }
 
     @Test("SPEC 11: a switch named twice is one switch, written once, and its untouched default is accepted")
     func defaultSwitchNamedTwice() throws {
         let block = try Self.block("@input id=p default=x\n_ x | bool | X\n_ x | bool | Again")
-        #expect(AnvilAnswer.input(fields: [:]).stamp(for: block).xml == """
+        #expect(try AnvilAnswer.input(fields: [:]).stamp(for: block).xml == """
         <stamp block="p" kind="input" default="accepted">
           <field name="x">true</field>
         I filled it in.
@@ -249,8 +249,8 @@ struct StampSerializerTests {
     @Test("every default courtesy sentence is a sentence")
     func defaultBodies() throws {
         let choice = try Self.block("@choice id=a\n- x | Ship it")
-        #expect(AnvilAnswer.choice(choice.options[0]).stamp(for: choice).body == "I picked Ship it.")
+        #expect(try AnvilAnswer.choice(choice.options[0]).stamp(for: choice).body == "I picked Ship it.")
         let scale = try Self.block("@scale id=s\n% firm | Loose | Locked | 4")
-        #expect(AnvilAnswer.scale(values: [:]).stamp(for: scale).body == "I set firm to 4 of 5.")
+        #expect(try AnvilAnswer.scale(values: [:]).stamp(for: scale).body == "I set firm to 4 of 5.")
     }
 }

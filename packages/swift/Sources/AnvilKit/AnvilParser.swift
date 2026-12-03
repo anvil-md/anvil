@@ -45,7 +45,7 @@ public struct AnvilDocument: Sendable {
         public let prose: [String]
         public let literal: String?
         /// Blocks inside a `@grid` or `@stack`. Empty for everything else.
-        public let children: [Parsed]
+        public internal(set) var children: [Parsed]
         /// SPEC 4.1.1: the one row the agent would pick. Nil when `recommend=`
         /// is absent or names nothing the human can pick -- it is dropped
         /// whole, never matched to the nearest row.
@@ -54,6 +54,10 @@ public struct AnvilDocument: Sendable {
         /// checked, in block order. Empty when there is no `default=` or
         /// nothing it named could stand. Never set on a single-select.
         public let defaulted: [String]
+        /// SPEC 5: true on every block of a fence still streaming, children
+        /// included -- drawn, never answered, so a stamp for it is refused.
+        /// Set by `AnvilParser.parse(_:partial:)`.
+        public internal(set) var isPartial = false
 
         public var selectMany: Bool { attributes["select"] == "many" }
         /// SPEC 4.16.5: each row's change from `was=`, computed. Nil where the
@@ -148,7 +152,23 @@ public enum AnvilParser {
     /// SPEC 4.14. Two deep, and the third is flattened.
     static let maxLayoutDepth = 2
 
-    public static func parse(_ source: String) -> AnvilDocument {
+    /// - Parameter partial: the fence is still arriving (SPEC 5). Every block
+    ///   is marked `isPartial`: drawn, and refused if anyone stamps it.
+    public static func parse(_ source: String, partial: Bool = false) -> AnvilDocument {
+        let document = read(source)
+        return partial ? AnvilDocument(blocks: markPartial(document.blocks), warnings: document.warnings) : document
+    }
+
+    private static func markPartial(_ blocks: [AnvilDocument.Parsed]) -> [AnvilDocument.Parsed] {
+        blocks.map { block in
+            var marked = block
+            marked.isPartial = true
+            marked.children = markPartial(block.children)
+            return marked
+        }
+    }
+
+    private static func read(_ source: String) -> AnvilDocument {
         var blocks: [AnvilDocument.Parsed] = []
         var warnings: [AnvilWarning] = []
         var current: Builder?

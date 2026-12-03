@@ -479,5 +479,15 @@ export function parseAnvil(source: string, opts: { partial?: boolean } = {}): An
   // An unclosed container is not an error. A fence truncated mid-grid must
   // render what arrived, the same way an unclosed ~~~ closes at the fence.
   close()
+  // §5: while the fence streams every block is inert, and the mark travels
+  // with the block so a stamp taken from it is refused wherever it is taken.
+  if (doc.partial) markPartial(doc.blocks)
   return doc
+}
+
+function markPartial(blocks: AnvilBlock[]): void {
+  for (const b of blocks) {
+    b.partial = true
+    markPartial(b.children)
+  }
 }

@@ -14,6 +14,7 @@
  */
 import { checkField } from './checks'
 import { firstOfEach } from './first'
+import { liveSource } from './live'
 import type { AnvilBlock, AnvilOption } from './types'
 import { attrNumber, defaulted, isMulti } from './types'
 
@@ -65,6 +66,9 @@ const PICKED = new Set(['choice', 'gallery'])
 
 /** The stamp for `answer` on `block`, or the reason the block refuses it. */
 export function stampAnswer(block: AnvilBlock, answer: AnvilAnswer, opts: StampOptions = {}): StampResult {
+  // §5, §14.4: a block answered before its last row arrived is a question
+  // nobody finished reading.
+  if (block.partial) return { ok: false, refused: 'the fence is still streaming; nothing can be answered yet' }
   const made = payload(block, answer, opts)
   if ('refused' in made) return { ok: false, refused: made.refused }
   const tail: StampAttr[] = []
@@ -87,6 +91,11 @@ function payload(block: AnvilBlock, answer: AnvilAnswer, opts: StampOptions): Ma
 
 function pick(block: AnvilBlock, values: string[], opts: StampOptions): Made {
   if (!PICKED.has(block.kind)) return { refused: `@${block.kind} has no rows to pick` }
+  // The stamp writes query= as the rows' source: only the function the agent
+  // asked for can have offered them, and a block with no query= was offered none.
+  if (opts.offered && liveSource(block)?.fn !== opts.offered.fn) {
+    return { refused: `"${opts.offered.fn}" is not this block's query=` }
+  }
   // One row per value, the first winning, as the parser holds written rows to:
   // offered rows come from the host and are untrusted (§8.1), and two rows
   // answering to `a` stamped values="a,a" with two <offered value="a">.

@@ -150,8 +150,12 @@ class Build {
     // An OWN key only: the id is the agent's, and `offered.constructor` is
     // Object itself, which skipped the warning below and threw in the stamp.
     const offers = this.opts.offered
-    const offer = source && offers && Object.hasOwn(offers, b.id) ? offers[b.id] : undefined
-    if (source && !offer) this.warn(b, `query=${source.fn} was not resolved; the written rows are offered`)
+    const given = source && offers && Object.hasOwn(offers, b.id) ? offers[b.id] : undefined
+    // Only query='s own function can offer rows: the stamp refuses any other's,
+    // so drawing them would be buttons no press could ever stamp.
+    const offer = given && given.fn === source?.fn ? given : undefined
+    if (given && !offer) this.warn(b, `rows were offered by ${given.fn}, not query=${source?.fn}; the written rows are offered`)
+    else if (source && !offer) this.warn(b, `query=${source.fn} was not resolved; the written rows are offered`)
     const rows = offer?.rows ?? b.options
     const mark = recommended(b)
     const marked = mark && rows.some(r => r.value === mark) ? mark : undefined

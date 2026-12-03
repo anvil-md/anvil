@@ -384,6 +384,12 @@ export interface AnvilBlock {
   prose: string
   /** Non-fatal parse complaints, surfaced in the rendered block. */
   warnings: string[]
+  /**
+   * True on every block of a fence still streaming, children included (§5):
+   * drawn, never answered, so `stampAnswer` refuses it. Absent once the fence
+   * has closed.
+   */
+  partial?: true
 }
 
 export interface AnvilDoc {
