@@ -18,7 +18,7 @@ mod shape;
 use std::io::Write as _;
 use std::process::{Command, Stdio};
 
-use anvil_md::{Fence, parse};
+use anvil_md::{Answer, Doc, Fence, Refusal, StampOptions, parse};
 use serde_json::{Value, json};
 
 use self::shape::record;
@@ -121,7 +121,7 @@ fn the_rust_parser_answers_what_the_reference_answers() {
 
     let (mut differ, mut known) = (0, 0);
     for ((source, fence), want) in inputs.iter().zip(recorded) {
-        let doc = parse(source, *fence);
+        let doc = answerable(source, *fence);
         let mut got = json!({
             "partial": *fence == Fence::Partial,
             "blocks": doc.blocks.iter().map(record).collect::<Vec<_>>(),
@@ -144,6 +144,40 @@ fn the_rust_parser_answers_what_the_reference_answers() {
         inputs.len()
     );
     assert_eq!(differ, 0);
+}
+
+/// The doc whose stamps the reference's record holds. The reference stamps a
+/// block mid-stream; this crate refuses to (README divergence 5). So a
+/// partial source must refuse every answer and otherwise read as the same
+/// blocks as the closed fence's parse, whose stamps are then compared.
+fn answerable(source: &str, fence: Fence) -> Doc {
+    let doc = parse(source, fence);
+    if fence == Fence::Complete {
+        return doc;
+    }
+    for block in doc.walk() {
+        let stamped = block.stamp(&Answer::Pick(Vec::new()), &StampOptions::new());
+        assert_eq!(stamped, Err(Refusal::Streaming), "{source:?}");
+    }
+    let complete = parse(source, Fence::Complete);
+    let unstamped = |doc: &Doc| {
+        let mut blocks = Value::from(doc.blocks.iter().map(record).collect::<Vec<_>>());
+        drop_stamps(&mut blocks);
+        blocks
+    };
+    assert_eq!(unstamped(&doc), unstamped(&complete), "{source:?}");
+    complete
+}
+
+fn drop_stamps(v: &mut Value) {
+    match v {
+        Value::Object(map) => {
+            map.remove("stamps");
+            map.values_mut().for_each(drop_stamps);
+        }
+        Value::Array(items) => items.iter_mut().for_each(drop_stamps),
+        _ => {}
+    }
 }
 
 /// The two places this crate is deliberately not the reference, undone so

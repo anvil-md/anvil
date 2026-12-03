@@ -22,7 +22,8 @@ const MAX_LAYOUT_DEPTH: usize = 2;
 ///
 /// Never fails and never panics, whatever `source` holds: a malformed line
 /// becomes something drawable and a warning on the block it touched.
-/// `fence` says whether the closing delimiter has arrived (§5).
+/// `fence` says whether the closing delimiter has arrived (§5); every block
+/// of a [`Fence::Partial`] doc refuses to stamp.
 ///
 /// ```
 /// use anvil_md::{Fence, Kind, parse};
@@ -43,10 +44,11 @@ pub fn parse(source: &str, fence: Fence) -> Doc {
     for line in source.split('\n') {
         parser.line(js::trim(line));
     }
-    Doc {
-        blocks: parser.end(),
-        fence,
+    let mut blocks = parser.end();
+    if fence == Fence::Partial {
+        blocks.iter_mut().for_each(Block::mark_streaming);
     }
+    Doc { blocks, fence }
 }
 
 #[derive(Default)]

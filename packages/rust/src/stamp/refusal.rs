@@ -10,6 +10,10 @@ use crate::model::Kind;
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Refusal {
+    /// The block came from a [`Fence::Partial`](crate::Fence::Partial) doc:
+    /// a question answered before its last row arrived is one nobody
+    /// finished reading. Parse the closed fence again and stamp that.
+    Streaming,
     /// The block has no id: a layout container, or a stray `@end`.
     NoId,
     /// A pick on a block that has no rows to pick.
@@ -87,6 +91,9 @@ pub enum Refusal {
 impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Streaming => {
+                f.write_str("the fence is still streaming; nothing can be answered yet")
+            }
             Self::NoId => f.write_str("a block with no id cannot stamp"),
             Self::NoRows { kind } => write!(f, "@{} has no rows to pick", kind.as_str()),
             Self::NoFields { kind } => write!(f, "@{} has no fields", kind.as_str()),

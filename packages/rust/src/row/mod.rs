@@ -205,7 +205,8 @@ impl TaskState {
 pub struct Task {
     /// What the box says.
     pub state: TaskState,
-    /// The first cell, the spec's `ref`: the stable handle a card's stamp carries.
+    /// The first cell, the spec's `ref`: the stable handle a card's stamp
+    /// carries. Never empty; a `String` for the reason [`Node::id`] is.
     pub reference: String,
     /// The label; the reference when the row gave none.
     pub label: String,

@@ -35,11 +35,15 @@ impl Block {
     ///
     /// # Errors
     ///
-    /// A [`Refusal`] when the block has no id, the answer is not the block's
+    /// A [`Refusal`] when the block came from a still-streaming fence, has no
+    /// id, the answer is not the block's
     /// kind of answer, it holds a value the block could not have produced, or
     /// the options offer rows from a function the block's `query=` does not
     /// call.
     pub fn stamp(&self, answer: &Answer, options: &StampOptions) -> Result<Stamp, Refusal> {
+        if self.is_streaming() {
+            return Err(Refusal::Streaming);
+        }
         let id = self.id.as_ref().ok_or(Refusal::NoId)?;
         let made = match answer {
             Answer::Pick(values) => self.pick(values, options.offered.as_ref())?,

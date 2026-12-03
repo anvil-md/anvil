@@ -24,6 +24,9 @@ import {
   optionAlt,
   parseAnvil,
   recommended,
+  safeColor,
+  safeFont,
+  safeUrl,
   stampAnswer,
   stampXml,
   taskProgress,
@@ -85,6 +88,7 @@ function record(b: AnvilBlock): unknown {
       sample: text(o.sample),
       alt: text(o.alt),
       accessible: optionAlt(o),
+      allow: [o.value, o.label, o.img ?? '', o.font ?? '', ...(o.swatch ?? [])].map(v => [safeColor(v), safeFont(v), safeUrl(v)]),
     })),
     fields: b.fields.map(f => ({
       name: f.name,

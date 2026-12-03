@@ -1,6 +1,6 @@
 //! An answer the block could not have produced is refused.
 
-use anvil_md::{Kind, Reason, Refusal, StampOptions};
+use anvil_md::{Fence, Kind, Reason, Refusal, StampOptions, parse};
 
 use crate::{COMPANY, KIND, MOOD, SLOT, TONE, block, input, live, none, pick, refused, s, scale};
 
@@ -170,4 +170,18 @@ fn rows_offered_by_a_function_the_block_never_named() {
         refused(bad, &pick(&["1000"]), &by("Not")),
         not_queried("Not")
     );
+}
+
+#[test]
+fn a_block_still_streaming_refuses_every_answer() {
+    let streaming = parse(KIND, Fence::Partial);
+    assert_eq!(
+        streaming.blocks[0].stamp(&pick(&["site"]), &none()),
+        Err(Refusal::Streaming)
+    );
+    let nested = parse("@grid\n@choice id=a\n- x | X\n@end", Fence::Partial);
+    let inner = nested.block("a").map(|b| b.stamp(&pick(&["x"]), &none()));
+    assert_eq!(inner, Some(Err(Refusal::Streaming)));
+    // The same text, once the fence closed, stamps.
+    assert!(block(KIND).stamp(&pick(&["site"]), &none()).is_ok());
 }

@@ -95,7 +95,13 @@ impl Shape {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Node {
-    /// What edges name it by.
+    /// What edges name it by: the agent's text, never empty.
+    ///
+    /// A `String` on purpose, as are [`Edge::from`], [`Edge::to`] and
+    /// [`Task::reference`](crate::Task::reference): the text is read-only
+    /// here, its one rule (non-empty) is guaranteed by the parse, and the only
+    /// way it travels back to the agent is inside an [`Answer`](crate::Answer),
+    /// which [`Block::stamp`](crate::Block::stamp) checks against the block.
     pub id: String,
     /// The label; the id when none was given.
     pub label: String,
@@ -127,9 +133,9 @@ impl Node {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Edge {
-    /// The node it leaves.
+    /// The node it leaves, by its [`Node::id`]; never empty.
     pub from: String,
-    /// The node it reaches.
+    /// The node it reaches, by its [`Node::id`]; never empty.
     pub to: String,
     /// The second cell; a chain shares one label across its segments.
     pub label: String,

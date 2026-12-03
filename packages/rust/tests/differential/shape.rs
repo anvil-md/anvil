@@ -1,6 +1,8 @@
 //! The record a block is compared by: the same shape `record.ts` writes.
 
-use anvil_md::{Answer, Attr, Block, Bound, Refusal, StampOptions};
+use anvil_md::{
+    Answer, Attr, Block, Bound, OptionRow, Refusal, StampOptions, safe_color, safe_font, safe_url,
+};
 use serde_json::{Value, json};
 
 /// The values every field is checked against, as record.ts lists them.
@@ -34,6 +36,17 @@ fn bound(b: Option<&Bound>) -> Option<String> {
         Bound::Length { chars, .. } => chars.to_string(),
         _ => b.raw().to_owned(),
     })
+}
+
+/// The three allowlists on every text a row carries, as record.ts runs them.
+fn allowed(o: &OptionRow) -> Vec<Value> {
+    let faces = [&o.img, &o.font].map(|v| v.as_deref().unwrap_or_default());
+    [o.value.as_str(), o.label.as_str()]
+        .into_iter()
+        .chain(faces)
+        .chain(o.swatch.iter().map(String::as_str))
+        .map(|v| json!([safe_color(v), safe_font(v), safe_url(v)]))
+        .collect()
 }
 
 fn number(n: f64) -> Value {
@@ -77,6 +90,7 @@ fn answered(b: &Block) -> Value {
             "sample": text(o.sample.as_deref()),
             "alt": text(o.alt.as_deref()),
             "accessible": o.accessible_name(),
+            "allow": allowed(o),
         })).collect::<Vec<_>>(),
         "fields": b.fields.iter().map(|f| json!({
             "name": f.name,

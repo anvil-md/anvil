@@ -29,6 +29,7 @@
 //! ```
 
 mod a11y;
+mod allow;
 mod cells;
 mod chart;
 mod check;
@@ -45,6 +46,7 @@ mod stamp;
 mod task;
 
 pub use a11y::{A11y, Live};
+pub use allow::{safe_color, safe_font, safe_url};
 pub use chart::{Delta, Direction, Domain, Tone};
 pub use check::{Bound, Checks, FieldError, Reason};
 pub use flow::{FlowEdge, FlowLayout};

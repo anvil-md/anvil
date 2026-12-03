@@ -25,6 +25,43 @@ pub struct Doc {
     pub fence: Fence,
 }
 
+impl Doc {
+    /// Every block, depth first: each container before the blocks it holds,
+    /// in the order written.
+    ///
+    /// ```
+    /// use anvil_md::{Fence, Kind, parse};
+    ///
+    /// let doc = parse("@grid\n@choice id=a\n- x\n@end\n@note\n> after", Fence::Complete);
+    /// let kinds: Vec<Kind> = doc.walk().map(|b| b.kind).collect();
+    /// assert_eq!(kinds, [Kind::Grid, Kind::Choice, Kind::Note]);
+    /// ```
+    pub fn walk(&self) -> impl Iterator<Item = &Block> + use<'_> {
+        let mut stack: Vec<&Block> = self.blocks.iter().rev().collect();
+        std::iter::from_fn(move || {
+            let block = stack.pop()?;
+            stack.extend(block.children.iter().rev());
+            Some(block)
+        })
+    }
+
+    /// The block a stamp's `block=` names, inside a container or not; the
+    /// first in [`Doc::walk`] order when two share an id.
+    ///
+    /// ```
+    /// use anvil_md::{Fence, parse};
+    ///
+    /// let doc = parse("@stack\n@choice id=env\n- prod\n@end", Fence::Complete);
+    /// assert_eq!(doc.block("env").map(|b| b.options.len()), Some(1));
+    /// assert!(doc.block("nope").is_none());
+    /// ```
+    #[must_use]
+    pub fn block(&self, id: &str) -> Option<&Block> {
+        self.walk()
+            .find(|b| b.id.as_ref().is_some_and(|own| own.as_str() == id))
+    }
+}
+
 /// What a block is. The set is closed on purpose (SPEC §2); a header naming
 /// anything else parses as a warned [`Kind::Note`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -107,10 +144,27 @@ impl Kind {
 /// Authored with `id=`, or derived from the block's kind and content, never
 /// its position, so it survives a re-render and a reload (§11). A derived id
 /// is the reference parser's, hash for hash: another client's stamp names it.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+///
+/// Two ids are equal when their text is: the text is all a stamp carries, so
+/// an authored id that spells a derived one names the same block on the wire.
+#[derive(Clone, Debug)]
 pub struct BlockId {
     text: String,
     derived: bool,
+}
+
+impl PartialEq for BlockId {
+    fn eq(&self, other: &Self) -> bool {
+        self.text == other.text
+    }
+}
+
+impl Eq for BlockId {}
+
+impl std::hash::Hash for BlockId {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.text.hash(state);
+    }
 }
 
 impl BlockId {
@@ -159,7 +213,7 @@ impl Attr {
 
 /// A block header's attributes, in the order first written. A key written
 /// twice keeps its first place and its last value.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Attrs {
     entries: Vec<(String, Attr)>,
 }
@@ -236,6 +290,8 @@ pub struct Block {
     /// block. Never empty by accident: a malformed row is warned about, never
     /// dropped in silence (§11).
     pub warnings: Vec<String>,
+    /// Parsed from a [`Fence::Partial`] doc: drawn, never answered.
+    streaming: bool,
 }
 
 impl Block {
@@ -257,7 +313,19 @@ impl Block {
             children: Vec::new(),
             prose: String::new(),
             warnings: Vec::new(),
+            streaming: false,
         }
+    }
+
+    /// Marks this block and every block it holds as parsed mid-stream, so
+    /// [`Block::stamp`] refuses them. Containers nest two deep at most.
+    pub(crate) fn mark_streaming(&mut self) {
+        self.streaming = true;
+        self.children.iter_mut().for_each(Self::mark_streaming);
+    }
+
+    pub(crate) const fn is_streaming(&self) -> bool {
+        self.streaming
     }
 
     /// The attribute's written value, if it has one: the reference's `attrString`.

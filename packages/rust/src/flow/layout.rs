@@ -192,20 +192,16 @@ fn order_ranks(rank: &[usize], forward: &[(usize, usize)]) -> Vec<Vec<usize>> {
     let mut bary = vec![0.0; rank.len()];
     for row in ranks.iter_mut().skip(1) {
         for &node in row.iter() {
-            let parents: Vec<usize> = forward
+            let (sum, parents) = forward
                 .iter()
                 .filter(|l| l.1 == node)
-                .map(|l| row_of[l.0])
-                .collect();
+                .fold((0.0, 0_u32), |(sum, n), l| {
+                    (sum + row_of[l.0] as f64, n + 1)
+                });
             // Every node past the first rank got there by a forward edge, so it
             // has a parent and the mean is finite: sorting by it, then by source
             // order, is the reference's comparator and a total order.
-            let sum = parents.iter().fold(0.0, |sum, &p| sum + p as f64);
-            bary[node] = if parents.is_empty() {
-                f64::INFINITY
-            } else {
-                sum / parents.len() as f64
-            };
+            bary[node] = sum / f64::from(parents);
         }
         row.sort_by(|&a, &b| bary[a].total_cmp(&bary[b]).then(a.cmp(&b)));
         for (i, &node) in row.iter().enumerate() {
