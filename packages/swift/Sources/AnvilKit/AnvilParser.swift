@@ -533,6 +533,20 @@ public enum AnvilParser {
             // otherwise, as the reference reads it. Read as an option, it was
             // drawn by nothing, and a second `- a` was refused as a repeat.
             let boxed = AnvilParser.boxState(text)
+            // SPEC 4.12, as the reference reads it: off a card, a board or a
+            // flow the box is ignored, said, and the row is an ordinary option
+            // and nothing else. A glyph that names no state is said the same
+            // way as on a card, and the box stays part of the option's value.
+            if let boxed, resolvedKind?.usesBoxRows != true {
+                guard boxed.state != nil else {
+                    let said = AnvilWarning("unknown task state \"[\(boxed.glyph)]\", using todo", line: line)
+                    return [said] + addOption(text, destructive: destructive, line: line)
+                }
+                let said = AnvilWarning("[\(boxed.glyph)] state ignored: only @card and @board have task rows", line: line)
+                let danger = boxed.rest.hasPrefix("!")
+                let rest = danger ? String(boxed.rest.dropFirst()).trimmingCharacters(in: .whitespaces) : boxed.rest
+                return [said] + addOption(rest, destructive: destructive || danger, line: line)
+            }
             let tasked = resolvedKind == .card || resolvedKind == .board
             if let box = boxed ?? (tasked ? (state: AnvilDocument.Task.State.todo, glyph: " ", rest: text) : nil) {
                 var warnings: [AnvilWarning] = []
@@ -541,21 +555,9 @@ public enum AnvilParser {
                 } else if box.state == nil {
                     warnings.append(AnvilWarning("unknown task state \"[\(box.glyph)]\", using todo", line: line))
                 }
-                if resolvedKind?.usesBoxRows != true {
-                    // SPEC 4.12: it still renders, with a complaint. The row is
-                    // read as an ordinary option so nothing is lost.
-                    warnings.append(
-                        AnvilWarning("a task row uses only @card and @board, not @\(kind)", line: line)
-                    )
-                }
                 let cells = AnvilParser.cells(box.rest)
                 guard let ref = cells.cell(0) else {
                     return warnings + [AnvilWarning("task row with no ref", line: line)]
-                }
-                // Off a card or board the box is ignored and the row is an
-                // option, so it answers to its value like any other.
-                if resolvedKind?.usesBoxRows != true {
-                    if let repeated = option(ref, line: line) { return warnings + repeated }
                 }
                 let label = cells.cell(1) ?? ref
                 let meta = cells.cell(2)
@@ -583,6 +585,12 @@ public enum AnvilParser {
                 return warnings
             }
 
+            return addOption(text, destructive: destructive, line: line)
+        }
+
+        /// `- value | Label | hint | img= swatch= font= sample=`, the row
+        /// everywhere a `-` is not a task, a datum or a flow row.
+        private func addOption(_ text: String, destructive: Bool, line: Int) -> [AnvilWarning] {
             let all = AnvilParser.cells(text)
             guard let value = all.cell(0) else { return [AnvilWarning("option row with no value", line: line)] }
             if let repeated = option(value, line: line) { return repeated }

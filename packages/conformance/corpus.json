@@ -1984,6 +1984,16 @@
           "refused": "notANotch"
         }
       }
+    },
+    {
+      "id": "choice-box-row-is-an-option",
+      "spec": "4.12",
+      "title": "a box on a @choice row is ignored and said, and a glyph naming no state stays in the value; neither row is a task",
+      "source": "@choice id=c\n? Q\n- [x] a | A\n- [?] b | B",
+      "expect": {
+        "blocks": [{ "kind": "choice", "optionValues": ["a", "[?] b"], "optionLabels": ["A", "B"], "taskStates": [] }],
+        "warnings": ["[x] state ignored: only @card and @board have task rows", "unknown task state \"[?]\", using todo"]
+      }
     }
   ]
 }
