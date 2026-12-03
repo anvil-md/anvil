@@ -29,6 +29,13 @@ pub enum Refusal {
     },
     /// One value picked twice.
     PickedTwice,
+    /// Rows offered by a function this block's `query=` does not call, or on
+    /// a block with no live `query=` at all: the stamp would record a source
+    /// the agent never asked for.
+    NotQueried {
+        /// The function the rows were offered by.
+        function: String,
+    },
     /// A value that was not among the rows offered.
     NotOffered {
         /// The value.
@@ -85,6 +92,9 @@ impl fmt::Display for Refusal {
             Self::NoFields { kind } => write!(f, "@{} has no fields", kind.as_str()),
             Self::NoDials { kind } => write!(f, "@{} has no dials", kind.as_str()),
             Self::PickedTwice => f.write_str("the same row was picked twice"),
+            Self::NotQueried { function } => {
+                write!(f, "\"{function}\" is not this block's query=")
+            }
             Self::NotOffered { value } => write!(f, "\"{value}\" was not one of the rows offered"),
             Self::NotOne => f.write_str("select=one takes exactly one row"),
             Self::TooFew { min } => write!(f, "at least {min} rows must be picked"),

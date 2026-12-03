@@ -12,6 +12,7 @@ mod child;
 mod refusal;
 
 use std::collections::BTreeMap;
+use std::fmt;
 
 pub use self::refusal::Refusal;
 use crate::model::Kind;
@@ -34,16 +35,32 @@ pub const STAMP_MASK: &str = "••••••";
 /// assert!(stamp.to_xml().contains("<dial name=\"formal\" value=\"4\" norm=\"0.75\" poles=\"Formal|Playful\"/>"));
 /// # Ok::<(), anvil_md::Refusal>(())
 /// ```
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Answer {
     /// @choice or @gallery: the picked row values; one on select=one.
     Pick(Vec<String>),
     /// @input: a value per field name. A secret is masked by the stamp, not
-    /// the caller. A pre-set switch left out keeps its default.
+    /// the caller, and `Debug` prints the names only. A pre-set switch left
+    /// out keeps its default.
     Input(BTreeMap<String, String>),
     /// @scale: a 1-based notch per dial name. A dial left out keeps its default.
     Scale(BTreeMap<String, i64>),
+}
+
+// An @input answer may hold a secret, and hosts log answers: its Debug names
+// the fields and never prints a value (RS-PUB-8).
+impl fmt::Debug for Answer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Pick(values) => f.debug_tuple("Pick").field(values).finish(),
+            Self::Input(fields) => f
+                .debug_tuple("Input")
+                .field(&fields.keys().collect::<Vec<_>>())
+                .finish(),
+            Self::Scale(notches) => f.debug_tuple("Scale").field(notches).finish(),
+        }
+    }
 }
 
 /// The rows a live block showed (§4.1.2), when they were not the written ones.
@@ -110,6 +127,8 @@ impl StampOptions {
 
     /// The rows a live block offered and the function they came from: a pick
     /// is checked against these, and the stamp records every one (§4.1.2).
+    /// `function` must be the one the block's `query=` calls, or the stamp
+    /// refuses with [`Refusal::NotQueried`].
     #[must_use]
     pub fn offered(mut self, function: impl Into<String>, rows: Vec<OptionRow>) -> Self {
         self.offered = Some(Offered {

@@ -36,7 +36,9 @@ impl Block {
     /// # Errors
     ///
     /// A [`Refusal`] when the block has no id, the answer is not the block's
-    /// kind of answer, or it holds a value the block could not have produced.
+    /// kind of answer, it holds a value the block could not have produced, or
+    /// the options offer rows from a function the block's `query=` does not
+    /// call.
     pub fn stamp(&self, answer: &Answer, options: &StampOptions) -> Result<Stamp, Refusal> {
         let id = self.id.as_ref().ok_or(Refusal::NoId)?;
         let made = match answer {
@@ -60,6 +62,20 @@ impl Block {
     }
 
     fn pick(&self, values: &[String], offered: Option<&Offered>) -> Result<Made, Refusal> {
+        if !matches!(self.kind, Kind::Choice | Kind::Gallery) {
+            return Err(Refusal::NoRows { kind: self.kind });
+        }
+        // The stamp records `query=` as the rows' source: only the function
+        // the agent asked for can have offered them.
+        if let Some(offered) = offered
+            && self
+                .live_source()
+                .is_none_or(|source| source.function != offered.function)
+        {
+            return Err(Refusal::NotQueried {
+                function: offered.function.clone(),
+            });
+        }
         let rows = offered.map_or(self.options.as_slice(), |o| o.rows.as_slice());
         let shown: HashSet<&str> = rows.iter().map(|r| r.value.as_str()).collect();
         let picked = self.picked(values, rows, &shown)?;
@@ -108,9 +124,6 @@ impl Block {
         rows: &'r [OptionRow],
         shown: &HashSet<&str>,
     ) -> Result<Vec<&'r OptionRow>, Refusal> {
-        if !matches!(self.kind, Kind::Choice | Kind::Gallery) {
-            return Err(Refusal::NoRows { kind: self.kind });
-        }
         let chosen: HashSet<&str> = values.iter().map(String::as_str).collect();
         if chosen.len() != values.len() {
             return Err(Refusal::PickedTwice);

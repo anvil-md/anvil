@@ -76,7 +76,7 @@ U+FEFF, U+0085, the Kelvin sign, an astral emoji, a lone `\r`).
 The default run compares 18,286 sources. A deeper run
 (`ANVIL_DIFF_MUTANTS=1000 ANVIL_DIFF_SEED=987654321`) compared 261,310 with no
 difference beyond the first two below; no source it compares reaches the
-third.
+others.
 
 ### Where this crate is deliberately not the reference
 
@@ -93,6 +93,11 @@ third.
    label, which the reference holds as one string; copied into every segment
    it was an allocation quadratic in the line's length (`- 0->1->…->9999 |`
    a 40 KB label took 400 MB). No input under those limits differs.
+4. Rows handed to `StampOptions::offered` are refused
+   (`Refusal::NotQueried`) unless the block's live `query=` calls the
+   function named with them. The reference stamps them on any @choice or
+   @gallery, writing a `query=` into the record that the agent never wrote.
+   The differential test offers no rows, so it never reaches this.
 
 The model also says some things in Rust's terms rather than JavaScript's: a
 block with no id (a layout container, a stray `@end`) has `id: None` rather

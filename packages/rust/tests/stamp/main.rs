@@ -201,3 +201,18 @@ fn a_label_cannot_rewrite_the_record() {
     assert!(out.contains("label=\"say &quot;hi&quot;/&gt;&lt;stamp block=&quot;evil\""));
     assert_eq!(out.matches("<stamp").count(), 1);
 }
+
+/// An answer is logged by hosts; a secret field's value must never reach a
+/// log through it (RS-PUB-8).
+#[test]
+fn an_answer_debugs_field_names_never_their_values() {
+    let shown = format!("{:?}", input(&[("password", "hunter2"), ("legal", "Acme")]));
+    assert!(
+        shown.contains("password") && shown.contains("legal"),
+        "{shown}"
+    );
+    assert!(
+        !shown.contains("hunter2") && !shown.contains("Acme"),
+        "{shown}"
+    );
+}

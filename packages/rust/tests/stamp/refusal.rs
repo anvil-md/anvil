@@ -148,3 +148,26 @@ fn a_block_with_no_id_cannot_stamp() {
     assert_eq!(grid.stamp(&pick(&["x"]), &none()), Err(Refusal::NoId));
     assert!(grid.children[0].stamp(&pick(&["x"]), &none()).is_ok());
 }
+
+#[test]
+fn rows_offered_by_a_function_the_block_never_named() {
+    let rows = || live(&[&[("value", s("1000")), ("label", s("10:00"))]]);
+    let by = |function: &str| StampOptions::new().offered(function, rows());
+    let not_queried = |function: &str| Refusal::NotQueried {
+        function: function.to_owned(),
+    };
+    assert_eq!(
+        refused(SLOT, &pick(&["1000"]), &by("weather.now")),
+        not_queried("weather.now")
+    );
+    // No query= at all, or one that is not live: nothing could have offered rows.
+    assert_eq!(
+        refused(KIND, &pick(&["1000"]), &by("calendar.free")),
+        not_queried("calendar.free")
+    );
+    let bad = "@choice id=b query=\"Not A Function\"\n- a | A";
+    assert_eq!(
+        refused(bad, &pick(&["1000"]), &by("Not")),
+        not_queried("Not")
+    );
+}
