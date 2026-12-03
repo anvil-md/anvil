@@ -114,6 +114,64 @@ describe('what each state draws', () => {
   })
 })
 
+/**
+ * §4.1.3. Pre-checked rows and switches draw checked while the block is open
+ * (and on a display-only page), the hydrator starts from them, and once the
+ * block is answered the STAMP decides what is checked, never the defaults.
+ */
+const PRESET = '@choice id=alerts select=many default=email,push\n? Alerts?\n- email | Email\n- push | Push\n- sms | SMS'
+const PRESET_INPUT = '@input id=prefs default=digest\n? Notifications\n_ digest | bool | Weekly digest\n_ promo | bool | Product news'
+
+describe('default= (4.1.3)', () => {
+  const pressed = (root: HTMLElement) => rowEls(root).filter(r => r.getAttribute('aria-pressed') === 'true').map(r => r.dataset.anvilValue)
+  const switches = (root: HTMLElement) =>
+    Array.from(root.querySelectorAll('[role="switch"]')).map(s => s.getAttribute('aria-checked'))
+
+  test('open: the defaults arrive pressed and the rest do not, and the footer says the ticks are not the human\'s', () => {
+    const root = draw(PRESET, stamping({ state: 'open' }))
+    expect(pressed(root)).toEqual(['email', 'push'])
+    expect(rowEls(root).map(r => r.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'false'])
+    expect(foot(root)).toBe('open · 2 pre-checked')
+  })
+
+  test('display only: the defaults are still drawn checked, and nothing is live', () => {
+    const root = draw(PRESET)
+    expect(pressed(root)).toEqual(['email', 'push'])
+    expect(rowEls(root).every(r => r.disabled)).toBe(true)
+  })
+
+  test('a single-select never draws a row pressed, whatever default= says', () => {
+    const root = draw('@choice id=plan default=pro\n- basic | Basic\n- pro | Pro', stamping({ state: 'open' }))
+    expect(rowEls(root).some(r => r.getAttribute('aria-pressed') === 'true')).toBe(false)
+  })
+
+  test('stamped: the stamp decides, so a default the human unchecked is not drawn checked', () => {
+    const stamp = stampOf(PRESET, { kind: 'pick', values: ['sms'] })
+    const root = draw(PRESET, stamping({ state: 'stamped', stamp }))
+    expect(rowEls(root).filter(r => r.dataset.picked === 'yes').map(r => r.dataset.anvilValue)).toEqual(['sms'])
+    expect(pressed(root)).toEqual(['sms'])
+  })
+
+  test('the receipt says whether the defaults were accepted or changed', () => {
+    const kept = stampOf(PRESET, { kind: 'pick', values: ['email', 'push'] }, { by: 'Ana', at: '2026-11-23T14:04:51.000Z' })
+    expect(foot(draw(PRESET, stamping({ state: 'stamped', stamp: kept })))).toBe(
+      'answered · defaults accepted · by Ana · 2026-11-23 14:04 UTC',
+    )
+    const changed = stampOf(PRESET, { kind: 'pick', values: ['email'] })
+    expect(foot(draw(PRESET, stamping({ state: 'stamped', stamp: changed })))).toBe('answered · defaults changed')
+  })
+
+  test('open: a pre-set switch arrives on', () => {
+    expect(switches(draw(PRESET_INPUT, stamping({ state: 'open' })))).toEqual(['true', 'false'])
+    expect(switches(draw(PRESET_INPUT))).toEqual(['true', 'false'])
+  })
+
+  test('stamped input: the stamp decides the switch, not the default', () => {
+    const stamp = stampOf(PRESET_INPUT, { kind: 'input', fields: { digest: 'false', promo: 'true' } })
+    expect(switches(draw(PRESET_INPUT, stamping({ state: 'stamped', stamp })))).toEqual(['false', 'true'])
+  })
+})
+
 describe('answerOf reads a stamp back into the answer that made it', () => {
   test.each<[string, string, AnvilAnswer]>([
     ['select=one', ONE, { kind: 'pick', values: ['pg'] }],
@@ -176,6 +234,36 @@ describe('the hydrator', () => {
     expect(root.querySelector<HTMLElement>('.anvil-knob')?.style.left).toBe('0.0%')
     click(root.querySelector('[data-anvil-submit]'))
     expect(got).toEqual([['tone', { kind: 'scale', values: { formal: 1 } }]])
+  })
+
+  test('default=: submitting untouched answers the defaults, and that stamps accepted', () => {
+    const { root, got } = hydrate(PRESET)
+    click(root.querySelector('[data-anvil-submit]'))
+    expect(got).toEqual([['alerts', { kind: 'pick', values: ['email', 'push'] }]])
+    const block = parseAnvil(PRESET).blocks[0]
+    const r = block && stampAnswer(block, got[0]?.[1] as AnvilAnswer)
+    expect(r?.ok && r.stamp.attrs).toContainEqual(['default', 'accepted'])
+  })
+
+  test('default=: unchecking a default answers the edit, and that stamps changed', () => {
+    const { root, got } = hydrate(PRESET)
+    click(rowEls(root)[1])
+    click(root.querySelector('[data-anvil-submit]'))
+    expect(got).toEqual([['alerts', { kind: 'pick', values: ['email'] }]])
+    const block = parseAnvil(PRESET).blocks[0]
+    const r = block && stampAnswer(block, got[0]?.[1] as AnvilAnswer)
+    expect(r?.ok && r.stamp.attrs).toContainEqual(['default', 'changed'])
+  })
+
+  test('default=: a pre-set switch submits on unless the human flips it', () => {
+    const untouched = hydrate(PRESET_INPUT)
+    click(untouched.root.querySelector('[data-anvil-submit]'))
+    expect(untouched.got).toEqual([['prefs', { kind: 'input', fields: { digest: 'true', promo: 'false' } }]])
+
+    const flipped = hydrate(PRESET_INPUT)
+    click(flipped.root.querySelector('[role="switch"]'))
+    click(flipped.root.querySelector('[data-anvil-submit]'))
+    expect(flipped.got).toEqual([['prefs', { kind: 'input', fields: { digest: 'false', promo: 'false' } }]])
   })
 
   test('number keys pick the nth row (9.6)', () => {

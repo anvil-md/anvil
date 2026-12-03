@@ -78,6 +78,18 @@ export const GROUPS: ExampleGroup[] = [
 - team  | Team  | Pro plus SSO`,
 			},
 			{
+				id: 'choice-default',
+				title: '@choice default=',
+				spec: '4.1.3',
+				note: 'The usual answer, **already ticked**, for the human to confirm or change. Only where a submit button stands between the ticks and the stamp: `select=many` rows and the switches of an `@input`, never a single choice. The stamp says `default="accepted"` when the human pressed Confirm on the agent\'s ticks untouched, and `default="changed"` when they edited them, so a proposal is never recorded as a pick.',
+				source: `@choice id=alerts select=many default=email,push submit="Keep these"
+? Where should build alerts go?
+: Email and push are what you used last time.
+- email | Email | one per failed build
+- push  | Push  | to your phone
+- sms   | SMS   | costs a cent each`,
+			},
+			{
 				id: 'choice-query',
 				title: '@choice query=',
 				spec: '4.1.2',

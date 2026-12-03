@@ -42,6 +42,22 @@ struct LiveStampTests {
         """)
     }
 
+    @Test("SPEC 4.1.3: a default the live rows do not hold arrived unchecked, so the stamp claims no defaults")
+    func defaultsMatchTheRowsShown() throws {
+        let block = try #require(AnvilParser.parse("""
+        @choice id=slot select=many default=morning query="calendar.free"
+        - morning | Morning
+        - noon    | Noon
+        """).blocks.first)
+        #expect(block.defaulted == ["morning"])
+        let rows = try Self.rows(Self.slots).options
+        let stamp = AnvilAnswer.choices([rows[0]]).stamp(for: block, offered: AnvilLiveOffer(fn: "calendar.free", rows: rows))
+        #expect(stamp.attribute("default") == nil)
+        #expect(stamp.body == "I picked 10:00.")
+        let written = AnvilAnswer.choices([block.options[0]]).stamp(for: block, offered: nil)
+        #expect(written.attribute("default") == "accepted")
+    }
+
     @Test("a stamped live block reads back exactly the rows it was shown, face included")
     func offeredRoundTrips() throws {
         let block = try #require(AnvilParser.parse(Self.fence).blocks.first)

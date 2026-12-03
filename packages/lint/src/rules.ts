@@ -70,11 +70,12 @@ const COMMON_ATTRS = new Set(['id', 'icon', 'as', ...A11Y_ATTRS])
 const ASK_ATTRS = new Set(['select', 'submit', 'min', 'max', 'expires', 'optional', 'danger', 'phrase'])
 
 const KIND_ATTRS: Record<string, Set<string>> = {
-  // `recommend` is not in ASK_ATTRS: it only means something where there are
-  // rows to pick, and the parser already says so everywhere else.
-  choice: new Set(['recommend', 'query']),
-  gallery: new Set(['render', 'recommend', 'query']),
-  input: new Set([]),
+  // `recommend` and `default` are not in ASK_ATTRS: they only mean something
+  // where there are rows to pick (or, for `default`, switches to set), and the
+  // parser already says so everywhere else (§4.1.1, §4.1.3).
+  choice: new Set(['recommend', 'query', 'default']),
+  gallery: new Set(['render', 'recommend', 'query', 'default']),
+  input: new Set(['default']),
   scale: new Set(['steps']),
   note: new Set(['tone']),
   card: new Set(['type', 'status', 'href', 'ask', 'recommend']),

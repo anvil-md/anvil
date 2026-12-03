@@ -35,6 +35,12 @@ It is a product UI.
 I picked Editorial and Brutal.
 </stamp>
 
+<!-- select=many or @input with default= -- whether the answer is the
+     proposal, untouched, or the human's edit of it (§4.1.3) -->
+<stamp block="alerts" kind="choice" values="email,push" labels="Email,Push" default="accepted">
+I kept the defaults: Email and Push.
+</stamp>
+
 <!-- @choice query= -- every row the human was shown, because calling the
      function again tomorrow returns tomorrow's rows (§4.1.2) -->
 <stamp block="slot" kind="choice" value="1030" label="10:30" query="calendar.free">

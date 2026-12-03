@@ -236,6 +236,7 @@ Every ASK block shares these attributes:
 | `danger` | off | destructive framing plus a deliberate second click |
 | `phrase` | -- | with `danger`: type this exact string to arm the button |
 | `recommend` | -- | the one row the agent would pick. `@choice`, `@gallery`, an asking `@card`. Marked, never preselected (§4.1.1) |
+| `default` | -- | rows that arrive checked, `default=a,b`. `select=many` only, or `bool` fields on `@input`; never a single-select. The stamp says `accepted` or `changed` (§4.1.3) |
 
 ### 4.1 `@choice`
 
@@ -393,6 +394,104 @@ and refuse a stamp whose value was not among those rows (law II).
 Only `@choice` and `@gallery` take `query=`: they are the blocks whose rows are
 picked. Anywhere else it is ignored and warned about.
 
+**4.1.3 `default=` arrives checked. The stamp says whether it was taken.**
+
+Some questions come with an answer the human only needs to confirm or adjust:
+which alerts to keep, which files go in the release, which of the usual checks
+to run. Making a human tick the same four boxes every time is friction, and an
+agent that knows the usual answer should be able to propose it.
+
+```anvil
+@choice id=alerts select=many default=email,push submit="Keep these"
+? Where should build alerts go?
+: Email and push are what you used last time.
+- email | Email | one per failed build
+- push  | Push  | to your phone
+- sms   | SMS   | costs a cent each
+```
+
+```
+   ╭─ ? Where should build alerts go? ─────────────────────────╮
+   │  Email and push are what you used last time.              │
+   │                                                           │
+   │    [x]  Email   one per failed build                      │
+   │    [x]  Push    to your phone                             │
+   │    [ ]  SMS     costs a cent each                         │
+   │                                                           │
+   │                                           [ Keep these ]  │
+   ╰────────────────────────────────── open · 2 pre-checked ───╯
+```
+
+On an `@input` the same attribute names `bool` fields, which arrive switched on:
+`@input id=prefs default=digest`.
+
+Five rules hold it in its place:
+
+- **Only where a submit button stands between the default and the stamp.**
+  That means `select=many` rows on `@choice` and `@gallery`, and `bool` fields
+  on `@input`. A single-select stamps on the click (§9.12), so a row that
+  arrives picked is one keystroke from the agent answering its own question --
+  the reason §4.1.1 marks a recommendation and never selects it, unchanged. On
+  a single-select, on an asking `@card` and on every other block, `default=` is
+  dropped and warned about. An agent with an opinion about a single choice
+  says so with `recommend=`.
+- **It names rows, or it checks nothing.** A comma list of row values, or of
+  field names on an `@input`. Each one is checked the way `recommend=` is: a
+  name that matches no row is dropped and warned about, never matched to the
+  nearest, and the names that do match stay checked.
+- **Two boxes are never pre-checked.** A `!` destructive row, because
+  destruction has to be a deliberate pick and a ticked one goes out on an
+  absent-minded Enter. And a required switch, because that is the consent box
+  (§4.3.1): a consent box that arrives ticked is the agent consenting on the
+  human's behalf. Both are dropped and warned about.
+- **The defaults must be an answer the block takes.** A default set that breaks
+  the block's own `min=` or `max=` cannot be submitted untouched, so it cannot
+  be accepted either. The whole set is dropped, with a warning.
+- **It is the starting state, and the footer says whose it is.** The rows are
+  toggled on and the switches are on, exactly as if the human had set them, and
+  unticking one is one click. An open block with boxes already filled in reads
+  as one somebody answered, so the footer counts them: `open · 2 pre-checked`.
+
+`values=` on its own would lie about the answer. A human who presses Confirm on
+two boxes they never touched has accepted a proposal; the same two values from a
+human who ticked each one are a choice. §4.1.1 will not let the record say a
+human picked the recommended plan when a human never said that, and the same
+reasoning rules here. So whenever a block arrived with anything checked, its
+stamp carries one more attribute:
+
+```xml
+<stamp block="alerts" kind="choice" values="email,push" labels="Email,Push" default="accepted">
+I kept the defaults: Email and Push.
+</stamp>
+<stamp block="alerts" kind="choice" values="email" labels="Email" default="changed">
+I picked Email.
+</stamp>
+```
+
+- `default="accepted"` -- the submitted rows, or switches, are exactly the ones
+  that arrived checked. Read it as consent to a proposal. It makes no claim
+  about what the human looked at on the way; it says the answer is the agent's
+  suggestion, confirmed, and the courtesy sentence says the same.
+- `default="changed"` -- a row was added or removed, or a switch flipped.
+  `values=` is the answer, and the human's own.
+- no `default=` -- nothing arrived checked, and the stamp is the ordinary one.
+
+On an `@input` only the switches are compared, because typing a name is never
+changing a default. A pre-set switch an answer leaves out keeps its default,
+the way a dial left alone keeps its notch (§4.8).
+
+**The marker is derived, never sent.** The server computes it from the block
+and the submitted values, the same way it re-runs `checkField` (§4.3.1), so a
+client cannot claim the human accepted something they edited (§8.1). Like
+`recommend=`, the stamp does not repeat which rows were the defaults: the fence
+that set them is in the same transcript, and the model reading the stamp wrote
+both. What the fence cannot tell that model is whether the human touched them,
+and that is the one thing the stamp adds.
+
+With `query=` (§4.1.2) the defaults are matched against the rows actually
+shown, as `recommend=` is. A default the function did not return arrives
+unchecked, and when none of them arrive the stamp carries no marker.
+
 ### 4.2 `@gallery`
 
 Same semantics as `@choice`, different renderer. `render=` picks the card body:
@@ -434,7 +533,7 @@ means required. Label defaults to the name, title-cased.
 | `text` | single-line input |
 | `longtext` | textarea |
 | `number` | numeric input |
-| `bool` | a switch |
+| `bool` | a switch, off unless the block's `default=` names it (§4.1.3) |
 | `secret` | **masked**; the value never reaches the transcript (§7.6) |
 | `path` | monospace text input |
 | `url` | url input; `http(s)://` and no whitespace |
@@ -1680,6 +1779,12 @@ It is a product UI.
 I picked Editorial and Brutal.
 </stamp>
 
+<!-- select=many or @input with default= -- whether the answer is the
+     proposal, untouched, or the human's edit of it (§4.1.3) -->
+<stamp block="alerts" kind="choice" values="email,push" labels="Email,Push" default="accepted">
+I kept the defaults: Email and Push.
+</stamp>
+
 <!-- @choice query= -- every row the human was shown, because calling the
      function again tomorrow returns tomorrow's rows (§4.1.2) -->
 <stamp block="slot" kind="choice" value="1030" label="10:30" query="calendar.free">
@@ -2076,6 +2181,9 @@ accessibility tree and lets the label name the card.
   overtook.
 - Give reversible choices an exit row (`Not sure yet`). A two-option block with
   no exit is a trap, and people click it just to make it go away.
+- Pre-check the usual answer with `default=` when there is one, on a
+  `select=many` block or a switch, and read `default="accepted"` as a yes to
+  your proposal. On a single choice, say what you would pick with `recommend=`.
 - Emit a fresh `@card` when the work moves, instead of imagining the old one
   updated. The transcript is a sequence of states, and that is the useful part.
 - Put a `@message` in front of anything that leaves the building, with `ask=`
@@ -2212,6 +2320,8 @@ reorder. A positional id lands the stamp on the wrong block.
 | 49 | A stamped block that calls its function again and shows rows nobody was offered | the stamp carries the `<offered>` rows; a stamped block draws those (§4.1.2) |
 | 50 | A block that runs a tool behind the human's back | `query=` names a read-only host function; the model is never in the loop (§4.1.2) |
 | 51 | A live picker with nothing in it on a host without the function | the written rows are the fallback; a query with none is warned about (§4.1.2) |
+| 52 | A pre-checked answer recorded as the human's own pick | `default=` only behind a submit; the stamp says `accepted` or `changed`, derived on the server (§4.1.3) |
+| 53 | A consent box or a destructive row that arrives ticked | never pre-checked; dropped with a warning (§4.1.3) |
 
 ---
 
@@ -2225,6 +2335,7 @@ reorder. A positional id lands the stamp on the wrong block.
    │ @connect  scopes are rows         @order   drag to rank              │
    │ common: id= select=one|many min= max= submit= icon= expires=         │
    │         optional danger phrase= recommend=<value> (marks, not picks) │
+   │ default=a,b  arrives checked: select=many rows, bool fields ONLY     │
    │ query="fn.name k=v" rows from a READ-ONLY host fn; - rows = fallback │
    │ @connect provider= state= granted= · mark is host-chosen, never img= │
    ├── SHOW / CONTROL ────────────────────────────────────────────────────┤
@@ -2258,7 +2369,7 @@ reorder. A positional id lands the stamp on the wrong block.
    │ text  longtext  number  bool  secret  path  url  date  email         │
    │ pattern= matches the WHOLE value, in linear time · \| for a pipe     │
    ├── STAMP ─────────────────────────────────────────────────────────────┤
-   │ <stamp block="…" kind="…" value(s)= label(s)= [at= by=]>             │
+   │ <stamp block="…" kind="…" value(s)= label(s)= [default=] [at= by=]>  │
    │   <field name=…>  <file name= mime= ref=>  <url href= title=>        │
    │   <dial name= value= norm= poles=>                                   │
    │   <offered value= label=>  every live row shown, with query="fn"     │

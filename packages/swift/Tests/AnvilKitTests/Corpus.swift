@@ -43,6 +43,8 @@ enum Corpus {
         var optionLabels: [String]?
         /// SPEC 4.1.1. `""` means nothing is marked; absent means not asserted.
         var recommended: String?
+        /// SPEC 4.1.3. `[]` means nothing arrives checked; absent means not asserted.
+        var defaults: [String]?
         var taskStates: [String]?
         var taskRefs: [String]?
         var taskLabels: [String]?

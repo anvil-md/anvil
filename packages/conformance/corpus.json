@@ -1138,6 +1138,161 @@
       }
     },
     {
+      "id": "default-pre-checks-many-rows",
+      "spec": "4.1.3",
+      "title": "default= arrives checked on a select=many block, and the rows it names are the only ones checked",
+      "source": "@choice id=alerts select=many default=email,push\n? Where should alerts go?\n- email | Email\n- push  | Push\n- sms   | SMS",
+      "expect": {
+        "blocks": [
+          {
+            "kind": "choice",
+            "defaults": [
+              "email",
+              "push"
+            ]
+          }
+        ],
+        "warnings": [],
+        "htmlCount": {
+          "aria-pressed=\"true\"": 2,
+          "aria-pressed=\"false\"": 1
+        }
+      }
+    },
+    {
+      "id": "default-refused-on-single-select",
+      "spec": "4.1.3",
+      "title": "a single-select never arrives picked: it stamps on the click, so default= is dropped and warned about",
+      "source": "@choice id=plan default=pro\n? Which plan?\n- basic | Basic\n- pro   | Pro",
+      "expect": {
+        "blocks": [
+          {
+            "kind": "choice",
+            "defaults": []
+          }
+        ],
+        "warningsContain": [
+          "default= needs select=many"
+        ],
+        "htmlExcludes": [
+          "aria-pressed=\"true\""
+        ]
+      }
+    },
+    {
+      "id": "default-naming-nothing-is-dropped",
+      "spec": "4.1.3",
+      "title": "a default that names no row is dropped and warned about; the ones that do name a row stay",
+      "source": "@choice id=alerts select=many default=email,fax\n? Where?\n- email | Email\n- sms   | SMS",
+      "expect": {
+        "blocks": [
+          {
+            "kind": "choice",
+            "defaults": [
+              "email"
+            ]
+          }
+        ],
+        "warningsContain": [
+          "default=\"fax\" names no option"
+        ]
+      }
+    },
+    {
+      "id": "default-never-pre-checks-a-destructive-row",
+      "spec": "4.1.3",
+      "title": "a destructive row is a deliberate pick, so it is never pre-checked",
+      "source": "@choice id=clean select=many default=keep,wipe\n? What should go?\n- keep  | Keep the logs\n- !wipe | Wipe the cache",
+      "expect": {
+        "blocks": [
+          {
+            "kind": "choice",
+            "defaults": [
+              "keep"
+            ]
+          }
+        ],
+        "warningsContain": [
+          "default=\"wipe\" is a destructive row"
+        ]
+      }
+    },
+    {
+      "id": "default-the-submit-would-refuse-is-dropped",
+      "spec": "4.1.3",
+      "title": "defaults the submit button would refuse cannot be accepted, so none of them are checked",
+      "source": "@gallery id=mood select=many max=1 default=ed,br render=card\n? Pick one\n- ed | Editorial\n- br | Brutal\n- sw | Swiss",
+      "expect": {
+        "blocks": [
+          {
+            "kind": "gallery",
+            "defaults": []
+          }
+        ],
+        "warningsContain": [
+          "max=1"
+        ]
+      }
+    },
+    {
+      "id": "default-switches-a-bool-on",
+      "spec": "4.1.3",
+      "title": "on an @input, default= names bool fields, which arrive switched on",
+      "source": "@input id=prefs default=digest\n? Notifications\n_ digest | bool | Weekly digest\n_ promo  | bool | Product news",
+      "expect": {
+        "blocks": [
+          {
+            "kind": "input",
+            "defaults": [
+              "digest"
+            ]
+          }
+        ],
+        "warnings": [],
+        "htmlCount": {
+          "aria-checked=\"true\"": 1,
+          "aria-checked=\"false\"": 1
+        }
+      }
+    },
+    {
+      "id": "default-never-pre-checks-consent",
+      "spec": "4.1.3",
+      "title": "a required switch is consent, and consent is never pre-checked",
+      "source": "@input id=terms default=agree\n? Before we start\n_ agree* | bool | I accept the cancellation terms",
+      "expect": {
+        "blocks": [
+          {
+            "kind": "input",
+            "defaults": []
+          }
+        ],
+        "warningsContain": [
+          "default=\"agree\" is a required switch"
+        ],
+        "htmlExcludes": [
+          "aria-checked=\"true\""
+        ]
+      }
+    },
+    {
+      "id": "default-only-switches-bools",
+      "spec": "4.1.3",
+      "title": "default= cannot prefill a text field; only a switch can arrive on",
+      "source": "@input id=who default=name\n? Who?\n_ name | text | Name",
+      "expect": {
+        "blocks": [
+          {
+            "kind": "input",
+            "defaults": []
+          }
+        ],
+        "warningsContain": [
+          "default=\"name\" is a text field"
+        ]
+      }
+    },
+    {
       "id": "chart-stat-change-is-computed",
       "spec": "4.16.5",
       "title": "a stat prints the change from was=, computed, beside the number it came from",

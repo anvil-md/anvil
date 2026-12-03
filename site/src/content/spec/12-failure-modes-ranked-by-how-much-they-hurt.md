@@ -58,3 +58,5 @@ summary: "Twenty-two ways to get this wrong, ranked by how much each one hurts, 
 | 49 | A stamped block that calls its function again and shows rows nobody was offered | the stamp carries the `<offered>` rows; a stamped block draws those (§4.1.2) |
 | 50 | A block that runs a tool behind the human's back | `query=` names a read-only host function; the model is never in the loop (§4.1.2) |
 | 51 | A live picker with nothing in it on a host without the function | the written rows are the fallback; a query with none is warned about (§4.1.2) |
+| 52 | A pre-checked answer recorded as the human's own pick | `default=` only behind a submit; the stamp says `accepted` or `changed`, derived on the server (§4.1.3) |
+| 53 | A consent box or a destructive row that arrives ticked | never pre-checked; dropped with a warning (§4.1.3) |

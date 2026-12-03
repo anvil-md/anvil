@@ -21,6 +21,7 @@ import {
   optionAlt,
   chartDelta,
   chartDomain,
+  defaulted,
   flowGraph,
   liveRows,
   liveSource,
@@ -67,6 +68,7 @@ function checkBlock(actual: AnvilBlock, want: BlockExpectation, where: string): 
   if (want.optionValues) expect(actual.options.map(o => o.value), at('option values')).toEqual(want.optionValues)
   if (want.optionLabels) expect(actual.options.map(o => o.label), at('option labels')).toEqual(want.optionLabels)
   if (want.recommended !== undefined) expect(recommended(actual) ?? '', at('recommended')).toBe(want.recommended)
+  if (want.defaults) expect(defaulted(actual), at('defaults')).toEqual(want.defaults)
 
   if (want.taskStates) expect(actual.tasks.map(t => String(t.state)), at('task states')).toEqual(want.taskStates)
   if (want.taskRefs) expect(actual.tasks.map(t => t.ref), at('task refs')).toEqual(want.taskRefs)
@@ -204,6 +206,10 @@ describe('conformance corpus', () => {
     expect(() => checkBlock(pick, { recommended: 'b' }, 'self')).not.toThrow()
     expect(() => checkBlock(pick, { recommended: '' }, 'self')).toThrow()
 
+    const preset = parseAnvil('@choice id=p select=many default=b\n- a | A\n- b | B').blocks[0] as AnvilBlock
+    expect(() => checkBlock(preset, { defaults: ['b'] }, 'self')).not.toThrow()
+    expect(() => checkBlock(preset, { defaults: [] }, 'self')).toThrow()
+
     const input = parseAnvil('@input id=i\n_ n* | number | N | max=9').blocks[0] as AnvilBlock
     expect(() => checkBlock(input, { verdicts: [{ field: 'n', value: '10', ok: false, reason: 'max' }] }, 'self')).not.toThrow()
     expect(() => checkBlock(input, { verdicts: [{ field: 'n', value: '10', ok: true }] }, 'self')).toThrow()
@@ -226,7 +232,7 @@ describe('conformance corpus', () => {
     const covered = coveredSections()
     // Not "every section" -- §6 and §7 are stamping, which the reference
     // implementation does not ship. These are the ones it can be held to.
-    for (const s of ['4.1', '4.1.2', '4.3', '4.3.1', '9.13', '4.5', '4.8', '4.12.1', '4.13', '4.14', '4.15.1', '4.16.2', '4.17.3', '8.3', '11']) {
+    for (const s of ['4.1', '4.1.2', '4.1.3', '4.3', '4.3.1', '9.13', '4.5', '4.8', '4.12.1', '4.13', '4.14', '4.15.1', '4.16.2', '4.17.3', '8.3', '11']) {
       expect(covered, `no case pins §${s}`).toContain(s)
     }
   })

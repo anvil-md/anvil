@@ -22,6 +22,9 @@ summary: "How an agent should use this: what to reach for, what to avoid, and ho
   overtook.
 - Give reversible choices an exit row (`Not sure yet`). A two-option block with
   no exit is a trap, and people click it just to make it go away.
+- Pre-check the usual answer with `default=` when there is one, on a
+  `select=many` block or a switch, and read `default="accepted"` as a yes to
+  your proposal. On a single choice, say what you would pick with `recommend=`.
 - Emit a fresh `@card` when the work moves, instead of imagining the old one
   updated. The transcript is a sequence of states, and that is the useful part.
 - Put a `@message` in front of anything that leaves the building, with `ask=`

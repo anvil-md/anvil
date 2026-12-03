@@ -27,6 +27,7 @@ import {
   attrNumber,
   attrString,
   blockA11y,
+  defaulted,
   galleryRender,
   isContainer,
   isMulti,
@@ -182,7 +183,9 @@ class Build {
 
     if (images && rows.some(r => r.img)) this.warn(b, 'select=many shows labels only; the ChoicePicker draws no images')
     const path = `/${s}/picked`
-    this.data[s] = { picked: [] }
+    // §4.1.3: the picker starts from what arrived checked, matched against the
+    // rows actually offered, exactly as the stamp will compare them.
+    this.data[s] = { picked: defaulted(b).filter(v => rows.some(r => r.value === v)) }
     const picker = this.add({
       id: `${s}_pick`,
       component: 'ChoicePicker',
@@ -197,6 +200,7 @@ class Build {
 
   private input(b: AnvilBlock, s: string, head: string[]): [string[], string[]] {
     const fields: Record<string, unknown> = {}
+    const preset = new Set(defaulted(b))
     this.data[s] = { fields }
     const all: CheckRule[] = []
     const controls = b.fields.map((f, i) => {
@@ -206,7 +210,7 @@ class Build {
       const c: Component = { id: `${s}_f${i}`, component: 'TextField', label: f.label, value: { '@path': path } }
       if (f.type === 'bool') {
         c.component = 'CheckBox'
-        fields[f.name] = false
+        fields[f.name] = preset.has(f.name)
       } else if (f.type === 'date') {
         Object.assign(c, { component: 'DateTimeInput', enableDate: true, enableTime: false })
         if (f.checks.min) c.min = f.checks.min

@@ -58,7 +58,7 @@ import {
   submitBar,
   warnings,
 } from './blocks'
-import { type Ask, type AnvilStamping, askFor, stateAttrs } from './ask'
+import { type Ask, type AnvilStamping, askFor, presetNote, stateAttrs } from './ask'
 import { type IconName, icon, resolveIcon } from './icons'
 
 type BodyRenderer = (block: AnvilBlock, ask?: Ask) => string
@@ -172,7 +172,7 @@ function shell(block: AnvilBlock, partial: boolean, host?: AnvilHost): string {
     ? `<div class="anvil-prompt"><span class="anvil-icon">${icon(blockIcon(block))}</span>${esc(block.prompt)}</div>`
     : ''
   const sub = block.subtext ? `<div class="anvil-subtext">${esc(block.subtext)}</div>` : ''
-  const state = partial ? 'streaming' : ask.foot || 'preview'
+  const state = partial ? 'streaming' : [ask.foot || 'preview', presetNote(block, ask)].filter(Boolean).join(' · ')
   const a11y = a11yAttrs(block)
   // §7.2: a refused answer goes back to open, with the reason where the human is looking.
   const error = ask.error ? `<p class="anvil-stamp-error" role="alert">${esc(ask.error)}</p>` : ''

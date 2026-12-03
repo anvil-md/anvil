@@ -39,6 +39,8 @@ export {
   chartPct,
   chartRender,
   countedStatus,
+  defaulted,
+  defaultProblems,
   deltaText,
   flowGraph,
   galleryRender,

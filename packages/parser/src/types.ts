@@ -623,6 +623,111 @@ export function recommended(block: AnvilBlock): string | null {
   return raw.trim()
 }
 
+/* ── default ─────────────────────────────────────────────────────────────── */
+
+/** The kinds whose rows are picked, and so can arrive pre-checked on select=many. */
+const PRESET_ROWS = new Set<AnvilKind>(['choice', 'gallery'])
+
+/** `default=email,push` -> `['email', 'push']`, trimmed, deduplicated, in the order written. */
+function defaultNames(block: AnvilBlock): string[] {
+  const raw = block.attrs.default
+  return typeof raw === 'string' ? [...new Set(raw.split(',').map(s => s.trim()).filter(Boolean))] : []
+}
+
+interface Settled {
+  kept: string[]
+  problems: string[]
+}
+
+/**
+ * `default=` checked against the block, entry by entry (§4.1.3).
+ *
+ * THE RULE: a box may arrive checked only where a submit button stands between
+ * the default and the stamp. A single-select stamps on the click (§9.12), so a
+ * pre-picked row is one keystroke from the agent answering its own question --
+ * the reason §4.1.1 marks a recommendation and never selects it. `select=many`
+ * rows and `bool` switches wait for the human to press Confirm, so a default
+ * there is a proposal the human sees whole before anything is recorded.
+ *
+ * Two rows are never pre-checked even there, because each exists to be a
+ * deliberate act: a `!` destructive row, and a REQUIRED switch, which is the
+ * consent box (§4.3.1) -- a consent box that arrives ticked is the agent
+ * consenting on the human's behalf.
+ *
+ * A name that points at nothing is dropped and said out loud, the way every
+ * other agent-authored reference is (§4.1.1). And a default set the block's own
+ * `min=`/`max=` would refuse is dropped whole: "accepted" has to be an answer
+ * the human can actually submit untouched.
+ */
+function settleDefaults(block: AnvilBlock): Settled {
+  if (block.attrs.default === undefined) return { kept: [], problems: [] }
+  const names = defaultNames(block)
+  if (block.kind === 'input') return settleSwitches(block, names)
+  if (!PRESET_ROWS.has(block.kind)) {
+    return {
+      kept: [],
+      problems: [`default= has nothing to pre-check on @${block.kind}; only select=many rows and bool fields in @input can arrive checked`],
+    }
+  }
+  if (!isMulti(block)) {
+    return {
+      kept: [],
+      problems: ['default= needs select=many: a single-select stamps on the click, so a pre-picked row would be the agent answering its own question; nothing is pre-checked'],
+    }
+  }
+  if (!names.length) return { kept: [], problems: ['default= names no option; nothing is pre-checked'] }
+
+  const kept: string[] = []
+  const problems: string[] = []
+  for (const name of names) {
+    const row = block.options.find(o => o.value === name)
+    if (!row) problems.push(`default="${name}" names no option; it is not pre-checked`)
+    else if (row.danger) problems.push(`default="${name}" is a destructive row; a destructive row is never pre-checked`)
+    else kept.push(name)
+  }
+  if (!kept.length) return { kept, problems }
+
+  const min = attrNumber(block, 'min', 1)
+  const max = attrNumber(block, 'max', block.options.length)
+  if (kept.length < min || kept.length > max) {
+    const bound = kept.length > max ? `max=${max}` : `min=${min}`
+    problems.push(
+      `default= checks ${kept.length} row${kept.length === 1 ? '' : 's'} and ${bound} refuses that; defaults the submit button would refuse cannot be accepted, so nothing is pre-checked`,
+    )
+    return { kept: [], problems }
+  }
+  // Row order, not the order written: the stamp's values= is in row order too,
+  // and "accepted" compares the two.
+  return { kept: block.options.filter(o => kept.includes(o.value)).map(o => o.value), problems }
+}
+
+function settleSwitches(block: AnvilBlock, names: string[]): Settled {
+  if (!names.length) return { kept: [], problems: ['default= names no field; nothing is switched on'] }
+  const kept: string[] = []
+  const problems: string[] = []
+  for (const name of names) {
+    const field = block.fields.find(f => f.name === name)
+    if (!field) problems.push(`default="${name}" names no field; it is not switched on`)
+    else if (field.type !== 'bool') problems.push(`default="${name}" is a ${field.type} field; only a bool switch can arrive on`)
+    else if (field.required) problems.push(`default="${name}" is a required switch, which is consent; consent is never pre-checked`)
+    else kept.push(name)
+  }
+  return { kept: block.fields.filter(f => kept.includes(f.name)).map(f => f.name), problems }
+}
+
+/** What is wrong with `default=`, one entry per thing dropped. Empty when every name stood. */
+export function defaultProblems(block: AnvilBlock): string[] {
+  return settleDefaults(block).problems
+}
+
+/**
+ * The rows (or, on an @input, the bool fields) that arrive checked, in block
+ * order. Empty when there is no `default=`, or nothing it named could stand.
+ */
+export function defaulted(block: AnvilBlock): string[] {
+  return settleDefaults(block).kept
+}
+
 /* ── chart derivations ───────────────────────────────────────────────────── */
 
 const CHART_RENDER_SET = new Set<string>(CHART_RENDERS)

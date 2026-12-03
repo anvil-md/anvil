@@ -28,6 +28,11 @@ export interface BlockExpectation {
    * the same in more than one language, and "absent" means "not asserted".
    */
   recommended?: string
+  /**
+   * The rows (or, on an @input, the bool fields) `default=` arrives with checked
+   * (§4.1.3), in the order the block lists them. `[]` means nothing is checked.
+   */
+  defaults?: string[]
   taskStates?: string[]
   taskRefs?: string[]
   taskLabels?: string[]

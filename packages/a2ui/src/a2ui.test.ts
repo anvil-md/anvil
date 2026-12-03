@@ -127,6 +127,19 @@ _ token  | secret | API key`
     expect(onScreen(r, 'TextField')).toEqual([])
   })
 
+  test('default= (§4.1.3): the picker and the switches start from the defaults, and untouched stamps accepted', () => {
+    const many = open('@choice id=alerts select=many default=email,push\n? Alerts?\n- email | Email\n- push | Push\n- sms | SMS')
+    const reply = many.bridge.receive(many.r.press('b0_submit', AT))
+    expect(reply.ok && reply.stamp.split('\n')[0]).toBe(
+      '<stamp block="alerts" kind="choice" values="email,push" labels="Email,Push" default="accepted" at="2026-11-12T14:02:00Z">',
+    )
+
+    const prefs = open('@input id=prefs default=digest\n? Notifications\n_ digest | bool | Weekly digest\n_ promo | bool | Product news')
+    const kept = prefs.bridge.receive(prefs.r.press('b0_submit', AT))
+    expect(kept.ok && kept.stamp).toContain('default="accepted"')
+    expect(kept.ok && kept.stamp).toContain('<field name="digest">true</field>')
+  })
+
   test('a dial left alone stamps its default; a notch off the track is refused', () => {
     const { bridge, r } = open('@scale id=tone steps=5\n? Set the dials\n% formal | Formal | Playful | 2\n% dense | Dense | Airy | 3')
     r.set('/b0/dials/formal', 9)

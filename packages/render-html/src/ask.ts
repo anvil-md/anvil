@@ -11,7 +11,7 @@
  * A host that passes no `stamping` gets exactly the old display-only output,
  * every control `disabled`.
  */
-import { type AnvilAnswer, type AnvilBlock, type AnvilStamp, isMulti } from '@anvil-md/parser'
+import { type AnvilAnswer, type AnvilBlock, type AnvilStamp, defaulted, isMulti } from '@anvil-md/parser'
 
 /** What the server says happened to one block. */
 export type BlockState =
@@ -97,12 +97,33 @@ function utcMinute(iso: string): string {
   return m ? `${m[1]} ${m[2]} UTC` : iso
 }
 
+/**
+ * §4.1.3: whether the human took the agent's pre-checked answer or edited it.
+ * Words only for the two values the stamp can carry; a stamp is untrusted
+ * input (§8.1), so anything else says nothing rather than being echoed.
+ */
+const DEFAULT_WORDS: Record<string, string> = { accepted: 'defaults accepted', changed: 'defaults changed' }
+
 function receipt(stamp: AnvilStamp, stamping: AnvilStamping): string {
   const attr = (k: string): string => stamp.attrs.find(([key]) => key === k)?.[1] ?? ''
   const by = attr('by')
   const at = attr('at')
+  const verdict = attr('default')
+  const preset = Object.hasOwn(DEFAULT_WORDS, verdict) ? DEFAULT_WORDS[verdict] : ''
   const when = at ? (stamping.formatAt ?? utcMinute)(at) : ''
-  return ['answered', by ? `by ${by}` : '', when].filter(Boolean).join(' · ')
+  return ['answered', preset, by ? `by ${by}` : '', when].filter(Boolean).join(' · ')
+}
+
+/**
+ * The footer's word for boxes the human did not tick (§4.1.3), while nothing is
+ * answered yet. Without it an open block with rows already filled in reads as
+ * one somebody answered; once there is an answer, the receipt says what became
+ * of the defaults instead.
+ */
+export function presetNote(block: AnvilBlock, ask: Ask): string {
+  if (ask.answer) return ''
+  const n = defaulted(block).length
+  return n ? `${n} pre-checked` : ''
 }
 
 /** A control is live only while the block is open for this viewer. */

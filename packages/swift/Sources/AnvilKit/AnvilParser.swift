@@ -50,6 +50,10 @@ public struct AnvilDocument: Sendable {
         /// is absent or names nothing the human can pick -- it is dropped
         /// whole, never matched to the nearest row.
         public let recommended: String?
+        /// SPEC 4.1.3: the rows (on an `@input`, the bool fields) that arrive
+        /// checked, in block order. Empty when there is no `default=` or
+        /// nothing it named could stand. Never set on a single-select.
+        public let defaulted: [String]
 
         public var selectMany: Bool { attributes["select"] == "many" }
         /// SPEC 4.16.5: each row's change from `was=`, computed. Nil where the
@@ -169,6 +173,7 @@ public enum AnvilParser {
             warnings.append(contentsOf: builder.statusWarnings(line: builder.headerLine))
             warnings.append(contentsOf: builder.flowWarnings(line: builder.headerLine))
             warnings.append(contentsOf: builder.recommendWarnings(line: builder.headerLine))
+            warnings.append(contentsOf: builder.defaultWarnings(line: builder.headerLine))
             warnings.append(contentsOf: builder.liveWarnings(line: builder.headerLine))
             warnings.append(contentsOf: AnvilA11yRules.problems(
                 kind: builder.resolvedKind, attributes: builder.attributes, line: builder.headerLine
@@ -736,7 +741,8 @@ public enum AnvilParser {
                 prose: prose,
                 literal: literal,
                 children: children,
-                recommended: recommendation.value
+                recommended: recommendation.value,
+                defaulted: defaults.kept
             )
         }
 
@@ -773,6 +779,81 @@ public enum AnvilParser {
 
         func recommendWarnings(line: Int?) -> [AnvilWarning] {
             recommendation.problem.map { [AnvilWarning($0, line: line)] } ?? []
+        }
+
+        /// SPEC 4.1.3: a box may arrive checked only where a submit button
+        /// stands between the default and the stamp -- `select=many` rows and
+        /// bool switches. Never a destructive row, never a required switch
+        /// (that is consent), and never a set the block's own `min=`/`max=`
+        /// would refuse, because "accepted" must be submittable untouched.
+        var defaults: (kept: [String], problems: [String]) {
+            guard let raw = attributes["default"] else { return ([], []) }
+            var names: [String] = []
+            for part in raw.split(separator: ",") {
+                let name = part.trimmingCharacters(in: .whitespaces)
+                if !name.isEmpty, !names.contains(name) { names.append(name) }
+            }
+
+            if resolvedKind == .input {
+                guard !names.isEmpty else { return ([], ["default= names no field; nothing is switched on"]) }
+                var kept: Set<String> = []
+                var problems: [String] = []
+                for name in names {
+                    guard let field = fields.first(where: { $0.name == name }) else {
+                        problems.append("default=\"\(name)\" names no field; it is not switched on")
+                        continue
+                    }
+                    if field.fieldType != .bool {
+                        problems.append("default=\"\(name)\" is a \(field.fieldType.rawValue) field; only a bool switch can arrive on")
+                    } else if field.required {
+                        problems.append("default=\"\(name)\" is a required switch, which is consent; consent is never pre-checked")
+                    } else {
+                        kept.insert(name)
+                    }
+                }
+                return (fields.map(\.name).filter { kept.contains($0) }, problems)
+            }
+
+            guard let kind = resolvedKind, [.choice, .gallery].contains(kind) else {
+                return ([], ["default= has nothing to pre-check on @\(kind); "
+                    + "only select=many rows and bool fields in @input can arrive checked"])
+            }
+            guard attributes["select"] == "many" else {
+                return ([], ["default= needs select=many: a single-select stamps on the click, "
+                    + "so a pre-picked row would be the agent answering its own question; nothing is pre-checked"])
+            }
+            guard !names.isEmpty else { return ([], ["default= names no option; nothing is pre-checked"]) }
+
+            var kept: Set<String> = []
+            var problems: [String] = []
+            for name in names {
+                guard let row = options.first(where: { $0.id == name }) else {
+                    problems.append("default=\"\(name)\" names no option; it is not pre-checked")
+                    continue
+                }
+                if row.destructive {
+                    problems.append("default=\"\(name)\" is a destructive row; a destructive row is never pre-checked")
+                } else {
+                    kept.insert(name)
+                }
+            }
+            guard !kept.isEmpty else { return ([], problems) }
+
+            let min = Int(attributes["min"] ?? "") ?? 1
+            let max = Int(attributes["max"] ?? "") ?? options.count
+            if kept.count < min || kept.count > max {
+                let bound = kept.count > max ? "max=\(max)" : "min=\(min)"
+                problems.append("default= checks \(kept.count) row\(kept.count == 1 ? "" : "s") and \(bound) refuses that; "
+                    + "defaults the submit button would refuse cannot be accepted, so nothing is pre-checked")
+                return ([], problems)
+            }
+            // Row order: the stamp's values= is in row order, and "accepted"
+            // compares the two.
+            return (options.map(\.id).filter { kept.contains($0) }, problems)
+        }
+
+        func defaultWarnings(line: Int?) -> [AnvilWarning] {
+            defaults.problems.map { AnvilWarning($0, line: line) }
         }
 
         /// SPEC 4.1.2: everything wrong with a `query=`.

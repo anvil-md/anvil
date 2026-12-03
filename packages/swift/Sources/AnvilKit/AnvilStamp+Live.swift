@@ -24,7 +24,9 @@ public extension AnvilAnswer {
         by: String? = nil,
         body: String? = nil
     ) -> AnvilStamp {
-        let plain = stamp(for: block, at: at, by: by, body: body)
+        // SPEC 4.1.3: only the defaults the human was SHOWN count, so the
+        // verdict is taken against the live rows when there are some.
+        let plain = stamp(for: block, shown: offered?.rows ?? block.options, at: at, by: by, body: body)
         guard let offered else { return plain }
         // `query=` sits with the payload, ahead of `at` and `by`, which close
         // every stamp.

@@ -9,7 +9,15 @@ public extension AnvilAnswer {
     ///   - by: who answered, where more than one human can act.
     ///   - body: the courtesy sentence. Nil writes the default one.
     func stamp(for block: AnvilDocument.Parsed, at: Date? = nil, by: String? = nil, body: String? = nil) -> AnvilStamp {
-        let (attributes, children, courtesy) = payload(for: block)
+        stamp(for: block, shown: block.options, at: at, by: by, body: body)
+    }
+
+    /// `shown` is the rows the human actually saw: the written ones, or a live
+    /// block's offered rows (SPEC 4.1.2). Defaults are matched against them.
+    internal func stamp(
+        for block: AnvilDocument.Parsed, shown: [AnvilOption], at: Date?, by: String?, body: String?
+    ) -> AnvilStamp {
+        let (attributes, children, courtesy) = payload(for: block, shown: shown)
         var tail: [AnvilStamp.Attribute] = []
         if let at { tail.append(.init("at", at.ISO8601Format())) }
         if let by, !by.isEmpty { tail.append(.init("by", by)) }
@@ -27,7 +35,7 @@ public extension AnvilAnswer {
     static let mask = "••••••"
 
     private func payload(
-        for block: AnvilDocument.Parsed
+        for block: AnvilDocument.Parsed, shown: [AnvilOption]
     ) -> ([AnvilStamp.Attribute], [AnvilStamp.Child], String) {
         switch self {
         case let .choice(option):
@@ -38,29 +46,45 @@ public extension AnvilAnswer {
             )
 
         case let .choices(options):
-            return (
-                [
-                    .init("values", options.map(\.id).joined(separator: ",")),
-                    .init("labels", options.map(\.title).joined(separator: ",")),
-                ],
-                [],
-                "I picked \(Self.list(options.map(\.title)))."
+            var attributes: [AnvilStamp.Attribute] = [
+                .init("values", options.map(\.id).joined(separator: ",")),
+                .init("labels", options.map(\.title).joined(separator: ",")),
+            ]
+            let verdict = Self.defaultVerdict(
+                preset: block.defaulted.filter { id in shown.contains { $0.id == id } },
+                submitted: options.map(\.id)
             )
+            if let verdict { attributes.append(.init("default", verdict)) }
+            // SPEC 4.1.3: "I picked" over an answer the human only accepted is
+            // the record claiming a choice nobody made.
+            let said = Self.list(options.map(\.title))
+            return (attributes, [], verdict == "accepted" ? "I kept the defaults: \(said)." : "I picked \(said).")
 
         case let .input(values):
             // Block order, not dictionary order, and an empty field is not
             // part of the answer. The mask is applied HERE, from the block's
             // own declaration, so a caller that passes the raw secret still
             // cannot put it in the transcript.
+            //
+            // SPEC 4.1.3: a pre-set switch the answer leaves out keeps its
+            // default, the way a dial left alone keeps its notch.
+            let preset = block.defaulted
+            func value(of field: AnvilDocument.Field) -> String? {
+                values[field.name] ?? (preset.contains(field.name) ? "true" : nil)
+            }
             let children = block.fields.compactMap { field -> AnvilStamp.Child? in
-                guard let value = values[field.name], !value.isEmpty else { return nil }
+                guard let value = value(of: field), !value.isEmpty else { return nil }
                 return AnvilStamp.Child(
                     "field",
                     [.init("name", field.name)],
                     text: field.fieldType == .secret ? Self.mask : value
                 )
             }
-            return ([], children, "I filled it in.")
+            // Only the switches are compared: typing a name is never
+            // "changing a default".
+            let on = block.fields.filter { $0.fieldType == .bool && value(of: $0) == "true" }.map(\.name)
+            let verdict = Self.defaultVerdict(preset: preset, submitted: on)
+            return (verdict.map { [.init("default", $0)] } ?? [], children, "I filled it in.")
 
         case let .scale(values):
             let steps = Self.steps(of: block)
@@ -97,6 +121,15 @@ public extension AnvilAnswer {
             }
             return (attributes, [], courtesy)
         }
+    }
+
+    /// SPEC 4.1.3: `accepted` when the human submitted exactly what arrived
+    /// checked, `changed` otherwise, nil when nothing arrived checked. Derived
+    /// from the answer and the block, never claimed by the client, so a server
+    /// can recompute it from an answer it does not trust.
+    static func defaultVerdict(preset: [String], submitted: [String]) -> String? {
+        guard !preset.isEmpty else { return nil }
+        return Set(preset) == Set(submitted) && preset.count == submitted.count ? "accepted" : "changed"
     }
 
     /// SPEC 4.8: default 5, range 2-11.

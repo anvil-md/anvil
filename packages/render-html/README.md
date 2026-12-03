@@ -88,6 +88,13 @@ the contract.
 Stamping covers `@choice`, `@gallery`, `@input` and `@scale`. `@card ask=` and
 `@message ask=` still draw display-only.
 
+A `select=many` block or an `@input` with `default=` (§4.1.3) draws those rows
+pressed and those switches on until there is an answer, and the hydrator starts
+from them, because it reads the state off the markup. Once there is an answer the
+answer decides what is checked. `stampAnswer` adds `default="accepted"` or
+`default="changed"` to the stamp, worked out from the block and the values, and
+the receipt says which.
+
 ## Blocks covered
 
 `@choice`, `@gallery` (`image` / `swatch` / `type` / `card`), `@input` (all eight

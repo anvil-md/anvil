@@ -13,6 +13,7 @@ summary: "The whole language on one screen."
    │ @connect  scopes are rows         @order   drag to rank              │
    │ common: id= select=one|many min= max= submit= icon= expires=         │
    │         optional danger phrase= recommend=<value> (marks, not picks) │
+   │ default=a,b  arrives checked: select=many rows, bool fields ONLY     │
    │ query="fn.name k=v" rows from a READ-ONLY host fn; - rows = fallback │
    │ @connect provider= state= granted= · mark is host-chosen, never img= │
    ├── SHOW / CONTROL ────────────────────────────────────────────────────┤
@@ -46,7 +47,7 @@ summary: "The whole language on one screen."
    │ text  longtext  number  bool  secret  path  url  date  email         │
    │ pattern= matches the WHOLE value, in linear time · \| for a pipe     │
    ├── STAMP ─────────────────────────────────────────────────────────────┤
-   │ <stamp block="…" kind="…" value(s)= label(s)= [at= by=]>             │
+   │ <stamp block="…" kind="…" value(s)= label(s)= [default=] [at= by=]>  │
    │   <field name=…>  <file name= mime= ref=>  <url href= title=>        │
    │   <dial name= value= norm= poles=>                                   │
    │   <offered value= label=>  every live row shown, with query="fn"     │

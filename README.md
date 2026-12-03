@@ -181,12 +181,18 @@ Drive it was denied. And the provider's logo comes from a **host allowlist**,
 never from the agent, because an agent-supplied image next to the words "Connect
 Google" and a button is a phishing card in a surface the human already trusts.
 
-Three smaller things are attributes rather than blocks, which is the point:
+Four smaller things are attributes rather than blocks, which is the point:
 
 - **`recommend=`** marks the one option the agent would pick. It is marked in
   words and never preselected, because a single choice stamps on the click, and
   "(recommended)" typed into a label would put the agent's advice into the
   human's answer.
+- **`default=`** sends a checklist with the usual answer already ticked, on a
+  `select=many` block or the switches of an `@input`, where a submit button
+  stands between the ticks and the stamp. Never on a single choice, never on a
+  destructive row, never on a consent box. The stamp says `default="accepted"`
+  or `default="changed"`, worked out on the server, so an untouched proposal is
+  never recorded as a pick the human made.
 - **`@chart render=stat`** is a number and how it moved. The agent writes
   `was=34`; the `+6 · +18%` is computed, because a hand-typed change goes stale
   the day one of its two numbers is edited. Whether up is good news is

@@ -30,6 +30,7 @@ import {
   chartGoal,
   chartPct,
   chartRender,
+  defaulted,
   deltaText,
   type FieldType,
   type FlowEdge,
@@ -130,22 +131,32 @@ function recAttr(on: boolean): string {
  * What a pickable row carries for the hydrator and the record: its value, and
  * whether it was picked. `aria-pressed` only on `select=many`, where a row IS a
  * toggle; on `select=one` the click is the answer, so a row is never "on".
+ *
+ * Before anything is answered a row's state is whether it arrived pre-checked
+ * (§4.1.3), and the hydrator starts from exactly that, because it reads the
+ * pressed state off the markup. Once there is an answer the ANSWER decides: a
+ * default the human unchecked must not be drawn checked in the record. A
+ * display-only block states a pressed state only when something arrived
+ * checked, so a page with no defaults draws what it always drew.
  */
-function pickAttrs(ask: Ask | undefined, value: string, multi: boolean): string {
-  const on = isPicked(ask, value)
-  const pressed = multi && ask && ask.mode !== 'display' ? ` aria-pressed="${on}"` : ''
-  return ` data-anvil-value="${esc(value)}"${on ? ' data-picked="yes"' : ''}${pressed}${inert(ask)}`
+function pickAttrs(ask: Ask | undefined, value: string, multi: boolean, preset: ReadonlySet<string>): string {
+  const answered = ask?.answer != null
+  const on = answered ? isPicked(ask, value) : preset.has(value)
+  const live = ask !== undefined && ask.mode !== 'display'
+  const pressed = multi && (live || preset.size > 0) ? ` aria-pressed="${on}"` : ''
+  return ` data-anvil-value="${esc(value)}"${answered && on ? ' data-picked="yes"' : ''}${pressed}${inert(ask)}`
 }
 
 export function renderChoice(b: AnvilBlock, ask?: Ask): string {
   if (!b.options.length) return '<p class="anvil-empty">No options.</p>'
   const multi = isMulti(b)
   const rec = recommended(b)
+  const preset = new Set(defaulted(b))
   const rows = b.options
     .map((o, i) => {
       const danger = o.danger ? ' anvil-row-danger' : ''
       const mine = o.value === rec
-      return `<button type="button" class="anvil-row${danger}"${recAttr(mine)}${rowLabel(o)}${pickAttrs(ask, o.value, multi)}>
+      return `<button type="button" class="anvil-row${danger}"${recAttr(mine)}${rowLabel(o)}${pickAttrs(ask, o.value, multi, preset)}>
         <span class="anvil-key">${multi ? MARK : esc(String(i + 1))}</span>
         <span class="anvil-row-main"><span class="anvil-label">${esc(o.label)}</span>${optionMeta(o)}${mine ? REC_TAG : ''}</span>
       </button>`
@@ -189,11 +200,12 @@ export function renderGallery(b: AnvilBlock, ask?: Ask): string {
   const mode = galleryRender(b)
   const rec = recommended(b)
   const multi = isMulti(b)
+  const preset = new Set(defaulted(b))
   const cards = b.options
     .map((o, i) => {
       const face = cardFace(b, o)
       const mine = o.value === rec
-      return `<button type="button" class="anvil-card"${recAttr(mine)}${pickAttrs(ask, o.value, multi)}>
+      return `<button type="button" class="anvil-card"${recAttr(mine)}${pickAttrs(ask, o.value, multi, preset)}>
         ${face}
         <span class="anvil-card-foot">
           <span class="anvil-key">${esc(String(i + 1))}</span>
@@ -257,7 +269,7 @@ function idPart(s: string): string {
  * a `for=` cannot reach, so it is a switch named by the label's own id. It was
  * `aria-hidden`, which took the field out of the accessibility tree entirely.
  */
-const CONTROLS: Record<FieldType, (f: AnvilField, id: string, ask?: Ask) => string> = {
+const CONTROLS: Record<FieldType, (f: AnvilField, id: string, ask: Ask | undefined, preset: ReadonlySet<string>) => string> = {
   text: (f, id, ask) => textControl('text', f, id, ask),
   number: (f, id, ask) => textControl('number', f, id, ask),
   secret: (f, id, ask) => textControl('password', f, id, ask),
@@ -271,9 +283,10 @@ const CONTROLS: Record<FieldType, (f: AnvilField, id: string, ask?: Ask) => stri
     return `<textarea class="anvil-input" id="${id}" rows="3" name="${esc(f.name)}"${inert(ask)}${ph}${checkAttrs(f)}>${esc(v)}</textarea>`
   },
   // A span, so `disabled` means nothing to it: live is `tabindex="0"` and no
-  // aria-disabled, and the hydrator flips aria-checked.
-  bool: (f, id, ask) => {
-    const on = fieldValue(ask, f.name) === 'true'
+  // aria-disabled, and the hydrator flips aria-checked. Unanswered, it sits
+  // where default= put it (§4.1.3); answered, where the answer put it.
+  bool: (f, id, ask, preset) => {
+    const on = ask?.answer?.kind === 'input' ? fieldValue(ask, f.name) === 'true' : preset.has(f.name)
     const live = ask?.mode === 'open' ? ' tabindex="0"' : ' aria-disabled="true"'
     return `<span class="anvil-switch" id="${id}" role="switch" data-anvil-field="${esc(f.name)}" aria-checked="${on}"${live} aria-labelledby="${id}.label"></span>`
   },
@@ -290,6 +303,7 @@ export function renderInput(b: AnvilBlock, ask?: Ask): string {
   // written twice in one block is a malformed fence, but its second control
   // still needs an id of its own, so repeats take their row index as well.
   const block = idPart(b.id || b.kind)
+  const preset = new Set(defaulted(b))
   const seen = new Set<string>()
   const rows = b.fields
     .map((f, i) => {
@@ -305,7 +319,7 @@ export function renderInput(b: AnvilBlock, ask?: Ask): string {
       const error = f.checks.error ? `<small class="anvil-field-error" hidden>${esc(f.checks.error)}</small>` : ''
       return `<div class="anvil-field${mono}">
         <label class="anvil-field-label"${bind}>${esc(f.label)}${opt}</label>
-        ${CONTROLS[type](f, id, ask)}${error}
+        ${CONTROLS[type](f, id, ask, preset)}${error}
       </div>`
     })
     .join('')

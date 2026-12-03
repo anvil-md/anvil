@@ -174,6 +174,65 @@ struct StampSerializerTests {
         #expect(without.by == nil)
     }
 
+    static let alerts = """
+    @choice id=alerts select=many default=email,push
+    ? Where should alerts go?
+    - email | Email
+    - push  | Push
+    - sms   | SMS
+    """
+
+    @Test("SPEC 4.1.3: the defaults submitted untouched say accepted, and the sentence claims no pick")
+    func defaultsAccepted() throws {
+        let block = try Self.block(Self.alerts)
+        #expect(block.defaulted == ["email", "push"])
+        let stamp = AnvilAnswer.choices([block.options[1], block.options[0]]).stamp(for: block)
+        #expect(stamp.xml == """
+        <stamp block="alerts" kind="choice" values="push,email" labels="Push,Email" default="accepted">
+        I kept the defaults: Push and Email.
+        </stamp>
+        """)
+    }
+
+    @Test("SPEC 4.1.3: a row added or removed says changed; no defaults, no marker")
+    func defaultsChanged() throws {
+        let block = try Self.block(Self.alerts)
+        let fewer = AnvilAnswer.choices([block.options[0]]).stamp(for: block)
+        #expect(fewer.attribute("default") == "changed")
+        #expect(fewer.body == "I picked Email.")
+        let more = AnvilAnswer.choices(block.options).stamp(for: block)
+        #expect(more.attribute("default") == "changed")
+        let plain = try Self.block("@choice id=p select=many\n- a | A\n- b | B")
+        #expect(AnvilAnswer.choices([plain.options[0]]).stamp(for: plain).attribute("default") == nil)
+        let single = try Self.block("@choice id=p default=a\n- a | A\n- b | B")
+        #expect(single.defaulted.isEmpty)
+        #expect(AnvilAnswer.choice(single.options[0]).stamp(for: single).attribute("default") == nil)
+    }
+
+    @Test("SPEC 4.1.3: switches as they arrived say accepted; a left-out default stays on; a flip says changed")
+    func defaultSwitches() throws {
+        let block = try Self.block("""
+        @input id=prefs default=digest
+        ? Notifications
+        _ digest | bool | Weekly digest
+        _ promo  | bool | Product news
+        _ name   | text | Name
+        """)
+        let kept = AnvilAnswer.input(fields: ["promo": "false", "name": "Ana"]).stamp(for: block)
+        #expect(kept.xml == """
+        <stamp block="prefs" kind="input" default="accepted">
+          <field name="digest">true</field>
+          <field name="promo">false</field>
+          <field name="name">Ana</field>
+        I filled it in.
+        </stamp>
+        """)
+        let off = AnvilAnswer.input(fields: ["digest": "false"]).stamp(for: block)
+        #expect(off.attribute("default") == "changed")
+        #expect(off.xml.contains("<field name=\"digest\">false</field>"))
+        #expect(AnvilAnswer.input(fields: ["promo": "true"]).stamp(for: block).attribute("default") == "changed")
+    }
+
     @Test("every default courtesy sentence is a sentence")
     func defaultBodies() throws {
         let choice = try Self.block("@choice id=a\n- x | Ship it")

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { parseAnvil } from './parse'
-import { type AnvilBlock, chartDomain, chartNumber, chartPct, flowGraph, taskProgress } from './types'
+import { type AnvilBlock, chartDomain, chartNumber, chartPct, defaulted, flowGraph, taskProgress } from './types'
 
 const CHOICE = `@choice id=deploy-target
 ? Where should I ship this?
@@ -111,6 +111,38 @@ const CARD = `@card id=ANV-114 type=story status=flight as=14:02
 > PR 482.
 - [!] ANV-118 | Alerting hook | blocked on ANV-117
 - [ ] ANV-119 | Metrics`
+
+describe('default= (§4.1.3)', () => {
+  const warned = (src: string) => parseAnvil(src).blocks[0]?.warnings ?? []
+  const preset = (src: string) => {
+    const b = parseAnvil(src).blocks[0]
+    return b ? defaulted(b) : null
+  }
+
+  test('row order wins over the order written, and a name written twice counts once', () => {
+    expect(preset('@choice id=c select=many default=c,a,c\n- a | A\n- b | B\n- c | C')).toEqual(['a', 'c'])
+  })
+
+  test('a bare default= names nothing, and says so', () => {
+    expect(preset('@choice id=c select=many default\n- a | A')).toEqual([])
+    expect(warned('@choice id=c select=many default\n- a | A').join(' ')).toContain('names no option')
+  })
+
+  test('a block with nothing to pre-check refuses it, a scale included: its default lives on the % row', () => {
+    expect(warned('@scale id=s default=formal\n% formal | Formal | Playful | 2').join(' ')).toContain('nothing to pre-check on @scale')
+    expect(warned('@card id=c ask="Next?" select=many default=A-1\n- [ ] A-1 | One').join(' ')).toContain('nothing to pre-check on @card')
+  })
+
+  test('min= counts too: defaults below it cannot be submitted untouched', () => {
+    expect(preset('@choice id=c select=many min=2 default=a\n- a | A\n- b | B')).toEqual([])
+    expect(warned('@choice id=c select=many min=2 default=a\n- a | A\n- b | B').join(' ')).toContain('min=2')
+  })
+
+  test('no default= means no warning and nothing checked', () => {
+    expect(preset('@choice id=c select=many\n- a | A')).toEqual([])
+    expect(warned('@choice id=c select=many\n- a | A')).toEqual([])
+  })
+})
 
 describe('@card', () => {
   test('reads the four checkbox states, plus the in-flight aliases', () => {

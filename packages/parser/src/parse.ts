@@ -32,6 +32,7 @@ import {
   chartClip,
   chartNumber,
   chartRender,
+  defaultProblems,
   isContainer,
   MAX_FLOW_EDGES,
   MAX_FLOW_NODES,
@@ -312,6 +313,7 @@ function finish(block: AnvilBlock, body: string[]): AnvilBlock {
   }
   const rec = recommendProblem(block)
   if (rec) block.warnings.push(rec)
+  block.warnings.push(...defaultProblems(block))
   // Parsed-but-never-drawn is the silent drop §11 forbids.
   if (block.meta.length && !META_KINDS.has(block.kind)) {
     block.warnings.push(`+ rows are only drawn on @card, @board and @message, not @${block.kind}`)

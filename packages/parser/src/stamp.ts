@@ -14,7 +14,7 @@
  */
 import { checkField } from './checks'
 import type { AnvilBlock, AnvilOption } from './types'
-import { attrNumber, isMulti } from './types'
+import { attrNumber, defaulted, isMulti } from './types'
 
 export type StampAttr = readonly [key: string, value: string]
 
@@ -112,12 +112,32 @@ function pick(block: AnvilBlock, values: string[], opts: StampOptions): Made {
         ['value', picked[0]?.value ?? ''],
         ['label', labels[0] ?? ''],
       ]
+  // §4.1.3: only the defaults the human was actually SHOWN count, so a live
+  // block whose function did not return a defaulted row arrived with nothing
+  // checked and carries no marker.
+  const preset = defaulted(block).filter(v => rows.some(r => r.value === v))
+  const verdict = preset.length ? defaultVerdict(preset, picked.map(r => r.value)) : null
+  if (verdict) attrs.push(['default', verdict])
   const children: StampChild[] = []
   if (opts.offered) {
     attrs.push(['query', opts.offered.fn])
     children.push(...opts.offered.rows.map(offeredChild))
   }
-  return { attrs, children, body: `I picked ${list(labels)}.` }
+  // The courtesy line must not say "I picked" over an answer the human only
+  // accepted: that is the record claiming a choice nobody made (§4.1.1).
+  const body = verdict === 'accepted' ? `I kept the defaults: ${list(labels)}.` : `I picked ${list(labels)}.`
+  return { attrs, children, body }
+}
+
+/**
+ * `accepted` when the human submitted exactly what arrived checked, `changed`
+ * otherwise (§4.1.3). DERIVED from the answer and the block, never sent by the
+ * client: a server holding the block recomputes it from an untrusted answer,
+ * so no renderer can claim the human accepted something they edited.
+ */
+function defaultVerdict(preset: readonly string[], submitted: readonly string[]): 'accepted' | 'changed' {
+  const same = preset.length === submitted.length && preset.every(v => submitted.includes(v))
+  return same ? 'accepted' : 'changed'
 }
 
 /** What a row looks like beyond its words, written in this order. */
@@ -141,16 +161,25 @@ function input(block: AnvilBlock, fields: Record<string, string>): Made {
   if (block.kind !== 'input') return { refused: `@${block.kind} has no fields` }
   const stray = Object.keys(fields).find(name => !block.fields.some(f => f.name === name))
   if (stray !== undefined) return { refused: `"${stray}" is not a field of this block` }
+  const preset = new Set(defaulted(block))
   const children: StampChild[] = []
+  const on: string[] = []
   for (const f of block.fields) {
-    const value = Object.hasOwn(fields, f.name) ? String(fields[f.name] ?? '') : ''
+    // A pre-set switch the answer leaves out keeps its default, exactly as a
+    // dial left alone keeps its notch: the client did not move it.
+    const given = Object.hasOwn(fields, f.name)
+    const value = given ? String(fields[f.name] ?? '') : preset.has(f.name) ? 'true' : ''
     const verdict = checkField(f, value)
     if (!verdict.ok) return { refused: `${f.name}: ${verdict.error ?? verdict.reason}` }
+    if (f.type === 'bool' && value === 'true') on.push(f.name)
     // Block order, and an empty field is not part of the answer.
     if (value === '') continue
     children.push({ name: 'field', attrs: [['name', f.name]], text: f.type === 'secret' ? STAMP_MASK : value })
   }
-  return { attrs: [], children, body: 'I filled it in.' }
+  // The switches are the only thing default= can set, so they are the only
+  // thing compared: typing a name is never "changing a default".
+  const attrs: StampAttr[] = preset.size ? [['default', defaultVerdict([...preset], on)]] : []
+  return { attrs, children, body: 'I filled it in.' }
 }
 
 function scale(block: AnvilBlock, values: Record<string, number>): Made {

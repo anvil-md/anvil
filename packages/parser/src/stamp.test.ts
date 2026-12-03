@@ -117,6 +117,84 @@ describe('the stamp matches SPEC 6.2', () => {
   })
 })
 
+/**
+ * §4.1.3: a pre-checked answer is the agent's proposal until the human changes
+ * it, so the stamp says which of the two it is. The marker is DERIVED from the
+ * answer and the block, never claimed by the client, so a server can recompute
+ * it from an untrusted answer (§8.1).
+ */
+const ALERTS = `@choice id=alerts select=many default=email,push
+? Where should alerts go?
+- email | Email
+- push  | Push
+- sms   | SMS`
+
+const PREFS = `@input id=prefs default=digest
+? Notifications
+_ digest | bool | Weekly digest
+_ promo  | bool | Product news
+_ name   | text | Name`
+
+describe('default= on the stamp (§4.1.3)', () => {
+  test('the defaults submitted untouched say accepted, and the sentence does not claim a pick', () => {
+    expect(xml(ALERTS, { kind: 'pick', values: ['push', 'email'] })).toBe(
+      '<stamp block="alerts" kind="choice" values="email,push" labels="Email,Push" default="accepted">\nI kept the defaults: Email and Push.\n</stamp>',
+    )
+  })
+
+  test('any row added or removed says changed', () => {
+    expect(xml(ALERTS, { kind: 'pick', values: ['email'] })).toBe(
+      '<stamp block="alerts" kind="choice" values="email" labels="Email" default="changed">\nI picked Email.\n</stamp>',
+    )
+    expect(xml(ALERTS, { kind: 'pick', values: ['email', 'push', 'sms'] })).toContain('default="changed"')
+  })
+
+  test('a block with no defaults carries no marker at all', () => {
+    expect(xml(MOOD, { kind: 'pick', values: ['ed'] })).not.toContain('default=')
+  })
+
+  test('a refused default marks nothing, so the stamp claims no defaults', () => {
+    const fence = '@choice id=plan default=pro\n- basic | Basic\n- pro | Pro'
+    expect(xml(fence, { kind: 'pick', values: ['pro'] })).not.toContain('default=')
+  })
+
+  test('only the rows actually shown count: a default the live rows do not hold is no default', () => {
+    const fence = '@choice id=slot select=many default=morning query="calendar.free"\n- morning | Morning\n- noon | Noon'
+    const rows = liveRows([{ value: '1000', label: '10:00' }]).options
+    expect(xml(fence, { kind: 'pick', values: ['1000'] }, { offered: { fn: 'calendar.free', rows } })).not.toContain('default=')
+  })
+
+  test('@input: the switches as they arrived say accepted', () => {
+    expect(xml(PREFS, { kind: 'input', fields: { digest: 'true', promo: 'false', name: 'Ana' } })).toBe(
+      [
+        '<stamp block="prefs" kind="input" default="accepted">',
+        '  <field name="digest">true</field>',
+        '  <field name="promo">false</field>',
+        '  <field name="name">Ana</field>',
+        'I filled it in.',
+        '</stamp>',
+      ].join('\n'),
+    )
+  })
+
+  test('@input: a pre-set switch the answer leaves out keeps its default, like a dial left alone', () => {
+    const out = xml(PREFS, { kind: 'input', fields: { name: 'Ana' } })
+    expect(out).toContain('default="accepted"')
+    expect(out).toContain('<field name="digest">true</field>')
+  })
+
+  test('@input: turning the default off, or another switch on, says changed and records the value', () => {
+    const off = xml(PREFS, { kind: 'input', fields: { digest: 'false', promo: 'false' } })
+    expect(off).toContain('default="changed"')
+    expect(off).toContain('<field name="digest">false</field>')
+    expect(xml(PREFS, { kind: 'input', fields: { digest: 'true', promo: 'true' } })).toContain('default="changed"')
+  })
+
+  test('@input: typing in a text field is not changing a default', () => {
+    expect(xml(PREFS, { kind: 'input', fields: { digest: 'true', name: 'Someone else' } })).toContain('default="accepted"')
+  })
+})
+
 describe('an answer the block could not have produced is refused', () => {
   test('a value nobody was offered', () => {
     expect(refused(KIND, { kind: 'pick', values: ['admin'] })).toContain('not one of the rows offered')
