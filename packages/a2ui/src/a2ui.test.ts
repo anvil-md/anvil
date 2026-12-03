@@ -294,6 +294,15 @@ describe('what the export says about itself', () => {
     expect(out.warnings.join(' ')).toContain('cannot be answered through A2UI')
   })
 
+  test('- rows on a @message are not drawn, as render-html and the parser say (§11)', () => {
+    const out = toA2UI('@message id=m channel=email\n? Hello\n> The body.\n- a | Row A\n- b | Row B')
+    const create = out.surfaces[0]?.message
+    const drawn = JSON.stringify(create && 'createSurface' in create ? create.createSurface.components : [])
+    expect(drawn).toContain('The body.')
+    expect(drawn).not.toContain('Row A')
+    expect(drawn).not.toContain('Row B')
+  })
+
   test('agent text cannot format itself: markdown in a prompt is escaped', () => {
     const out = toA2UI('@choice id=q\n? *really* # the [one](x)\n- a | A')
     const create = out.surfaces[0]?.message

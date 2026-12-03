@@ -255,11 +255,14 @@ class Build {
     return [controls, [this.submit(b, s, { dials: { '@path': `/${s}/dials` } }, [])]]
   }
 
-  /** A block that asks nothing the basic catalog can ask: drawn as its words. */
+  /**
+   * A block that asks nothing the basic catalog can ask: drawn as its words.
+   * Not its `-` option rows: the kinds that reach here draw none, render-html
+   * draws none, and the parser has already warned they are not drawn (§11).
+   */
   private show(b: AnvilBlock, s: string): string[] {
     if (b.kind === 'note') return b.prose ? [this.text(`${s}_text`, b.prose)] : []
     const lines = [
-      ...b.options.map(o => `- ${md(o.label)}`),
       ...b.tasks.map(t => `- [${t.state === 'done' ? 'x' : ' '}] ${md(t.label)}`),
       ...b.data.map(d => `- ${md(d.label)}: ${md(d.raw)}`),
     ]
