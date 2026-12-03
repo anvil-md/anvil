@@ -1,6 +1,6 @@
 {
   "name": "@anvil-md/markdown-it",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "Render ANVIL fences through markdown-it.",
   "type": "module",
   "license": "MIT",
