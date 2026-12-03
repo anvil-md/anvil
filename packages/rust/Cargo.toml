@@ -10,10 +10,11 @@ homepage = "https://anvil-md.frst.dev/"
 readme = "README.md"
 keywords = ["anvil", "llm", "agent", "parser", "dsl"]
 categories = ["parser-implementations", "text-processing"]
-# The source and its README, nothing else. The tests read the corpus two
-# packages over (../conformance/corpus.json), which only exists in the
-# repository, so they stay out of the package rather than ship broken.
-include = ["/src/**/*.rs", "/README.md"]
+# The source, its README and the license (a symlink to the root LICENSE),
+# nothing else. The tests read the corpus two packages over
+# (../conformance/corpus.json), which only exists in the repository, so they
+# stay out of the package rather than ship broken.
+include = ["/src/**/*.rs", "/README.md", "/LICENSE"]
 
 [dependencies]
 

@@ -16,3 +16,5 @@ Package.resolved
 .pack/
 # copied from the root LICENSE by scripts/build-packages.ts
 packages/*/LICENSE
+# the Rust crate's is a tracked symlink to the root one, which cargo packages
+!packages/rust/LICENSE
