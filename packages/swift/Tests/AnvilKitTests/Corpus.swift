@@ -161,6 +161,9 @@ enum Corpus {
         !($0.expect.warningsContain ?? []).isEmpty
     }
 
+    /// The cases that pin the exact warnings, which today means none at all.
+    static let casesWithExactWarnings: [Case] = cases.filter { $0.expect.warnings != nil }
+
     /// Every prefix of a source, which the corpus requires the parser to
     /// survive. A fence arrives from a model token by token, so a prefix is a
     /// real input, not a synthetic one.

@@ -17,12 +17,13 @@ Run it:
 swift test
 ```
 
-| What the corpus checks (132 cases, 2026-12-03) | State |
+| What the corpus checks (141 cases, 2026-12-03) | State |
 |---|---|
-| **Totality** -- no throw on every prefix of every source | **132 / 132** |
-| **Block model** -- kinds, ids, derived ids, prompts, options, defaults, fields and their checks, chart data and deltas, flow edges, domain, a11y, live rows | **92 / 92** |
-| **Layout** -- `topLevelKinds`, `tree`, `maxDepth` | **6 / 6** |
-| **Warnings** -- `warningsContain` | **42 / 42** |
+| **Totality** -- no throw on every prefix of every source | **141 / 141** |
+| **Block model** -- kinds, ids, derived ids, prompts, options, defaults, fields and their checks, dial names and values, `steps`, task states, refs and labels, chart data and deltas, flow edges, domain, a11y, live rows | **100 / 100** |
+| **Layout** -- `topLevelKinds`, `tree`, `maxDepth` | **7 / 7** |
+| **Warnings** -- `warningsContain` | **52 / 52** |
+| **Warnings** -- the exact list (`warnings`, today always `[]`) | **40 / 40** |
 
 `AnvilParser.parse` has no throwing path at all, so totality is enforced by the
 type system rather than by discipline. That is the rule CLAUDE.md cares about
@@ -59,17 +60,17 @@ is the `block=` another client's stamp will carry.
 The corpus's `html*` keys name substrings the reference renderer must emit.
 They are a renderer's contract, not a parser's, and this package draws nothing.
 
-Some `blocks` keys are NOT asserted yet: `taskStates`, `taskRefs`,
-`taskLabels`, `taskMeta`, `taskDetails`, `taskRollups`, `progress`, `meta`,
-`nodeIds`, `nodeStates`, `ranks` and `backEdges`. The 92 / 92 above is 92 of
-the cases that pin a block model, judged on the keys listed in its row -- not
-every key those cases pin. `derivedId` was in this list until 2026-09-23, and
-the ids were wrong the whole time it was. `tree`, `topLevelKinds` and
-`maxDepth` were in it until 2026-12-03, while a flattened container's `@end`
-closed its real parent here and the case written to catch that stayed green.
-
-The exact `warnings` list that 41 cases pin is not asserted, so a case that
-expects no warnings passes here whatever this parser says.
+Some `blocks` keys are NOT asserted yet: `taskMeta`, `taskDetails`,
+`taskRollups`, `progress`, `meta`, `nodeIds`, `nodeStates`, `ranks` and
+`backEdges` (AnvilKit has no flow layout to rank nodes with). The 100 / 100
+above is 100 of the cases that pin a block model, judged on the keys listed in
+its row -- not every key those cases pin. `derivedId` was in this list until
+2026-09-23, and the ids were wrong the whole time it was. `tree`,
+`topLevelKinds` and `maxDepth` were in it until 2026-12-03, while a flattened
+container's `@end` closed its real parent here and the case written to catch
+that stayed green. `taskStates`, `taskRefs`, `taskLabels` and the exact
+`warnings` list left it the same day; meanwhile a card row with no box was an
+option here and not a task.
 
 ## Why `Package.swift` is at the repository root
 

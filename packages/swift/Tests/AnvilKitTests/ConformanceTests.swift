@@ -35,6 +35,7 @@ struct ConformanceTests {
         corpus: \(total) cases
           \(withBlocks) pin the block model and are asserted here
           \(Corpus.casesWithLayout.count) pin layout (top-level kinds, tree, depth) and are asserted here
+          \(Corpus.casesWithWarnings.count) require a warning and \(Corpus.casesWithExactWarnings.count) pin the exact list, all asserted here
           \(total - withBlocks) pin no block model (warnings, layout or html only)
           kinds present: \(kinds.joined(separator: " "))
         """)
@@ -243,6 +244,15 @@ struct ConformanceTests {
                 """
             )
         }
+    }
+
+    /// `warnings` is exact. Unasserted until 2026-12-03: a case that pins
+    /// `warnings: []` passed here whatever AnvilKit complained about.
+    @Test("cases that pin the exact warnings get exactly those", arguments: Corpus.casesWithExactWarnings)
+    func reportsExactWarnings(_ testCase: Corpus.Case) throws {
+        let expected = try #require(testCase.expect.warnings)
+        let produced = AnvilParser.parse(testCase.source).warnings.map(\.message)
+        #expect(produced == expected, "\(testCase.id) (SPEC \(testCase.spec))")
     }
 }
 
