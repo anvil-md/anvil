@@ -2278,6 +2278,46 @@
         "tree": [{ "kind": "choice", "children": [] }, { "kind": "grid", "children": ["n"] }],
         "warnings": []
       }
+    },
+    {
+      "id": "attribute-values-take-single-quotes",
+      "spec": "3.2",
+      "title": "an attribute value is quoted with '…' as well as \"…\"",
+      "source": "@note id='n1' alt='Build status' desc=\"all green\"\n> ok",
+      "expect": {
+        "blocks": [{ "kind": "note", "id": "n1", "a11y": { "label": "Build status", "description": "all green" } }],
+        "warnings": []
+      }
+    },
+    {
+      "id": "attributes-are-read-key-by-key",
+      "spec": "3.2",
+      "title": "attributes are read key by key, not split on spaces: a tab separates, a quoted value can end against the next key, and what cannot start a key is skipped",
+      "source": "@note id=n\talt=\"A b\"desc='C d' -live=polite\n> x",
+      "expect": {
+        "blocks": [{ "kind": "note", "id": "n", "a11y": { "label": "A b", "description": "C d", "live": "polite" } }],
+        "warnings": []
+      }
+    },
+    {
+      "id": "attribute-unclosed-quote-is-a-bare-value",
+      "spec": "3.2",
+      "title": "a quote that never closes quotes nothing: the value runs to the next space, quote and all",
+      "source": "@note id=n alt=\"A b desc=x\n> x",
+      "expect": {
+        "blocks": [{ "kind": "note", "id": "n", "a11y": { "label": "\"A", "description": "x" } }],
+        "warnings": []
+      }
+    },
+    {
+      "id": "attribute-later-key-wins",
+      "spec": "3.2",
+      "title": "a key written twice keeps the later value, `key=` with nothing after it is a bare key, and only `key=\"\"` is empty",
+      "source": "@note id=n 9alt=Q desc= alt=\"\"\n> x",
+      "expect": {
+        "blocks": [{ "kind": "note", "id": "n", "a11y": { "label": "", "description": "" } }],
+        "warnings": ["alt= needs words; it is ignored", "desc= needs words; it is ignored"]
+      }
     }
   ]
 }

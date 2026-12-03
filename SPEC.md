@@ -205,6 +205,13 @@ The `kind` is the run of ASCII letters, digits and `_` straight after the `@`,
 matched in any case: `@Choice` is a `@choice` and `@END` closes a layout. A
 header with no such run (`@`, `@ choice`) names no kind (§11).
 
+Attributes are read key by key, left to right. A key is an ASCII letter or `_`
+followed by letters, digits, `_` and `-`. A value is `"double quoted"`,
+`'single quoted'`, or the run of non-space after the `=`, so a tab separates
+two attributes and `alt="a b"desc=c` is two. A quote that never closes quotes
+nothing. `key=` with nothing after it is a bare `key`; only `key=""` is empty.
+A key written twice keeps the later value.
+
 Pipes are the only column separator. Pad them for readability; the parser trims.
 A literal pipe inside a label is `\|`. Trailing `key=value` cells are unordered,
 so `| img=… | Editorial |` and `| Editorial | img=…` are equivalent. An empty

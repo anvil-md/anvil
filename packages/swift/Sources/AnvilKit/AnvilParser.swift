@@ -1105,42 +1105,54 @@ public enum AnvilParser {
         return (String(scalars[..<end]).lowercased(), String(rest))
     }
 
-    /// A known block's attributes: `key=value`, `key="quoted value"`, or a
-    /// bare `key` meaning `"true"`. `key=` with nothing after it is a bare
-    /// `key`, as the reference reads it; only `key=""` is the empty string.
+    /// A known block's attributes, read left to right as the reference's
+    /// pattern reads them (`ATTR` in parse.ts):
+    ///
+    /// - a key is an ASCII letter or `_`, then letters, digits, `_` and `-`;
+    ///   anything that cannot start one is skipped, so `-live=x` is `live`;
+    /// - its value is `"double quoted"`, `'single quoted'`, or the run of
+    ///   non-space after the `=`, a quote that never closes included;
+    /// - a bare `key`, or `key=` with nothing after it, is `"true"`, and only
+    ///   `key=""` is the empty string;
+    /// - a key written twice keeps the later value.
+    ///
+    /// Not split on spaces: a tab separates too, and `alt="a b"desc=c` is two.
     static func attributes(_ text: String) -> [String: String] {
+        let s = text.unicodeScalars
+        let isSpace = { (c: Unicode.Scalar) in AnvilPattern.CharSet.space.contains(c.value) }
+        let isWord = { (c: Unicode.Scalar) in AnvilPattern.CharSet.word.contains(c.value) }
+        let startsKey = { (c: Unicode.Scalar) in c == "_" || (isWord(c) && !("0" ... "9").contains(c)) }
+
+        /// `q…q` from `at`: the text between and the index after, or nil.
+        func quoted(_ at: String.UnicodeScalarView.Index, by q: Unicode.Scalar) -> (String, String.UnicodeScalarView.Index)? {
+            guard at < s.endIndex, s[at] == q else { return nil }
+            let open = s.index(after: at)
+            guard let close = s[open...].firstIndex(of: q) else { return nil }
+            return (String(s[open ..< close]), s.index(after: close))
+        }
+
         var attributes: [String: String] = [:]
-        for token in split(text) {
-            guard let equals = token.firstIndex(of: "=") else {
-                attributes[token] = "true"
-                continue
-            }
-            let key = String(token[token.startIndex ..< equals])
-            var value = String(token[token.index(after: equals)...])
-            if value.hasPrefix("\""), value.hasSuffix("\""), value.count >= 2 {
-                value = String(value.dropFirst().dropLast())
-            } else if value.isEmpty {
-                value = "true"
+        var i = s.startIndex
+        while i < s.endIndex {
+            guard startsKey(s[i]) else { i = s.index(after: i); continue }
+            let keyEnd = s[i...].firstIndex { !isWord($0) && $0 != "-" } ?? s.endIndex
+            let key = String(s[i ..< keyEnd])
+            i = keyEnd
+            var value = "true"
+            if i < s.endIndex, s[i] == "=" {
+                let at = s.index(after: i)
+                if let (inner, next) = quoted(at, by: "\"") ?? quoted(at, by: "'") {
+                    value = inner
+                    i = next
+                } else if at < s.endIndex, !isSpace(s[at]) {
+                    let end = s[at...].firstIndex(where: isSpace) ?? s.endIndex
+                    value = String(s[at ..< end])
+                    i = end
+                }
             }
             attributes[key] = value
         }
         return attributes
-    }
-
-    static func split(_ header: String) -> [String] {
-        var tokens: [String] = []
-        var token = ""
-        var quoted = false
-        for character in header {
-            if character == "\"" { quoted.toggle(); token.append(character); continue }
-            if character == " ", !quoted {
-                if !token.isEmpty { tokens.append(token); token = "" }
-                continue
-            }
-            token.append(character)
-        }
-        if !token.isEmpty { tokens.append(token) }
-        return tokens
     }
 
     /// `"x"` -> `x`, only when the quotes are a matched pair: a pattern may
