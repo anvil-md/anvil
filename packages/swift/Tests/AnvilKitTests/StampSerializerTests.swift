@@ -233,6 +233,17 @@ struct StampSerializerTests {
         #expect(AnvilAnswer.input(fields: ["promo": "true"]).stamp(for: block).attribute("default") == "changed")
     }
 
+    @Test("SPEC 11: a switch named twice is one switch, written once, and its untouched default is accepted")
+    func defaultSwitchNamedTwice() throws {
+        let block = try Self.block("@input id=p default=x\n_ x | bool | X\n_ x | bool | Again")
+        #expect(AnvilAnswer.input(fields: [:]).stamp(for: block).xml == """
+        <stamp block="p" kind="input" default="accepted">
+          <field name="x">true</field>
+        I filled it in.
+        </stamp>
+        """)
+    }
+
     @Test("every default courtesy sentence is a sentence")
     func defaultBodies() throws {
         let choice = try Self.block("@choice id=a\n- x | Ship it")

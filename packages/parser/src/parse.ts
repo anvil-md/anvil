@@ -240,7 +240,32 @@ function openBlock(line: string): Cursor {
   return { block, steps: readSteps(block), attached: false }
 }
 
+/**
+ * A field is answered by its name: the stamp writes `<field name="x">` and an
+ * answer carries one value per name. Two fields called `x` are two controls
+ * whose answers cannot be told apart, and the default= verdict counted one
+ * switch twice and called an untouched answer `changed`. The first field
+ * wins, the way a live row's repeated value does (live.ts), and the rest are
+ * refused out loud (§11). A Set, not a scan per row: an agent-sized @input
+ * must stay linear.
+ */
+function uniqueFields(block: AnvilBlock): void {
+  const seen = new Set<string>()
+  const twice = new Set<string>()
+  block.fields = block.fields.filter(f => {
+    if (seen.has(f.name)) {
+      twice.add(f.name)
+      return false
+    }
+    seen.add(f.name)
+    return true
+  })
+  for (const name of twice) block.warnings.push(`more than one field is named "${name}"; only the first is drawn`)
+}
+
 function finish(block: AnvilBlock, body: string[]): AnvilBlock {
+  uniqueFields(block)
+
   // `subject=` is an alias for the `?` line on a @message, because that is what
   // everyone reaches for first. The `?` line wins when both are present: it is
   // the one that is part of the language rather than a convenience.

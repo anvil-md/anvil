@@ -134,10 +134,15 @@ function pick(block: AnvilBlock, values: string[], opts: StampOptions): Made {
  * otherwise (§4.1.3). DERIVED from the answer and the block, never sent by the
  * client: a server holding the block recomputes it from an untrusted answer,
  * so no renderer can claim the human accepted something they edited.
+ *
+ * Compared as SETS. Both sides are "which values are checked", so a list that
+ * repeats one (two written rows answering to `a`) must not turn an untouched
+ * answer into `changed`.
  */
 function defaultVerdict(preset: readonly string[], submitted: readonly string[]): 'accepted' | 'changed' {
-  const same = preset.length === submitted.length && preset.every(v => submitted.includes(v))
-  return same ? 'accepted' : 'changed'
+  const want = new Set(preset)
+  const got = new Set(submitted)
+  return want.size === got.size && [...want].every(v => got.has(v)) ? 'accepted' : 'changed'
 }
 
 /** What a row looks like beyond its words, written in this order. */

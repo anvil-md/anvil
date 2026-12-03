@@ -54,6 +54,16 @@
       "expect": { "blocks": [{ "kind": "input" }], "warningsContain": ["unknown field type"] }
     },
     {
+      "id": "input-field-named-twice",
+      "spec": "11",
+      "title": "two fields with one name: the first is drawn, the rest are not, and it says so",
+      "source": "@input id=i default=x\n_ x | bool | X\n_ x | text | Again\n_ y | text",
+      "expect": {
+        "blocks": [{ "kind": "input", "fieldTypes": ["bool", "text"], "defaults": ["x"] }],
+        "warningsContain": ["named \"x\""]
+      }
+    },
+    {
       "id": "secret-never-renders-in-the-clear",
       "spec": "4.3",
       "title": "a secret field is masked by the control, not by the value",

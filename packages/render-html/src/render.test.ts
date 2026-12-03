@@ -318,14 +318,15 @@ describe('renderAnvilFence', () => {
       '@input id=x-y\n_ z | text | Two',
       '@input id=a.b\n_ q | text | Three',
       '@input id=a-b\n_ q | text | Four',
-      // A name used twice in one block still gets two ids.
+      // A name used twice in one block draws once (§11), so it cannot collide.
       '@input id=d\n_ q | text | Five\n_ q | text | Six',
     ]
       .map(src => renderAnvilFence(src, true))
       .join('')
 
     const fields = page.split(/<div class="anvil-field(?: anvil-field-mono)?">/).slice(1)
-    expect(fields.length).toBe(10)
+    expect(fields.length).toBe(9)
+    expect(page).not.toContain('Six')
     for (const f of fields) {
       const label = /<label class="anvil-field-label"([^>]*)>([^<]*)/.exec(f)
       const control = /<(?:input|textarea) ([^>]*)>|<span class="anvil-switch"([^>]*)>/.exec(f)

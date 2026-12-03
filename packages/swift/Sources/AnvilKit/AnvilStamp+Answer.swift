@@ -127,9 +127,13 @@ public extension AnvilAnswer {
     /// checked, `changed` otherwise, nil when nothing arrived checked. Derived
     /// from the answer and the block, never claimed by the client, so a server
     /// can recompute it from an answer it does not trust.
+    ///
+    /// Compared as SETS: both sides are "which values are checked", so a list
+    /// that repeats one (two written rows answering to `a`) must not turn an
+    /// untouched answer into `changed` on a count.
     static func defaultVerdict(preset: [String], submitted: [String]) -> String? {
         guard !preset.isEmpty else { return nil }
-        return Set(preset) == Set(submitted) && preset.count == submitted.count ? "accepted" : "changed"
+        return Set(preset) == Set(submitted) ? "accepted" : "changed"
     }
 
     /// SPEC 4.8: default 5, range 2-11.

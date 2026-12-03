@@ -193,6 +193,22 @@ describe('default= on the stamp (§4.1.3)', () => {
   test('@input: typing in a text field is not changing a default', () => {
     expect(xml(PREFS, { kind: 'input', fields: { digest: 'true', name: 'Someone else' } })).toContain('default="accepted"')
   })
+
+  test('@input: a switch named twice is one switch, so the untouched default is accepted', () => {
+    // The verdict compared the preset as a Set with the switches as a list: one
+    // `x` against two, so an untouched answer said changed and wrote two fields.
+    expect(xml('@input id=p default=x\n_ x | bool | X\n_ x | bool | Again', { kind: 'input', fields: {} })).toBe(
+      '<stamp block="p" kind="input" default="accepted">\n  <field name="x">true</field>\nI filled it in.\n</stamp>',
+    )
+  })
+
+  test('the verdict compares which values, never how many times a list repeats one', () => {
+    // Two written rows answer to `a`, so the preset listed `a` twice; the live
+    // rows the human saw hold it once. Same answer, and it said changed.
+    const fence = '@choice id=c select=many default=a query="x.y"\n- a | A\n- a | Again\n- b | B'
+    const rows = liveRows([{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]).options
+    expect(xml(fence, { kind: 'pick', values: ['a'] }, { offered: { fn: 'x.y', rows } })).toContain('default="accepted"')
+  })
 })
 
 describe('an answer the block could not have produced is refused', () => {

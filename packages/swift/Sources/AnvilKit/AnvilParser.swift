@@ -326,6 +326,9 @@ public enum AnvilParser {
         private(set) var headerWarnings: [AnvilWarning] = []
         private var options: [AnvilOption] = []
         private var fields: [AnvilDocument.Field] = []
+        /// The names in `fields`, and the ones already warned about as repeats.
+        private var fieldNames: Set<String> = []
+        private var repeatedFields: Set<String> = []
         private var scales: [AnvilDocument.Scale] = []
         private var tasks: [AnvilDocument.Task] = []
         private var data: [AnvilDatum] = []
@@ -565,6 +568,20 @@ public enum AnvilParser {
                 name: name, type: type, required: required, raw: checks, line: line
             )
 
+            let warnings = (fellBack ? [AnvilWarning("unknown field type \(raw), fell back to text", line: line)] : [])
+                + complaints
+
+            // SPEC 11: a stamp names a field by its name and an answer holds one
+            // value per name, so a second `x` is a control whose answer cannot
+            // be told from the first's. The first is drawn, and the repeat is
+            // said once per name, as the reference does.
+            guard fieldNames.insert(name).inserted else {
+                guard repeatedFields.insert(name).inserted else { return warnings }
+                return warnings + [
+                    AnvilWarning("more than one field is named \"\(name)\"; only the first is drawn", line: line),
+                ]
+            }
+
             let label = cells.cell(1)
             fields.append(
                 AnvilDocument.Field(
@@ -578,8 +595,7 @@ public enum AnvilParser {
                     checks: settled
                 )
             )
-            return (fellBack ? [AnvilWarning("unknown field type \(raw), fell back to text", line: line)] : [])
-                + complaints
+            return warnings
         }
 
         func addScale(_ body: String, line: Int) -> [AnvilWarning] {

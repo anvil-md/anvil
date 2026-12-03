@@ -299,17 +299,14 @@ const MONO_FIELDS = new Set<FieldType>(['path', 'url', 'secret', 'email'])
 
 export function renderInput(b: AnvilBlock, ask?: Ask): string {
   if (!b.fields.length) return '<p class="anvil-empty">No fields.</p>'
-  // The block id keeps two blocks' `email` fields apart on one page. A name
-  // written twice in one block is a malformed fence, but its second control
-  // still needs an id of its own, so repeats take their row index as well.
+  // The block id keeps two blocks' `email` fields apart on one page. Within a
+  // block the name is enough: the parser draws only the first of a repeated
+  // name (§11), and idPart is injective.
   const block = idPart(b.id || b.kind)
   const preset = new Set(defaulted(b))
-  const seen = new Set<string>()
   const rows = b.fields
-    .map((f, i) => {
-      const name = idPart(f.name)
-      const id = `anvil-field-${block}.${name}${seen.has(name) ? `.${i}` : ''}`
-      seen.add(name)
+    .map(f => {
+      const id = `anvil-field-${block}.${idPart(f.name)}`
       const type: FieldType = Object.hasOwn(CONTROLS, f.type) ? f.type : 'text'
       const bind = NAMED_BY_LABEL_ID.has(type) ? ` id="${id}.label"` : ` for="${id}"`
       const opt = f.required ? '' : '<span class="anvil-optional">optional</span>'

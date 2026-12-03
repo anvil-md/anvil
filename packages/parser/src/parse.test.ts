@@ -69,6 +69,16 @@ describe('parseAnvil', () => {
     expect(b?.fields[2]?.label).toBe('Site')
   })
 
+  test('a field name used twice keeps the first field and says so, once per name', () => {
+    // A stamp names a field by its name and an answer holds one value per name,
+    // so a second `x` is a field whose answer cannot be told from the first's.
+    const src = '@input id=i default=x\n_ x | bool | X\n_ x | text | Again\n_ y | text\n_ x | bool | Third'
+    const [b] = parseAnvil(src).blocks
+    expect(b?.fields.map(f => `${f.name}:${f.type}:${f.label}`)).toEqual(['x:bool:X', 'y:text:Y'])
+    expect(b?.warnings.filter(w => w.includes('named "x"'))).toEqual(['more than one field is named "x"; only the first is drawn'])
+    expect(defaulted(b as AnvilBlock)).toEqual(['x'])
+  })
+
   test('dial default is clamped into the step range', () => {
     const src = '@scale id=t steps=5\n% a | Lo | Hi | 99\n% b | Lo | Hi | -4\n% c | Lo | Hi'
     const [b] = parseAnvil(src).blocks
