@@ -1,7 +1,10 @@
 //! The document model: what a fence parses into.
 
-use std::fmt;
+mod attrs;
+mod id;
 
+pub use self::attrs::{Attr, Attrs};
+pub use self::id::BlockId;
 use crate::row::{Datum, Dial, Edge, Field, Node, OptionRow, Task};
 
 /// Whether the fence a document came from had closed when it was parsed (§5).
@@ -136,110 +139,6 @@ impl Kind {
 
     pub(crate) fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.as_str() == name)
-    }
-}
-
-/// A block's identity: the `block=` a stamp carries.
-///
-/// Authored with `id=`, or derived from the block's kind and content, never
-/// its position, so it survives a re-render and a reload (§11). A derived id
-/// is the reference parser's, hash for hash: another client's stamp names it.
-///
-/// Two ids are equal when their text is: the text is all a stamp carries, so
-/// an authored id that spells a derived one names the same block on the wire.
-#[derive(Clone, Debug)]
-pub struct BlockId {
-    text: String,
-    derived: bool,
-}
-
-impl PartialEq for BlockId {
-    fn eq(&self, other: &Self) -> bool {
-        self.text == other.text
-    }
-}
-
-impl Eq for BlockId {}
-
-impl std::hash::Hash for BlockId {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.text.hash(state);
-    }
-}
-
-impl BlockId {
-    pub(crate) const fn new(text: String, derived: bool) -> Self {
-        Self { text, derived }
-    }
-
-    /// The id as a stamp writes it.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.text
-    }
-
-    /// True when the id was derived from the content rather than written.
-    #[must_use]
-    pub const fn is_derived(&self) -> bool {
-        self.derived
-    }
-}
-
-impl fmt::Display for BlockId {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.text)
-    }
-}
-
-/// One header attribute's value.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Attr {
-    /// Written bare, `danger`: the attribute is on.
-    Bare,
-    /// Written `key=value`, `key="quoted value"` or `key='quoted value'`.
-    Value(String),
-}
-
-impl Attr {
-    /// The written value; `None` for a bare attribute.
-    #[must_use]
-    pub fn as_str(&self) -> Option<&str> {
-        match self {
-            Self::Bare => None,
-            Self::Value(value) => Some(value),
-        }
-    }
-}
-
-/// A block header's attributes, in the order first written. A key written
-/// twice keeps its first place and its last value.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Attrs {
-    entries: Vec<(String, Attr)>,
-}
-
-impl Attrs {
-    pub(crate) const fn from_entries(entries: Vec<(String, Attr)>) -> Self {
-        Self { entries }
-    }
-
-    /// The attribute written as `key`, if any.
-    #[must_use]
-    pub fn get(&self, key: &str) -> Option<&Attr> {
-        self.entries.iter().find(|(k, _)| k == key).map(|(_, v)| v)
-    }
-
-    /// Every attribute, in the order first written.
-    pub fn iter(&self) -> impl Iterator<Item = (&str, &Attr)> + use<'_> {
-        self.entries.iter().map(|(k, v)| (k.as_str(), v))
-    }
-
-    /// Overwrites one attribute; the parser's own write-backs only.
-    pub(crate) fn set(&mut self, key: &str, value: Attr) {
-        match self.entries.iter_mut().find(|(k, _)| k == key) {
-            Some((_, slot)) => *slot = value,
-            None => self.entries.push((key.to_owned(), value)),
-        }
     }
 }
 
