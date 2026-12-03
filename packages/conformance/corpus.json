@@ -2148,6 +2148,18 @@
           "- rows are not drawn on @note"
         ]
       }
+    },
+    {
+      "id": "stamp-min-must-be-a-whole-number",
+      "spec": "6.5",
+      "title": "min=2.5 is not a whole number, so it is no bound and the default min of 1 holds; a lenient read made it 2 and refused one pick",
+      "source": "@choice id=c select=many min=2.5\n? Q\n- a | A\n- b | B",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["a"] },
+          "xml": "<stamp block=\"c\" kind=\"choice\" values=\"a\" labels=\"A\">\nI picked A.\n</stamp>"
+        }
+      }
     }
   ]
 }

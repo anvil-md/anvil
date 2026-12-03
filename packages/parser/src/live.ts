@@ -23,7 +23,7 @@
  */
 import { firstOfEach, onlyTheFirst } from './first'
 import type { AnvilBlock, AnvilOption } from './types'
-import { attrString } from './types'
+import { attrString, PICK_KINDS } from './types'
 
 export interface LiveSource {
   /** Dotted lowercase name: `calendar.free`. */
@@ -31,9 +31,6 @@ export interface LiveSource {
   /** Arguments as written. Strings, always: the host's schema types them. */
   args: Record<string, string>
 }
-
-/** The kinds whose rows can come from a function: the ones with picked rows. */
-export const LIVE_KINDS = new Set(['choice', 'gallery'])
 
 const FN_NAME = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/
 
@@ -67,7 +64,7 @@ function scanArgs(words: string): { args: [key: string, value: string][]; stray:
 /** The source a block names, or null. Never throws, whatever `query=` says. */
 export function liveSource(block: AnvilBlock): LiveSource | null {
   const raw = attrString(block, 'query').trim()
-  if (!raw || !LIVE_KINDS.has(block.kind)) return null
+  if (!raw || !PICK_KINDS.has(block.kind)) return null
   const [head = '', ...rest] = raw.split(/\s+/)
   if (!FN_NAME.test(head)) return null
   const args: Record<string, string> = {}
@@ -87,7 +84,7 @@ export function liveProblems(block: AnvilBlock): string[] {
   const raw = block.attrs.query
   if (raw === undefined) return []
   if (typeof raw !== 'string' || !raw.trim()) return ['query= names no function; the written rows are shown']
-  if (!LIVE_KINDS.has(block.kind)) {
+  if (!PICK_KINDS.has(block.kind)) {
     return [`query= only fills @choice and @gallery rows; on @${block.kind} it is ignored`]
   }
   const [head = '', ...rest] = raw.trim().split(/\s+/)

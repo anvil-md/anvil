@@ -9,7 +9,7 @@
  * The bridge refuses a second action anyway (law III); this is what makes the
  * refusal visible instead of a button that silently does nothing.
  */
-import { type AnvilOption, type AnvilStamp, attrNumber, isMulti } from '@anvil-md/parser'
+import { type AnvilOption, type AnvilStamp, attrNumber, isMulti, PICK_KINDS } from '@anvil-md/parser'
 import type { Slot } from './export'
 import { md } from './text'
 import type { Component } from './types'
@@ -19,7 +19,7 @@ export function frozenComponents(slot: Slot, stamp: AnvilStamp): Component[] {
   const out: Component[] = []
   const attr = (k: string) => stamp.attrs.find(([key]) => key === k)?.[1]
 
-  if (b.kind === 'choice' || b.kind === 'gallery') {
+  if (PICK_KINDS.has(b.kind)) {
     const picked = new Set((attr('value') ?? attr('values') ?? '').split(',').filter(Boolean))
     if (attr('value') !== undefined) picked.add(attr('value') ?? '')
     if (isMulti(b)) {

@@ -57,7 +57,8 @@ public extension AnvilAnswer {
         let steps = steps(of: block)
         let given = exactly(values)
         for dial in block.scales {
-            if let notch = given[AnvilKey(dial.name)] ?? dial.value, !(1 ... steps).contains(notch) {
+            let notch = given[AnvilKey(dial.name)] ?? dial.value
+            if !(1 ... steps).contains(notch) {
                 throw .notANotch(dial: dial.name, value: notch, steps: steps)
             }
         }
@@ -96,9 +97,7 @@ public extension AnvilAnswer {
             let steps = Self.steps(of: block)
             let given = Self.exactly(values)
             // Every notch is on the track: `checkDials` refused the rest.
-            let dials = block.scales.compactMap { dial -> (AnvilDocument.Scale, Int)? in
-                (given[AnvilKey(dial.name)] ?? dial.value).map { (dial, $0) }
-            }
+            let dials = block.scales.map { dial in (dial, given[AnvilKey(dial.name)] ?? dial.value) }
             let children = dials.map { dial, notch in
                 AnvilStamp.Child("dial", [
                     .init("name", dial.name),
@@ -239,9 +238,11 @@ public extension AnvilAnswer {
         return Set(preset.map(AnvilKey.init)) == Set(submitted.map(AnvilKey.init)) ? "accepted" : "changed"
     }
 
-    /// SPEC 4.8: default 5, range 2-11.
+    /// SPEC 4.8: the notch count the parser settled and wrote back onto
+    /// `steps=`, 5 when none was written. Not clamped a second time: one
+    /// number, resolved once, in the parser.
     static func steps(of block: AnvilDocument.Parsed) -> Int {
-        min(max(Int(block.attributes["steps"] ?? "") ?? 5, 2), 11)
+        block.attributes["steps"].flatMap(AnvilParser.wholeNumber) ?? 5
     }
 
     /// The notch as `0..1`, two places at most and no trailing zeros: `0.25`,

@@ -14,7 +14,7 @@
  * screen reader user hears none of it unless something says so.
  */
 import type { AnvilBlock, AnvilOption } from './types'
-import { attrString, isContainer } from './types'
+import { attrString, isContainer, STAMP_KINDS } from './types'
 
 export type LiveMode = 'off' | 'polite' | 'assertive'
 
@@ -33,15 +33,13 @@ export interface AnvilA11y {
 /** The block attributes this file owns, for the linter's allowlist. */
 export const A11Y_ATTRS = ['alt', 'desc', 'live', 'decorative'] as const
 
-const ASK_KINDS = new Set(['choice', 'gallery', 'input', 'scale'])
-
 /**
  * A block that is waiting for a human. Hiding one from a screen reader turns
  * it into a question only sighted people can answer, while the agent waits on
  * everybody.
  */
 function asks(block: AnvilBlock): boolean {
-  if (ASK_KINDS.has(block.kind)) return true
+  if (STAMP_KINDS.has(block.kind)) return true
   if (block.kind === 'card' || block.kind === 'message') return attrString(block, 'ask').length > 0
   return false
 }

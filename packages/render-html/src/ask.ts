@@ -11,7 +11,16 @@
  * A host that passes no `stamping` gets exactly the old display-only output,
  * every control `disabled`.
  */
-import { type AnvilAnswer, type AnvilBlock, type AnvilStamp, defaulted, isMulti, type StampChild } from '@anvil-md/parser'
+import {
+  type AnvilAnswer,
+  type AnvilBlock,
+  type AnvilStamp,
+  defaulted,
+  isMulti,
+  PICK_KINDS,
+  STAMP_KINDS,
+  type StampChild,
+} from '@anvil-md/parser'
 
 /** What the server says happened to one block. */
 export type BlockState =
@@ -50,14 +59,11 @@ export interface Ask {
   foot: string
 }
 
-/** The kinds a stamp can be written for (`stampAnswer` in the parser). */
-const STAMPABLE = new Set(['choice', 'gallery', 'input', 'scale'])
-
 const DISPLAY: Ask = { mode: 'display', answer: null, error: '', foot: '' }
 
 /** One block's state. `partial` wins over everything: a streaming block is never answerable (§5). */
 export function askFor(block: AnvilBlock, partial: boolean, stamping: AnvilStamping | undefined): Ask {
-  if (!stamping || partial || !STAMPABLE.has(block.kind) || !block.id) return DISPLAY
+  if (!stamping || partial || !STAMP_KINDS.has(block.kind) || !block.id) return DISPLAY
   const s = stamping.resolve(block.id)
   if (!s) return DISPLAY
   if (s.state === 'stamped') return { mode: 'stamped', answer: answerOf(s.stamp), error: '', foot: receipt(s.stamp, stamping) }
@@ -156,6 +162,6 @@ export function notchPct(notch: number, steps: number): string {
 /** The section's state attributes. `data-anvil-interactive` is what the hydrator listens for. */
 export function stateAttrs(block: AnvilBlock, ask: Ask): string {
   if (ask.mode === 'display') return ''
-  const select = block.kind === 'choice' || block.kind === 'gallery' ? ` data-select="${isMulti(block) ? 'many' : 'one'}"` : ''
+  const select = PICK_KINDS.has(block.kind) ? ` data-select="${isMulti(block) ? 'many' : 'one'}"` : ''
   return ` data-stamp-state="${ask.mode}"${select}${ask.mode === 'open' ? ' data-anvil-interactive' : ''}`
 }

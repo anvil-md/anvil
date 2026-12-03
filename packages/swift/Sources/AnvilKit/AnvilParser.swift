@@ -136,7 +136,9 @@ public struct AnvilDocument: Sendable {
         public let name: String
         public let low: String
         public let high: String
-        public let value: Int?
+        /// The notch it starts on, 1...steps: the parser always settles one
+        /// (SPEC 4.8, 11), so it is never absent.
+        public let value: Int
     }
 }
 
@@ -1042,8 +1044,8 @@ public enum AnvilParser {
             }
             guard !kept.isEmpty else { return ([], problems) }
 
-            let min = Int(attributes["min"] ?? "") ?? 1
-            let max = Int(attributes["max"] ?? "") ?? options.count
+            let min = attributes["min"].flatMap(AnvilParser.wholeNumber) ?? 1
+            let max = attributes["max"].flatMap(AnvilParser.wholeNumber) ?? options.count
             if kept.count < min || kept.count > max {
                 let bound = kept.count > max ? "max=\(max)" : "min=\(min)"
                 problems.append("default= checks \(kept.count) row\(kept.count == 1 ? "" : "s") and \(bound) refuses that; "

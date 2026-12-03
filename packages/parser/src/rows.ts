@@ -7,7 +7,7 @@
  */
 import { FIELD_CHECK_KEYS, settleChecks } from './checks'
 import type { AnvilBlock, AnvilDatum, AnvilField, AnvilOption, FieldType, FlowShape, TaskState } from './types'
-import { chartBetter, chartNumber, FIELD_TYPES, FLOW_SHAPES } from './types'
+import { chartBetter, chartNumber, FIELD_TYPES, FLOW_SHAPES, wholeNumber } from './types'
 
 const FIELD_TYPE_SET = new Set<string>(FIELD_TYPES)
 
@@ -443,14 +443,6 @@ export function parseFlowRow(state: TaskState, boxed: boolean, rest: string, blo
 export function parseMeta(rest: string, block: AnvilBlock): void {
   const row = cells(rest).filter(Boolean)
   if (row.length) block.meta.push(row)
-}
-
-/**
- * A whole number as §11 reads one: an optional sign and ASCII digits, nothing
- * else. parseInt read `2.5` as 2 and `4px` as 4, a number nobody wrote.
- */
-export function wholeNumber(raw: string): number | null {
-  return /^[+-]?\d+$/.test(raw) ? Number.parseInt(raw, 10) : null
 }
 
 /**

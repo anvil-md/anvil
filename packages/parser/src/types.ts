@@ -404,11 +404,32 @@ export function attrString(block: AnvilBlock, key: string, fallback = ''): strin
   return typeof v === 'string' ? v : fallback
 }
 
+/**
+ * A whole number as §11 reads one: an optional sign and ASCII digits, nothing
+ * else. parseInt read `2.5` as 2 and `4px` as 4, a number nobody wrote.
+ */
+export function wholeNumber(raw: string): number | null {
+  return /^[+-]?\d+$/.test(raw) ? Number.parseInt(raw, 10) : null
+}
+
+/**
+ * A numeric attribute (`min=`, `max=`, `steps=`, `cols=`), read as a whole
+ * number, else `fallback`. Read with parseInt, `min=2.5` was a bound of 2 that
+ * refused an answer the block's own rules allow.
+ */
 export function attrNumber(block: AnvilBlock, key: string, fallback: number): number {
   const v = block.attrs[key]
-  const n = typeof v === 'string' ? Number.parseInt(v, 10) : Number.NaN
-  return Number.isFinite(n) ? n : fallback
+  return (typeof v === 'string' ? wholeNumber(v) : null) ?? fallback
 }
+
+/**
+ * The kinds whose rows a human picks: the only ones a pick stamps, a `query=`
+ * fills (§4.1.2) and `default=` pre-checks (§4.1.3).
+ */
+export const PICK_KINDS: ReadonlySet<AnvilKind> = new Set<AnvilKind>(['choice', 'gallery'])
+
+/** The kinds a stamp can be written for (§6.2): picked rows, fields and dials. */
+export const STAMP_KINDS: ReadonlySet<AnvilKind> = new Set<AnvilKind>([...PICK_KINDS, 'input', 'scale'])
 
 export function galleryRender(block: AnvilBlock): GalleryRender {
   const v = attrString(block, 'render', 'image')
@@ -632,9 +653,6 @@ export function recommended(block: AnvilBlock): string | null {
 
 /* ── default ─────────────────────────────────────────────────────────────── */
 
-/** The kinds whose rows are picked, and so can arrive pre-checked on select=many. */
-const PRESET_ROWS = new Set<AnvilKind>(['choice', 'gallery'])
-
 /** `default=email,push` -> `['email', 'push']`, trimmed, deduplicated, in the order written. */
 function defaultNames(block: AnvilBlock): string[] {
   const raw = block.attrs.default
@@ -670,7 +688,7 @@ function settleDefaults(block: AnvilBlock): Settled {
   if (block.attrs.default === undefined) return { kept: [], problems: [] }
   const names = defaultNames(block)
   if (block.kind === 'input') return settleSwitches(block, names)
-  if (!PRESET_ROWS.has(block.kind)) {
+  if (!PICK_KINDS.has(block.kind)) {
     return {
       kept: [],
       problems: [`default= has nothing to pre-check on @${block.kind}; only select=many rows and bool fields in @input can arrive checked`],

@@ -22,6 +22,7 @@ import {
   type AnvilAnswer,
   type AnvilBlock,
   isMulti,
+  PICK_KINDS,
   type StampOptions,
   stampAnswer,
   stampXml,
@@ -122,7 +123,7 @@ function readAction(message: unknown): ReadAction | string {
 
 /** The context, as the answer its block takes. */
 function readAnswer(b: AnvilBlock, c: Record<string, unknown>): AnvilAnswer | string {
-  if (b.kind === 'choice' || b.kind === 'gallery') {
+  if (PICK_KINDS.has(b.kind)) {
     if (!isMulti(b)) return typeof c.value === 'string' ? { kind: 'pick', values: [c.value] } : 'the action names no row'
     const values = c.values
     if (!Array.isArray(values) || !values.every(v => typeof v === 'string')) return 'the action names no rows'

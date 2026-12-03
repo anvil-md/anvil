@@ -16,7 +16,7 @@ import { checkField } from './checks'
 import { firstOfEach } from './first'
 import { liveSource } from './live'
 import type { AnvilBlock, AnvilOption } from './types'
-import { attrNumber, defaulted, isMulti } from './types'
+import { attrNumber, defaulted, isMulti, PICK_KINDS } from './types'
 
 export type StampAttr = readonly [key: string, value: string]
 
@@ -84,8 +84,6 @@ export type StampResult = { ok: true; stamp: AnvilStamp } | { ok: false; refused
 /** §7.6: a secret is replaced in the record, the receipt and the tag. */
 export const STAMP_MASK = '••••••'
 
-const PICKED = new Set(['choice', 'gallery'])
-
 /** The stamp for `answer` on `block`, or the reason the block refuses it. */
 export function stampAnswer(block: AnvilBlock, answer: AnvilAnswer, opts: StampOptions = {}): StampResult {
   // §5, §14.4: a block answered before its last row arrived is a question
@@ -117,7 +115,7 @@ function payload(block: AnvilBlock, answer: AnvilAnswer, opts: StampOptions): Ma
 }
 
 function pick(block: AnvilBlock, values: string[], opts: StampOptions): Made {
-  if (!PICKED.has(block.kind)) return refuse('wrongKind', `@${block.kind} has no rows to pick`)
+  if (!PICK_KINDS.has(block.kind)) return refuse('wrongKind', `@${block.kind} has no rows to pick`)
   // The stamp writes query= as the rows' source: only the function the agent
   // asked for can have offered them, and a block with no query= was offered
   // none. Both halves said apart: an untyped host that names no function
@@ -129,10 +127,9 @@ function pick(block: AnvilBlock, values: string[], opts: StampOptions): Made {
   // One row per value, the first winning, as the parser holds written rows to:
   // offered rows come from the host and are untrusted (§8.1), and two rows
   // answering to `a` stamped values="a,a" with two <offered value="a">.
-  const rows = firstOfEach(opts.offered ? opts.offered.rows : block.options, r => r.value).kept
-  // One Set of the offered values, not a `some` over the rows per value: the
-  // answer is untrusted, and twenty thousand picks took 1.1 s.
-  const offered = new Set(rows.map(r => r.value))
+  // `offered` is the index firstOfEach already built, not a `some` over the
+  // rows per value: the answer is untrusted, and twenty thousand picks took 1.1 s.
+  const { kept: rows, byKey: offered } = firstOfEach(opts.offered ? opts.offered.rows : block.options, r => r.value)
   const chosen = new Set(values)
   if (chosen.size !== values.length) return refuse('pickedTwice', 'the same row was picked twice')
   const unknown = values.find(v => !offered.has(v))

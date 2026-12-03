@@ -36,6 +36,7 @@ import {
   onlyTheFirst,
   optionAlt,
   parseAnvil,
+  PICK_KINDS,
   recommended,
   safeUrl,
 } from '@anvil-md/parser'
@@ -129,7 +130,7 @@ class Build {
     const head = this.head(b, s)
     let controls: string[]
     let tail: string[] = []
-    if (b.kind === 'choice' || b.kind === 'gallery') [controls, tail] = this.pick(b, s, head)
+    if (PICK_KINDS.has(b.kind)) [controls, tail] = this.pick(b, s, head)
     else if (b.kind === 'input') [controls, tail] = this.input(b, s, head)
     else if (b.kind === 'scale') [controls, tail] = this.scale(b, s, head)
     else controls = this.show(b, s)

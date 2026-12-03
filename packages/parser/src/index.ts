@@ -10,7 +10,7 @@ export type { FirstOfEach } from './first'
 export { STAMP_MASK, STAMP_REFUSALS, stampAnswer, stampXml } from './stamp'
 export type { AnvilAnswer, AnvilStamp, StampAttr, StampChild, StampOptions, StampRefusal, StampResult } from './stamp'
 export { A11Y_ATTRS, a11yProblems, blockA11y, LIVE_MODES, optionAlt } from './a11y'
-export { LIVE_KINDS, liveProblems, liveRows, liveSource, MAX_LIVE_ARGS } from './live'
+export { liveProblems, liveRows, liveSource, MAX_LIVE_ARGS } from './live'
 export type { LiveSource } from './live'
 export type { AnvilA11y, LiveMode } from './a11y'
 export { checkField, FIELD_CHECK_KEYS, inputReady } from './checks'
@@ -28,6 +28,8 @@ export {
   MAX_LAYOUT_DEPTH,
   MESSAGE_CHANNELS,
   MESSAGE_STATES,
+  PICK_KINDS,
+  STAMP_KINDS,
   TASK_STATES,
   attrNumber,
   attrString,

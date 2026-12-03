@@ -23,7 +23,6 @@ import {
   parseTask,
   TASK_BOX,
   taskState,
-  wholeNumber,
 } from './rows'
 import {
   ANVIL_KINDS,
@@ -39,8 +38,10 @@ import {
   MAX_FLOW_EDGES,
   MAX_FLOW_NODES,
   MAX_LAYOUT_DEPTH,
+  PICK_KINDS,
   recommendProblem,
   statusConflict,
+  wholeNumber,
 } from './types'
 
 const KIND_SET = new Set<string>(ANVIL_KINDS)
@@ -55,11 +56,6 @@ const WRAPPED_HEADER = /^[A-Za-z_][\w-]*=/
 
 /** The kinds whose `-` rows are tasks rather than options. */
 const TASK_KINDS = new Set<AnvilKind>(['card', 'board'])
-
-/** The kinds that draw a `-` row as an option. Card, board, chart and flow
- *  read theirs as tasks, data and nodes; everywhere else it would be parsed
- *  into options and dropped. */
-const OPTION_KINDS = new Set<AnvilKind>(['choice', 'gallery'])
 
 /** The kind that draws a `_` field row, and the kind that draws a `%` dial row (§3.1). */
 const FIELD_KINDS = new Set<AnvilKind>(['input'])
@@ -279,7 +275,9 @@ function finish(block: AnvilBlock, body: string[]): AnvilBlock {
   // false. Elsewhere they are said once, below.
   const fields = FIELD_KINDS.has(block.kind)
   const dials = DIAL_KINDS.has(block.kind)
-  const options = OPTION_KINDS.has(block.kind)
+  // Card, board, chart and flow read their `-` rows as tasks, data and
+  // nodes; only the pick kinds draw one as an option.
+  const options = PICK_KINDS.has(block.kind)
   if (fields) block.fields = keepFirst(block, block.fields, f => f.name, 'field')
   if (dials) block.dials = keepFirst(block, block.dials, d => d.name, 'dial')
   if (options) block.options = keepFirst(block, block.options, o => o.value, 'row')

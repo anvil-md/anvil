@@ -23,7 +23,9 @@ import {
   MESSAGE_STATES,
   messageAt,
   messageState,
+  PICK_KINDS,
   recipients,
+  STAMP_KINDS,
   taskProgress,
 } from '@anvil-md/parser'
 
@@ -58,7 +60,7 @@ export interface Rule {
  * about.
  */
 function isAsk(b: AnvilBlock): boolean {
-  if (b.kind === 'choice' || b.kind === 'gallery' || b.kind === 'input' || b.kind === 'scale') return true
+  if (STAMP_KINDS.has(b.kind)) return true
   if (b.kind === 'card') return attrString(b, 'ask').length > 0
   if (b.kind === 'message') return attrString(b, 'ask').length > 0 && messageState(b) === 'draft'
   return false
@@ -357,7 +359,7 @@ export const RULES: Rule[] = [
     run(blocks, report) {
       for (const b of blocks) {
         // Only where they are drawn; elsewhere the parser already says so.
-        if (b.kind !== 'choice' && b.kind !== 'gallery') continue
+        if (!PICK_KINDS.has(b.kind)) continue
         const cap = b.kind === 'gallery' ? 8 : 6
         if (b.options.length <= cap) continue
         report(b, `${b.options.length} options is past the ${cap} a human scans in one pass`)
