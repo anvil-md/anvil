@@ -57,6 +57,10 @@ layout   = ( "@grid" | "@stack" ) , { ws , attr } , NL , block* , [ "@end" , NL 
 literal  = "~~~" , NL , { any } , "~~~" , NL ;
 ```
 
+The `kind` is the run of ASCII letters, digits and `_` straight after the `@`,
+matched in any case: `@Choice` is a `@choice` and `@END` closes a layout. A
+header with no such run (`@`, `@ choice`) names no kind (§11).
+
 Pipes are the only column separator. Pad them for readability; the parser trims.
 A literal pipe inside a label is `\|`. Trailing `key=value` cells are unordered,
 so `| img=… | Editorial |` and `| Editorial | img=…` are equivalent. An empty

@@ -260,9 +260,8 @@ public enum AnvilParser {
 
             if line.hasPrefix("@") {
                 let header = String(line.dropFirst())
-                let name = split(header).first ?? ""
 
-                if name == "end" {
+                if Self.header(header).kind == "end" {
                     // The open block ends here whatever `@end` turns out to
                     // close, as at any other header.
                     closeCurrent()
@@ -418,36 +417,25 @@ public enum AnvilParser {
         private var edges: [AnvilEdge] = []
         private var rollups: [AnvilRollup?] = []
 
+        /// `header` is the text after the `@`.
         init(header: String, line: Int) {
             headerLine = line
-            var tokens = AnvilParser.split(header)
-            let name = tokens.isEmpty ? "" : tokens.removeFirst()
+            let (name, attributeText) = AnvilParser.header(header)
             let known = AnvilKind(rawValue: name)
-
-            // SPEC 11: an unknown block becomes a warned NOTE rather than
-            // nothing. Dropping it would be "parsed and then not drawn", which
-            // CLAUDE.md lists as a bug in its own right.
-            if known == nil, !name.isEmpty {
-                headerWarnings.append(AnvilWarning("unknown block @\(name), rendered as a note", line: line))
-            }
             resolvedKind = known ?? .note
             kind = (known ?? .note).rawValue
 
-            for token in tokens {
-                guard let equals = token.firstIndex(of: "=") else {
-                    attributes[token] = "true" // bare attr = true
-                    continue
-                }
-                let key = String(token[token.startIndex ..< equals])
-                var value = String(token[token.index(after: equals)...])
-                if value.hasPrefix("\""), value.hasSuffix("\""), value.count >= 2 {
-                    value = String(value.dropFirst().dropLast())
-                } else if value.isEmpty {
-                    // `key=` with nothing after it is a bare `key`, as the
-                    // reference reads it; only `key=""` is the empty string.
-                    value = "true"
-                }
-                attributes[key] = value
+            if known != nil {
+                attributes = AnvilParser.attributes(attributeText)
+            } else {
+                // SPEC 11, as the reference: an unknown block becomes a warned
+                // NOTE rather than nothing, keeps its header line as written,
+                // and reads none of its attributes. Dropping it would be
+                // "parsed and then not drawn"; reading them gave a block the
+                // author never wrote an id, a live region and a tone of its own.
+                headerWarnings.append(AnvilWarning("unknown block \"@\(name.isEmpty ? "?" : name)\"", line: line))
+                attributes = ["tone": "warn"]
+                prose = ["@" + header]
             }
 
             // SPEC 11: `steps=` resolves once, here, and is written back, so
@@ -1104,6 +1092,41 @@ public enum AnvilParser {
     }
 
     /// Splits a header on whitespace, keeping `key="quoted value"` together.
+    /// `kind attributes`, the text after a header's `@`, read as the
+    /// reference reads it (`/^@(\w+)\s*(.*)$/`): the kind is the run of
+    /// ASCII letters, digits and `_` straight after the `@`, lowercased, so
+    /// `@Choice` is a @choice and `@END` closes a container. With no such run
+    /// (`@`, `@ choice`) the header names no kind, `""`.
+    static func header(_ text: String) -> (kind: String, attributes: String) {
+        let scalars = text.unicodeScalars
+        let end = scalars.firstIndex { !AnvilPattern.CharSet.word.contains($0.value) } ?? scalars.endIndex
+        guard end > scalars.startIndex else { return ("", "") }
+        let rest = scalars[end...].drop(while: { AnvilPattern.CharSet.space.contains($0.value) })
+        return (String(scalars[..<end]).lowercased(), String(rest))
+    }
+
+    /// A known block's attributes: `key=value`, `key="quoted value"`, or a
+    /// bare `key` meaning `"true"`. `key=` with nothing after it is a bare
+    /// `key`, as the reference reads it; only `key=""` is the empty string.
+    static func attributes(_ text: String) -> [String: String] {
+        var attributes: [String: String] = [:]
+        for token in split(text) {
+            guard let equals = token.firstIndex(of: "=") else {
+                attributes[token] = "true"
+                continue
+            }
+            let key = String(token[token.startIndex ..< equals])
+            var value = String(token[token.index(after: equals)...])
+            if value.hasPrefix("\""), value.hasSuffix("\""), value.count >= 2 {
+                value = String(value.dropFirst().dropLast())
+            } else if value.isEmpty {
+                value = "true"
+            }
+            attributes[key] = value
+        }
+        return attributes
+    }
+
     static func split(_ header: String) -> [String] {
         var tokens: [String] = []
         var token = ""

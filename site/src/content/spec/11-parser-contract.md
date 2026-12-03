@@ -11,7 +11,7 @@ takes down far more than the block.
 
 | Malformed input | Behaviour |
 |---|---|
-| unknown `@kind` | render as a warned `@note`, keep raw text |
+| unknown `@kind` | render as a warned `@note` (`tone=warn`) whose text starts with the header line as written, and read none of its attributes: an `id=` there is no id, so the id is derived. Warn naming the kind lowercased, `unknown block "@wormhole"`, or `unknown block "@?"` for a header that names none |
 | unknown leading sigil | treat as prose, append to the prompt |
 | a line with no block open (before any `@`, after an `@end`, under a flattened container) | implicit `@note`, placed where the next block lands |
 | duplicate `id` in one doc | kept as written: the parser reads each block alone and never renames an id. `anvil-lint` reports it as an error (`no-duplicate-id`). A host keeps the first answer to an id (§7.3), so a later block reusing it shows that answer and cannot be answered |

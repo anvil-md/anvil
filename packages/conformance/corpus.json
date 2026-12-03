@@ -2246,6 +2246,38 @@
         "blocks": [{ "kind": "flow", "edges": ["!b>c"] }],
         "warnings": []
       }
+    },
+    {
+      "id": "unknown-block-reads-no-attributes",
+      "spec": "11",
+      "title": "an unknown block is a warned note that reads none of its header's attributes: its id is derived and live= is not heard",
+      "source": "@wormhole id=o live=assertive\n? hi\n> text",
+      "expect": {
+        "blocks": [{ "kind": "note", "derivedId": true, "prompt": "hi", "a11y": { "live": "off" } }],
+        "warnings": ["unknown block \"@wormhole\""]
+      }
+    },
+    {
+      "id": "unknown-block-is-named-lowercased",
+      "spec": "11",
+      "title": "the warning names the kind as the parser read it, lowercased, and a header with no kind straight after the @ names `@?`",
+      "source": "@WormHole\n> t\n@\n> u\n@ choice id=c\n? Q",
+      "expect": {
+        "blocks": [{ "kind": "note" }, { "kind": "note" }, { "kind": "note", "derivedId": true, "prompt": "Q" }],
+        "warnings": ["unknown block \"@wormhole\"", "unknown block \"@?\"", "unknown block \"@?\""]
+      }
+    },
+    {
+      "id": "block-kind-is-matched-in-any-case",
+      "spec": "3.2",
+      "title": "a kind is matched in any case: `@Choice` is a @choice, and `@GRID` ... `@END` is a grid",
+      "source": "@Choice id=c\n? Q\n- a | A\n@GRID\n@Note id=n\n> x\n@END\n@note id=m\n> y",
+      "expect": {
+        "blocks": [{ "kind": "choice", "id": "c", "optionValues": ["a"] }, { "kind": "grid" }, { "kind": "note", "id": "m" }],
+        "topLevelKinds": ["choice", "grid", "note"],
+        "tree": [{ "kind": "choice", "children": [] }, { "kind": "grid", "children": ["n"] }],
+        "warnings": []
+      }
     }
   ]
 }
