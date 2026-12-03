@@ -407,7 +407,9 @@ Five rules keep it inside the axiom:
 - **What comes back is data, read field by field.** A JSON list of rows with
   `value`, `label`, `hint`, `img`, `swatch`, `font`, `sample`, `alt` and
   `danger`. Each is a string or a whole number, `swatch` a list of strings and
-  `danger` a boolean. A row with no value is skipped, a row whose value holds a
+  `danger` a boolean. Every string is trimmed as JavaScript's `trim()` trims
+  (§3.2): U+FEFF, U+2028 and U+3000 come off, U+0085 stays. A row with no
+  value is skipped, a row whose value holds a
   comma is skipped (§4.1), a second row with the same
   value is skipped, and the allowlists of §8.3 apply as they do to written
   rows. Past twelve rows the host warns, like it would for written ones.

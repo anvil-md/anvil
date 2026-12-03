@@ -106,7 +106,7 @@ public extension AnvilDocument.Parsed {
 public extension AnvilOption {
     /// The row's accessible name: its `alt=` cell, else its title.
     var accessibleName: String {
-        let alt = attributes["alt"]?.trimmingCharacters(in: .whitespaces) ?? ""
+        let alt = attributes["alt"]?.jsTrimmed ?? ""
         return alt.isEmpty ? title : alt
     }
 }

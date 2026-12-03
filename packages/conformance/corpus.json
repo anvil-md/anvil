@@ -2546,6 +2546,29 @@
       }
     },
     {
+      "id": "live-rows-trim-as-javascript-trims",
+      "spec": "4.1.2",
+      "title": "a function's row trims as JavaScript trims: U+FEFF, U+2028 and U+3000 go, U+0085 stays, and a value of only U+FEFF is no value",
+      "source": "@choice id=c query=slots.free\n? Q\n- a | A",
+      "expect": {
+        "blocks": [
+          {
+            "kind": "choice",
+            "liveRows": [
+              {
+                "result": [{ "value": "\ufeffa\ufeff", "label": "\u0085A\u0085", "alt": " \u2028x\u3000" }, { "value": "\u0085b" }, { "value": "\ufeff" }],
+                "values": ["a", "\u0085b"],
+                "labels": ["\u0085A\u0085", "\u0085b"],
+                "alts": ["x", "\u0085b"],
+                "warnings": ["a row with no value was skipped"]
+              }
+            ]
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
       "id": "stamp-refuses-to-pick-a-value-holding-a-comma",
       "spec": "6.5",
       "title": "a pick of a value holding a comma is notOffered, even when the host offered that row, so no stamp writes values=\"a,b\" for one row",

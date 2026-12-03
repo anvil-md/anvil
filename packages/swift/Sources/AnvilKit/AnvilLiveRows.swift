@@ -57,9 +57,10 @@ public struct AnvilLiveRows: Sendable, Hashable {
                 warnings.append("a row that is not an object was skipped")
                 continue
             }
-            let text = { (key: String) -> String? in
-                Self.text(row[key])?.trimmingCharacters(in: .whitespacesAndNewlines)
-            }
+            // JavaScript's trim, as the reference trims (SPEC 4.1.2): with
+            // `.whitespacesAndNewlines` a U+FEFF stayed on a value and a U+0085
+            // came off one, so the same rows answered to other values.
+            let text = { (key: String) -> String? in Self.text(row[key])?.jsTrimmed }
             guard let value = text("value"), !value.isEmpty else {
                 warnings.append("a row with no value was skipped")
                 continue
