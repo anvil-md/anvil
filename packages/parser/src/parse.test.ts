@@ -80,6 +80,16 @@ describe('parseAnvil', () => {
     expect(defaulted(b as AnvilBlock)).toEqual(['x'])
   })
 
+  test('a row value used twice keeps the first row and says so, once per value', () => {
+    // A stamp names a row by its value, so a second `a` is a row whose pick
+    // cannot be told from the first's: the stamp wrote values="a,a".
+    const src = '@choice id=c select=many default=a\n- a | A\n- a | Again\n- b | B\n- a | Third'
+    const [b] = parseAnvil(src).blocks
+    expect(b?.options.map(o => `${o.value}:${o.label}`)).toEqual(['a:A', 'b:B'])
+    expect(b?.warnings.filter(w => w.includes('"a"'))).toEqual(['more than one row answers to "a"; only the first is drawn'])
+    expect(defaulted(b as AnvilBlock)).toEqual(['a'])
+  })
+
   test('dial default is clamped into the step range', () => {
     const src = '@scale id=t steps=5\n% a | Lo | Hi | 99\n% b | Lo | Hi | -4\n% c | Lo | Hi'
     const [b] = parseAnvil(src).blocks

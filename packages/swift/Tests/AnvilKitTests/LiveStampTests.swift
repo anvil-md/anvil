@@ -58,18 +58,18 @@ struct LiveStampTests {
         #expect(written.attribute("default") == "accepted")
     }
 
-    /// Two written rows answer to `a`, so the preset lists it twice; the live
-    /// rows hold it once. The same answer said `changed` on a count.
+    /// The parser keeps one row per value, but offered rows come from the host
+    /// and may repeat one: the answer then held `a` twice against a preset of
+    /// one, and the same answer said `changed` on a count.
     @Test("SPEC 4.1.3: the verdict compares which values, never how many times a list repeats one")
     func verdictComparesSets() throws {
         let block = try #require(AnvilParser.parse("""
         @choice id=c select=many default=a query="x.y"
         - a | A
-        - a | Again
         - b | B
         """).blocks.first)
-        let rows = try Self.rows(#"[{"value": "a", "label": "A"}, {"value": "b", "label": "B"}]"#).options
-        let stamp = AnvilAnswer.choices([rows[0]]).stamp(for: block, offered: AnvilLiveOffer(fn: "x.y", rows: rows))
+        let rows = [AnvilOption(id: "a", title: "A"), AnvilOption(id: "a", title: "A again"), AnvilOption(id: "b", title: "B")]
+        let stamp = AnvilAnswer.choices([rows[0], rows[1]]).stamp(for: block, offered: AnvilLiveOffer(fn: "x.y", rows: rows))
         #expect(stamp.attribute("default") == "accepted")
     }
 

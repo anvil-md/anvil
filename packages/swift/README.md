@@ -17,11 +17,11 @@ Run it:
 swift test
 ```
 
-| What the corpus checks (129 cases, 2026-12-03) | State |
+| What the corpus checks (130 cases, 2026-12-03) | State |
 |---|---|
-| **Totality** -- no throw on every prefix of every source | **129 / 129** |
-| **Block model** -- kinds, ids, derived ids, prompts, options, defaults, fields and their checks, chart data and deltas, flow edges, domain, a11y, live rows | **89 / 89** |
-| **Warnings** -- `warningsContain` | **41 / 41** |
+| **Totality** -- no throw on every prefix of every source | **130 / 130** |
+| **Block model** -- kinds, ids, derived ids, prompts, options, defaults, fields and their checks, chart data and deltas, flow edges, domain, a11y, live rows | **90 / 90** |
+| **Warnings** -- `warningsContain` | **42 / 42** |
 
 `AnvilParser.parse` has no throwing path at all, so totality is enforced by the
 type system rather than by discipline. That is the rule CLAUDE.md cares about
@@ -55,7 +55,7 @@ They are a renderer's contract, not a parser's, and this package draws nothing.
 
 Some `blocks` keys are NOT asserted yet: `taskStates`, `taskRefs`,
 `taskLabels`, `taskMeta`, `taskDetails`, `taskRollups`, `progress`, `meta`,
-`nodeIds`, `nodeStates`, `ranks` and `backEdges`. The 89 / 89 above is 89 of
+`nodeIds`, `nodeStates`, `ranks` and `backEdges`. The 90 / 90 above is 90 of
 the cases that pin a block model, judged on the keys listed in its row -- not
 every key those cases pin. `derivedId` was in this list until 2026-09-23, and
 the ids were wrong the whole time it was.

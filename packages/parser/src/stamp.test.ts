@@ -204,10 +204,15 @@ describe('default= on the stamp (§4.1.3)', () => {
   })
 
   test('the verdict compares which values, never how many times a list repeats one', () => {
-    // Two written rows answer to `a`, so the preset listed `a` twice; the live
-    // rows the human saw hold it once. Same answer, and it said changed.
-    const fence = '@choice id=c select=many default=a query="x.y"\n- a | A\n- a | Again\n- b | B'
-    const rows = liveRows([{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]).options
+    // The parser keeps one row per value, but offered rows come from the host
+    // and may repeat one: the picked list then held `a` twice against a preset
+    // of one, and an untouched answer said changed.
+    const fence = '@choice id=c select=many default=a query="x.y"\n- a | A\n- b | B'
+    const rows = [
+      { value: 'a', label: 'A' },
+      { value: 'a', label: 'A again' },
+      { value: 'b', label: 'B' },
+    ]
     expect(xml(fence, { kind: 'pick', values: ['a'] }, { offered: { fn: 'x.y', rows } })).toContain('default="accepted"')
   })
 })

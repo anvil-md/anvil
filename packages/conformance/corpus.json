@@ -29,6 +29,16 @@
       "expect": { "blocks": [{ "kind": "choice", "optionValues": ["wipe"] }], "warnings": [] }
     },
     {
+      "id": "choice-row-value-twice",
+      "spec": "11",
+      "title": "two rows with one value: the first is drawn, the rest are not, and it says so",
+      "source": "@choice id=c select=many default=a\n? Q\n- a | A\n- a | Again\n- b | B",
+      "expect": {
+        "blocks": [{ "kind": "choice", "optionValues": ["a", "b"], "optionLabels": ["A", "B"], "defaults": ["a"] }],
+        "warningsContain": ["answers to \"a\""]
+      }
+    },
+    {
       "id": "derived-id-is-content-not-position",
       "spec": "11",
       "title": "two identical blocks in different positions derive the same id",
