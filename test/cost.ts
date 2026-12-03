@@ -11,8 +11,9 @@
  *   where a scan per item reads four times as often. Exact, and no clock.
  * - A scan over primitives (`names.includes(v)` over strings). A string has no
  *   getter to count, so `countScans` counts the array instead: while the run
- *   lasts, every `includes`, `indexOf`, `find`, `some`... adds the length of
- *   the array it was called on. Same doubling, same exactness. Timing the
+ *   lasts, every `includes`, `find`, `filter`, `map`, `for...of`... adds the
+ *   length of the array, or string, it was called on. Same doubling, same
+ *   exactness. Timing the
  *   doubling was tried first and measured a linear pass at up to 7x in the
  *   full suite, past a quadratic one's 4.5x in isolation.
  * - The platform's regex backtracking, which no JS code can count. There the
@@ -41,26 +42,58 @@ export function countReads<T extends object>(obj: T, key: keyof T, tick: () => v
   })
 }
 
-const SCANS = ['includes', 'indexOf', 'lastIndexOf', 'find', 'findIndex', 'findLast', 'findLastIndex', 'some', 'every'] as const
+/**
+ * Every builtin that walks the array or string it is called on. A pass is a
+ * pass whether it searches (`includes`), copies (`filter`, `map`) or only
+ * visits (`forEach`, a `for...of`, a spread): one per item is quadratic all
+ * the same. The first list alone missed a `filter` per item and a string
+ * `includes` per item, both quadratic and both green.
+ */
+const ARRAY_SCANS: readonly PropertyKey[] = [
+  'includes',
+  'indexOf',
+  'lastIndexOf',
+  'find',
+  'findIndex',
+  'findLast',
+  'findLastIndex',
+  'some',
+  'every',
+  'filter',
+  'map',
+  'flatMap',
+  'forEach',
+  'reduce',
+  'reduceRight',
+  // for...of, spread, destructuring, `new Set(array)`.
+  Symbol.iterator,
+]
+const STRING_SCANS: readonly PropertyKey[] = ['includes', 'indexOf', 'lastIndexOf', 'split', 'replace', 'replaceAll', 'match', 'matchAll', 'search']
+
+type Scanned = { length: number }
 
 /**
- * `run()`, with every array scan it makes adding the scanned array's length
- * through `add`. The builtins are restored however `run` ends.
+ * `run()`, with every array and string scan it makes adding the scanned
+ * value's length through `add`. The builtins are restored however `run` ends.
  */
 export function countScans<T>(run: () => T, add: (n: number) => void): T {
-  const proto = Array.prototype as unknown as Record<string, (...args: unknown[]) => unknown>
-  const saved = SCANS.map(name => [name, proto[name]] as const)
-  const put = (name: string, value: unknown) => Object.defineProperty(Array.prototype, name, { value, writable: true, configurable: true, enumerable: false })
-  for (const [name, original] of saved) {
-    put(name, function (this: unknown[], ...args: unknown[]) {
+  const targets = [
+    ...ARRAY_SCANS.map(key => [Array.prototype, key] as const),
+    ...STRING_SCANS.map(key => [String.prototype, key] as const),
+  ]
+  const saved = targets.map(([proto, key]) => [proto, key, Reflect.get(proto, key) as (...args: unknown[]) => unknown] as const)
+  const put = (proto: object, key: PropertyKey, value: unknown) =>
+    Object.defineProperty(proto, key, { value, writable: true, configurable: true, enumerable: false })
+  for (const [proto, key, original] of saved) {
+    put(proto, key, function (this: Scanned, ...args: unknown[]) {
       add(this.length)
-      return original?.apply(this, args)
+      return original.apply(this, args)
     })
   }
   try {
     return run()
   } finally {
-    for (const [name, original] of saved) put(name, original)
+    for (const [proto, key, original] of saved) put(proto, key, original)
   }
 }
 
