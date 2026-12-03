@@ -29,6 +29,14 @@ struct AnvilFirstOfEach {
         return [Self.onlyTheFirst(what, key)]
     }
 
+    /// `items` with every repeat dropped, in their original order, where there
+    /// is no one to warn: a host's offered rows and a client's picks, which
+    /// are untrusted input (SPEC 8.1) held to the parser's rule.
+    static func kept<T>(_ items: [T], by key: (T) -> String) -> [T] {
+        var seen: Set<String> = []
+        return items.filter { seen.insert(key($0)).inserted }
+    }
+
     static func onlyTheFirst(_ what: What, _ key: String) -> String {
         "\(what.rawValue) \"\(key)\"; only the first is drawn"
     }

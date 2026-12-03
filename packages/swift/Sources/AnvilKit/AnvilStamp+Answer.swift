@@ -50,8 +50,10 @@ public extension AnvilAnswer {
             // (`stampAnswer`): the same answer is the same stamp, byte for byte,
             // from the phone or from a bridge on a server. A pick the shown rows
             // do not hold keeps its place after them.
+            // One pick per value, the first winning: the answer is untrusted
+            // (SPEC 8.1), and a value picked twice is one pick.
             let rank = Dictionary(shown.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
-            let options = picked.enumerated()
+            let options = AnvilFirstOfEach.kept(picked, by: \.id).enumerated()
                 .sorted { (rank[$0.element.id] ?? Int.max, $0.offset) < (rank[$1.element.id] ?? Int.max, $1.offset) }
                 .map(\.element)
             var attributes: [AnvilStamp.Attribute] = [

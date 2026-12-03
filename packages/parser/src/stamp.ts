@@ -13,6 +13,7 @@
  * its own check (§4.3.1), a notch off the end of the track.
  */
 import { checkField } from './checks'
+import { firstOfEach } from './first'
 import type { AnvilBlock, AnvilOption } from './types'
 import { attrNumber, defaulted, isMulti } from './types'
 
@@ -86,7 +87,10 @@ function payload(block: AnvilBlock, answer: AnvilAnswer, opts: StampOptions): Ma
 
 function pick(block: AnvilBlock, values: string[], opts: StampOptions): Made {
   if (!PICKED.has(block.kind)) return { refused: `@${block.kind} has no rows to pick` }
-  const rows = opts.offered ? opts.offered.rows : block.options
+  // One row per value, the first winning, as the parser holds written rows to:
+  // offered rows come from the host and are untrusted (§8.1), and two rows
+  // answering to `a` stamped values="a,a" with two <offered value="a">.
+  const rows = firstOfEach(opts.offered ? opts.offered.rows : block.options, r => r.value).kept
   // One Set of the offered values, not a `some` over the rows per value: the
   // answer is untrusted, and twenty thousand picks took 1.1 s.
   const offered = new Set(rows.map(r => r.value))
@@ -124,7 +128,7 @@ function pick(block: AnvilBlock, values: string[], opts: StampOptions): Made {
   const children: StampChild[] = []
   if (opts.offered) {
     attrs.push(['query', opts.offered.fn])
-    children.push(...opts.offered.rows.map(offeredChild))
+    children.push(...rows.map(offeredChild))
   }
   // The courtesy line must not say "I picked" over an answer the human only
   // accepted: that is the record claiming a choice nobody made (§4.1.1).

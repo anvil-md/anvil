@@ -203,17 +203,20 @@ describe('default= on the stamp (§4.1.3)', () => {
     )
   })
 
-  test('the verdict compares which values, never how many times a list repeats one', () => {
-    // The parser keeps one row per value, but offered rows come from the host
-    // and may repeat one: the picked list then held `a` twice against a preset
-    // of one, and an untouched answer said changed.
+  test('offered rows are held to one row per value, the first winning, as written rows are', () => {
+    // Offered rows come from the host and are untrusted (§8.1). Two rows
+    // answering to `a` stamped values="a,a" labels="A,A again" and wrote two
+    // <offered value="a">: a record that cannot say which row was shown.
     const fence = '@choice id=c select=many default=a query="x.y"\n- a | A\n- b | B'
     const rows = [
       { value: 'a', label: 'A' },
       { value: 'a', label: 'A again' },
       { value: 'b', label: 'B' },
     ]
-    expect(xml(fence, { kind: 'pick', values: ['a'] }, { offered: { fn: 'x.y', rows } })).toContain('default="accepted"')
+    const out = xml(fence, { kind: 'pick', values: ['a'] }, { offered: { fn: 'x.y', rows } })
+    expect(out).toContain(' values="a" labels="A" default="accepted"')
+    expect(out.match(/<offered value="a"/g)).toHaveLength(1)
+    expect(out).not.toContain('A again')
   })
 })
 

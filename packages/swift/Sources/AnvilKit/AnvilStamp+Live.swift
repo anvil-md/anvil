@@ -25,8 +25,12 @@ public extension AnvilAnswer {
         body: String? = nil
     ) -> AnvilStamp {
         // SPEC 4.1.3: only the defaults the human was SHOWN count, so the
-        // verdict is taken against the live rows when there are some.
-        let plain = stamp(for: block, shown: offered?.rows ?? block.options, at: at, by: by, body: body)
+        // verdict is taken against the live rows when there are some. One row
+        // per value, the first winning, as the parser holds written rows to:
+        // the host's rows are untrusted (SPEC 8.1), and two rows answering to
+        // `a` stamped `values="a,a"` with two `<offered value="a">`.
+        let shown = AnvilFirstOfEach.kept(offered?.rows ?? block.options, by: \.id)
+        let plain = stamp(for: block, shown: shown, at: at, by: by, body: body)
         guard let offered else { return plain }
         // `query=` sits with the payload, ahead of `at` and `by`, which close
         // every stamp.
@@ -37,7 +41,7 @@ public extension AnvilAnswer {
             block: plain.block,
             kind: plain.kind,
             attributes: payload + [.init("query", offered.fn)] + closing,
-            children: offered.rows.map(AnvilStamp.offeredChild) + plain.children,
+            children: shown.map(AnvilStamp.offeredChild) + plain.children,
             body: plain.body
         )
     }

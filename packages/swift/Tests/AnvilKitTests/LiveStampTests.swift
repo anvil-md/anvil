@@ -58,11 +58,11 @@ struct LiveStampTests {
         #expect(written.attribute("default") == "accepted")
     }
 
-    /// The parser keeps one row per value, but offered rows come from the host
-    /// and may repeat one: the answer then held `a` twice against a preset of
-    /// one, and the same answer said `changed` on a count.
-    @Test("SPEC 4.1.3: the verdict compares which values, never how many times a list repeats one")
-    func verdictComparesSets() throws {
+    /// Offered rows come from the host and are untrusted (SPEC 8.1). Two rows
+    /// answering to `a` stamped `values="a,a" labels="A,A again"` and wrote two
+    /// `<offered value="a">`: a record that cannot say which row was shown.
+    @Test("SPEC 8.1: offered rows and picks are held to one row per value, the first winning")
+    func offeredRowsKeepOnePerValue() throws {
         let block = try #require(AnvilParser.parse("""
         @choice id=c select=many default=a query="x.y"
         - a | A
@@ -70,7 +70,11 @@ struct LiveStampTests {
         """).blocks.first)
         let rows = [AnvilOption(id: "a", title: "A"), AnvilOption(id: "a", title: "A again"), AnvilOption(id: "b", title: "B")]
         let stamp = AnvilAnswer.choices([rows[0], rows[1]]).stamp(for: block, offered: AnvilLiveOffer(fn: "x.y", rows: rows))
+        #expect(stamp.attribute("values") == "a")
+        #expect(stamp.attribute("labels") == "A")
         #expect(stamp.attribute("default") == "accepted")
+        #expect(stamp.xml.components(separatedBy: "<offered value=\"a\"").count - 1 == 1)
+        #expect(!stamp.xml.contains("A again"))
     }
 
     @Test("a stamped live block reads back exactly the rows it was shown, face included")
