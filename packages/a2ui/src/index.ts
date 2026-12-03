@@ -7,7 +7,7 @@
  * second one, and freezes the surface.
  */
 export { A2UIBridge } from './bridge'
-export type { BridgeReply } from './bridge'
+export type { BridgeRefusal, BridgeReply } from './bridge'
 export { a2uiSafe, fieldChecks } from './checks'
 export { toA2UI } from './export'
 export type { ExportOptions, ExportResult, Offer, Slot, Surface } from './export'

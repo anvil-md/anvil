@@ -37,7 +37,8 @@ if (reply.ok) {
   appendUserTurn(reply.stamp)             // the <stamp> the agent reads
   send(reply.messages)                    // the frozen surface
 } else {
-  reply.refused                           // why; the block is still answerable
+  reply.code                              // what to match on: a §6.5 code, alreadyStamped or badAction
+  reply.refused                           // why, for people; the block is still answerable
 }
 ```
 

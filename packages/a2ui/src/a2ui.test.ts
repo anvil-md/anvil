@@ -78,6 +78,32 @@ describe('@choice select=one: the click is the signature', () => {
   })
 })
 
+describe('every refusal carries a code a host can match on', () => {
+  // The sentence is for people and may change; the code is the contract
+  // (§6.5). The bridge dropped it, so a host had only the sentence to go on.
+  test("a stamp's refusal passes its §6.5 code through", () => {
+    const { bridge, r } = open(KIND)
+    const action = r.press('b0_r0', AT)
+    action.action.context.value = 'admin'
+    const reply = bridge.receive(action)
+    expect(!reply.ok && reply.code).toBe('notOffered')
+
+    const scale = open('@scale id=tone steps=5\n? Set\n% formal | Formal | Playful | 2')
+    scale.r.set('/b0/dials/formal', 9)
+    const off = scale.bridge.receive(scale.r.press('b0_submit', AT))
+    expect(!off.ok && off.code).toBe('notANotch')
+  })
+
+  test("the bridge's own refusals have codes too: a second action, a malformed one", () => {
+    const { bridge, r } = open(KIND)
+    expect(bridge.receive(r.press('b0_r1', AT)).ok).toBe(true)
+    const again = bridge.receive(r.press('b0_r0', AT))
+    expect(!again.ok && again.code).toBe('alreadyStamped')
+    const junk = bridge.receive({ version: '0.9' })
+    expect(!junk.ok && junk.code).toBe('badAction')
+  })
+})
+
 describe('select=many, @input and @scale submit once', () => {
   const MOOD = `@gallery id=mood select=many max=2
 ? Pick the ones that feel right

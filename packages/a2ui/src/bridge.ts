@@ -24,6 +24,7 @@ import {
   isMulti,
   PICK_KINDS,
   type StampOptions,
+  type StampRefusal,
   stampAnswer,
   stampXml,
 } from '@anvil-md/parser'
@@ -31,9 +32,18 @@ import { type ExportOptions, type Slot, type Surface, toA2UI } from './export'
 import { frozenComponents } from './freeze'
 import { type A2UIMessage, STAMP_EVENT } from './types'
 
+/**
+ * Why the bridge refused, as a code a host matches on; `refused` is the
+ * sentence, for people. A stamp the block refused carries its §6.5 code. The
+ * bridge's own two: `alreadyStamped`, a second action on a block (§7.1, law
+ * III), and `badAction`, a message that is not a well-formed stamp action
+ * for a block on that surface.
+ */
+export type BridgeRefusal = StampRefusal | 'alreadyStamped' | 'badAction'
+
 export type BridgeReply =
   | { ok: true; block: string; stamp: string; messages: A2UIMessage[] }
-  | { ok: false; refused: string; messages: A2UIMessage[] }
+  | { ok: false; refused: string; code: BridgeRefusal; messages: A2UIMessage[] }
 
 export class A2UIBridge {
   readonly surfaces: Surface[]
@@ -58,24 +68,24 @@ export class A2UIBridge {
   /** A renderer's action message. `by` is who the HOST says is acting. */
   receive(message: unknown, host: { by?: string } = {}): BridgeReply {
     const action = readAction(message)
-    if (typeof action === 'string') return refuse(action)
+    if (typeof action === 'string') return refuse('badAction', action)
     const surface = this.surfaces.find(s => s.surfaceId === action.surfaceId)
-    if (!surface) return refuse(`no surface "${action.surfaceId}"`)
+    if (!surface) return refuse('badAction', `no surface "${action.surfaceId}"`)
     // The block must be on the surface the action came from: a renderer cannot
     // reach across surfaces by naming another block in the context.
     const slot = surface.slots.find(s => s.block.id === action.block)
-    if (!slot) return refuse(`no answerable block "${action.block}" on ${surface.surfaceId}`)
+    if (!slot) return refuse('badAction', `no answerable block "${action.block}" on ${surface.surfaceId}`)
     if (this.stamped.has(slot.block.id)) {
-      return refuse(`"${slot.block.id}" is already stamped; a block is answered once (§7.1, law III)`)
+      return refuse('alreadyStamped', `"${slot.block.id}" is already stamped; a block is answered once (§7.1, law III)`)
     }
     const answer = readAnswer(slot.block, action.context)
-    if (typeof answer === 'string') return refuse(answer)
+    if (typeof answer === 'string') return refuse('badAction', answer)
 
     const opts: StampOptions = { at: action.timestamp }
     if (host.by) opts.by = host.by
     if (slot.offer) opts.offered = slot.offer
     const result = stampAnswer(slot.block, answer, opts)
-    if (!result.ok) return refuse(result.refused)
+    if (!result.ok) return refuse(result.code, result.refused)
     this.stamped.add(slot.block.id)
     return {
       ok: true,
@@ -96,8 +106,8 @@ export class A2UIBridge {
   }
 }
 
-function refuse(reason: string): BridgeReply {
-  return { ok: false, refused: reason, messages: [] }
+function refuse(code: BridgeRefusal, reason: string): BridgeReply {
+  return { ok: false, refused: reason, code, messages: [] }
 }
 
 interface ReadAction {
