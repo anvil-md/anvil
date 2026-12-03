@@ -991,6 +991,17 @@ describe('flow', () => {
     expect(html).toContain('<title>An extremely long node label that will not fit</title>')
   })
 
+  test('a label cut at an emoji keeps it whole or drops it, never half of it', () => {
+    // The cut was a UTF-16 index, so an emoji straddling it left a lone
+    // surrogate in the svg text: a replacement box where the label ended.
+    const node = `${'a'.repeat(24)}😀 tail`
+    const edge = `${'b'.repeat(18)}😀 tail`
+    const html = renderAnvilFence(`@flow id=f\n- n | ${node} | ${node}\n- n -> m | ${edge}`, true)
+    expect(html).toContain(`${'a'.repeat(24)}…`)
+    expect(html).toContain(`${'b'.repeat(18)}…`)
+    expect(html.isWellFormed()).toBe(true)
+  })
+
   test('the diagram is also a list, because an svg has no reading order', () => {
     const html = renderAnvilFence(FLOW, true)
     expect(html).toContain('Step 1: Charge')

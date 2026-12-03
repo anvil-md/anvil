@@ -942,8 +942,16 @@ function gutterFor(edges: FlowEdge[], down: boolean): number {
   return widest ? Math.max(GUTTER_MIN, widest + 12) : GUTTER_MIN
 }
 
+/**
+ * Cut to `max` UTF-16 units, ellipsis included. Never between the two halves of
+ * a surrogate pair: an emoji straddling the cut left a lone surrogate in the svg
+ * text, drawn as a replacement box where the label ended.
+ */
 function clip(s: string, max: number): string {
-  return s.length > max ? `${s.slice(0, max - 1)}…` : s
+  if (s.length <= max) return s
+  const code = s.charCodeAt(max - 2)
+  const end = code >= 0xd800 && code <= 0xdbff ? max - 2 : max - 1
+  return `${s.slice(0, end)}…`
 }
 
 interface Placed {
