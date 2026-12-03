@@ -766,9 +766,11 @@ public enum AnvilParser {
         /// exists so the drop is visible rather than silent.
         func flowWarnings(line: Int?) -> [AnvilWarning] {
             guard resolvedKind == .flow else { return [] }
-            var seen: [String] = []
+            // A Set: a scan of the names seen per name is quadratic.
+            var seen = Set<String>()
             for edge in edges {
-                for node in [edge.from, edge.to] where !seen.contains(node) { seen.append(node) }
+                seen.insert(edge.from)
+                seen.insert(edge.to)
             }
             let over = seen.count - AnvilParser.flowNodeCap
             guard over > 0 else { return [] }

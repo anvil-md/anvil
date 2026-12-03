@@ -97,4 +97,19 @@ struct LinearCostTests {
         )
         #expect(ratio < Cost.margin, "\(ratio)")
     }
+
+    /// The node cap counts the names the edges use; every name was looked up
+    /// in a list of the ones already seen. The ordinary flow has as many
+    /// edges over two names.
+    @Test("SPEC 4.17.4: the nodes a flow's edges name are counted in one pass")
+    func flowNodesAreCounted() {
+        let hostile = "@flow id=f\n" + Self.names.map { "- \($0) -> w\($0)" }.joined(separator: "\n")
+        let ordinary = "@flow id=f\n" + Self.names.map { _ in "- v1000 -> wv1000" }.joined(separator: "\n")
+        #expect(AnvilParser.parse(hostile).warnings.contains { $0.message.contains("node cap") })
+        let ratio = Cost.ratio(
+            hostile: { _ = AnvilParser.parse(hostile) },
+            ordinary: { _ = AnvilParser.parse(ordinary) }
+        )
+        #expect(ratio < Cost.margin, "\(ratio)")
+    }
 }
