@@ -1,0 +1,301 @@
+//! The document model: what a fence parses into.
+
+use std::fmt;
+
+use crate::row::{Datum, Dial, Edge, Field, Node, OptionRow, Task};
+
+/// Whether the fence a document came from had closed when it was parsed (§5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Fence {
+    /// The closing delimiter arrived: the blocks may be answered.
+    Complete,
+    /// Still streaming: draw every block, let nobody answer one yet. A block
+    /// that turns clickable before its last row arrived is how someone answers
+    /// a question they have not finished reading.
+    Partial,
+}
+
+/// A parsed fence.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct Doc {
+    /// The top-level blocks. A container's contents live in its `children`.
+    pub blocks: Vec<Block>,
+    /// Whether the fence was complete when it was parsed.
+    pub fence: Fence,
+}
+
+/// What a block is. The set is closed on purpose (SPEC §2); a header naming
+/// anything else parses as a warned [`Kind::Note`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Kind {
+    /// `@choice`: one-of-N or many-of-N text rows.
+    Choice,
+    /// `@gallery`: the same rows, drawn as images, swatches, typefaces or cards.
+    Gallery,
+    /// `@input`: typed fields.
+    Input,
+    /// `@scale`: sliders between two named poles.
+    Scale,
+    /// `@note`: prose. Also what an unknown kind or a stray `@end` becomes.
+    Note,
+    /// `@card`: one work item with counted progress; a question once `ask=` is set.
+    Card,
+    /// `@board`: task rows in lanes.
+    Board,
+    /// `@message`: a message an agent proposes to send.
+    Message,
+    /// `@chart`: one series of numbers.
+    Chart,
+    /// `@flow`: steps and arrows.
+    Flow,
+    /// `@grid`: a layout container, up to N columns.
+    Grid,
+    /// `@stack`: a layout container, one column.
+    Stack,
+}
+
+impl Kind {
+    const ALL: [Self; 12] = [
+        Self::Choice,
+        Self::Gallery,
+        Self::Input,
+        Self::Scale,
+        Self::Note,
+        Self::Card,
+        Self::Board,
+        Self::Message,
+        Self::Chart,
+        Self::Flow,
+        Self::Grid,
+        Self::Stack,
+    ];
+
+    /// The name as written after `@`, and as a stamp's `kind=` carries it.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Choice => "choice",
+            Self::Gallery => "gallery",
+            Self::Input => "input",
+            Self::Scale => "scale",
+            Self::Note => "note",
+            Self::Card => "card",
+            Self::Board => "board",
+            Self::Message => "message",
+            Self::Chart => "chart",
+            Self::Flow => "flow",
+            Self::Grid => "grid",
+            Self::Stack => "stack",
+        }
+    }
+
+    /// A layout container: holds blocks, has no id, can never be answered (§4.14).
+    #[must_use]
+    pub const fn is_container(self) -> bool {
+        matches!(self, Self::Grid | Self::Stack)
+    }
+
+    pub(crate) fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.as_str() == name)
+    }
+}
+
+/// A block's identity: the `block=` a stamp carries.
+///
+/// Authored with `id=`, or derived from the block's kind and content, never
+/// its position, so it survives a re-render and a reload (§11). A derived id
+/// is the reference parser's, hash for hash: another client's stamp names it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct BlockId {
+    text: String,
+    derived: bool,
+}
+
+impl BlockId {
+    pub(crate) const fn new(text: String, derived: bool) -> Self {
+        Self { text, derived }
+    }
+
+    /// The id as a stamp writes it.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.text
+    }
+
+    /// True when the id was derived from the content rather than written.
+    #[must_use]
+    pub const fn is_derived(&self) -> bool {
+        self.derived
+    }
+}
+
+impl fmt::Display for BlockId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.text)
+    }
+}
+
+/// One header attribute's value.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Attr {
+    /// Written bare, `danger`: the attribute is on.
+    Bare,
+    /// Written `key=value`, `key="quoted value"` or `key='quoted value'`.
+    Value(String),
+}
+
+impl Attr {
+    /// The written value; `None` for a bare attribute.
+    #[must_use]
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            Self::Bare => None,
+            Self::Value(value) => Some(value),
+        }
+    }
+}
+
+/// A block header's attributes, in the order first written. A key written
+/// twice keeps its first place and its last value.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Attrs {
+    entries: Vec<(String, Attr)>,
+}
+
+impl Attrs {
+    pub(crate) const fn from_entries(entries: Vec<(String, Attr)>) -> Self {
+        Self { entries }
+    }
+
+    /// The attribute written as `key`, if any.
+    #[must_use]
+    pub fn get(&self, key: &str) -> Option<&Attr> {
+        self.entries.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+    }
+
+    /// Every attribute, in the order first written.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &Attr)> + use<'_> {
+        self.entries.iter().map(|(k, v)| (k.as_str(), v))
+    }
+
+    /// Overwrites one attribute; the parser's own write-backs only.
+    pub(crate) fn set(&mut self, key: &str, value: Attr) {
+        match self.entries.iter_mut().find(|(k, _)| k == key) {
+            Some((_, slot)) => *slot = value,
+            None => self.entries.push((key.to_owned(), value)),
+        }
+    }
+}
+
+/// One block: a header line and the rows under it.
+///
+/// Every row list exists on every block; the ones a kind does not draw stay
+/// empty, and a row written where it means nothing earns a warning instead of
+/// vanishing (§11).
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct Block {
+    /// What the block is.
+    pub kind: Kind,
+    /// Its identity; `None` on a layout container, which never stamps.
+    pub id: Option<BlockId>,
+    /// `?` lines: the question, a card's title, a container's label.
+    pub prompt: String,
+    /// `:` lines: the smaller text under the prompt.
+    pub subtext: String,
+    /// The header's attributes.
+    pub attrs: Attrs,
+    /// `-` rows on @choice and @gallery.
+    pub options: Vec<OptionRow>,
+    /// `_` rows on @input.
+    pub fields: Vec<Field>,
+    /// `%` rows on @scale.
+    pub dials: Vec<Dial>,
+    /// `- [ ]` rows on @card and @board.
+    pub tasks: Vec<Task>,
+    /// `- Label | 42` rows on @chart, or its `values=` series.
+    pub data: Vec<Datum>,
+    /// `- [x] id | Label` rows on @flow. Nodes an edge only names are added by
+    /// [`Block::flow`], not here.
+    pub nodes: Vec<Node>,
+    /// `- a -> b | label` rows on @flow.
+    pub edges: Vec<Edge>,
+    /// `+` rows, one entry per line, split into cells: a card's chip strip, or
+    /// one attachment per line on a @message.
+    pub meta: Vec<Vec<String>>,
+    /// The blocks inside a @grid or @stack. Always empty on any other kind.
+    pub children: Vec<Self>,
+    /// `>` lines: a note's markdown body.
+    pub prose: String,
+    /// What the parser did not like, in words a renderer shows beside the
+    /// block. Never empty by accident: a malformed row is warned about, never
+    /// dropped in silence (§11).
+    pub warnings: Vec<String>,
+}
+
+impl Block {
+    pub(crate) const fn blank(kind: Kind) -> Self {
+        Self {
+            kind,
+            id: None,
+            prompt: String::new(),
+            subtext: String::new(),
+            attrs: Attrs::from_entries(Vec::new()),
+            options: Vec::new(),
+            fields: Vec::new(),
+            dials: Vec::new(),
+            tasks: Vec::new(),
+            data: Vec::new(),
+            nodes: Vec::new(),
+            edges: Vec::new(),
+            meta: Vec::new(),
+            children: Vec::new(),
+            prose: String::new(),
+            warnings: Vec::new(),
+        }
+    }
+
+    /// The attribute's written value, if it has one: the reference's `attrString`.
+    pub(crate) fn attr(&self, key: &str) -> Option<&str> {
+        self.attrs.get(key).and_then(Attr::as_str)
+    }
+
+    /// Whether the header mentions `key` at all, bare or with a value.
+    pub(crate) fn has_attr(&self, key: &str) -> bool {
+        self.attrs.get(key).is_some()
+    }
+
+    /// `attrNumber`: the attribute read by `parseInt`, else `fallback`.
+    pub(crate) fn attr_number(&self, key: &str, fallback: f64) -> f64 {
+        self.attr(key)
+            .and_then(crate::js::parse_int)
+            .filter(|n| n.is_finite())
+            .unwrap_or(fallback)
+    }
+
+    /// `select=many`: checkboxes and a submit button rather than one click.
+    pub(crate) fn is_multi(&self) -> bool {
+        self.attr("select") == Some("many")
+    }
+
+    /// The notches on a dial's track. The parse writes an out-of-range
+    /// `steps=` back as the default, so this is the number it used.
+    pub(crate) fn steps(&self) -> u32 {
+        self.attr("steps")
+            .and_then(valid_steps)
+            .unwrap_or(DEFAULT_STEPS)
+    }
+}
+
+/// A track with no `steps=`, or one out of range.
+pub(crate) const DEFAULT_STEPS: u32 = 5;
+
+/// `steps=` as `parseInt` reads it, when it is 2 to 11: one notch is no
+/// choice, and past eleven a human cannot tell two notches apart.
+pub(crate) fn valid_steps(raw: &str) -> Option<u32> {
+    crate::js::parse_int(raw)
+        .filter(|n| (2.0..=11.0).contains(n))
+        .map(|n| n as u32)
+}

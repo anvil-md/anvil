@@ -1,0 +1,197 @@
+//! @flow: node and edge rows, and the layered layout they resolve to (§4.17).
+//!
+//! This file reads the rows and checks the caps at parse time; `layout`
+//! ranks what a renderer draws from them.
+
+mod layout;
+
+use std::collections::HashSet;
+
+use self::layout::MAX_FLOW_NODES;
+pub use self::layout::{FlowEdge, FlowLayout};
+use crate::cells::{cells, key_cell};
+use crate::js;
+use crate::model::Block;
+use crate::row::{Edge, Node, Shape, TaskState};
+
+/// How many arrows a flow draws. A separate cap from the nodes', because forty
+/// nodes admit sixteen hundred edges and the ranking relaxation is
+/// O(nodes × edges).
+const MAX_FLOW_EDGES: usize = 120;
+
+/// The directed arrows, longest first: `-->` before `->`.
+const DIRECTED: [&str; 4] = ["-->", "->", "=>", "→"];
+
+/// Splits a flow row's first cell on its arrows. `->` needs no spaces; `--` is
+/// a hyphen away from `dead-letter`, so it is an arrow only with whitespace on
+/// both sides. Returns the hops and, per gap, whether it was undirected.
+fn split_arrows(s: &str) -> (Vec<String>, Vec<bool>) {
+    let mut hops = Vec::new();
+    let mut undirected = Vec::new();
+    let mut cur = String::new();
+    let mut rest = s;
+    while let Some(c) = rest.chars().next() {
+        let arrow = DIRECTED
+            .iter()
+            .find(|a| rest.starts_with(**a))
+            .map(|a| (a.len(), false))
+            .or_else(|| undirected_arrow(rest).map(|len| (len, true)));
+        if let Some((len, plain)) = arrow {
+            hops.push(js::trim(&cur).to_owned());
+            undirected.push(plain);
+            cur.clear();
+            rest = &rest[len..];
+        } else {
+            cur.push(c);
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    hops.push(js::trim(&cur).to_owned());
+    (hops, undirected)
+}
+
+/// `^\s(--|—)\s`: exactly one space on each side. The byte length, if it is one.
+fn undirected_arrow(s: &str) -> Option<usize> {
+    let mut chars = s.char_indices();
+    let (_, open) = chars.next()?;
+    let body = &s[open.len_utf8()..];
+    let dash = ["--", "—"].into_iter().find(|d| body.starts_with(*d))?;
+    let close = body[dash.len()..].chars().next()?;
+    (js::is_space(open) && js::is_space(close))
+        .then(|| open.len_utf8() + dash.len() + close.len_utf8())
+}
+
+const SHAPE_KEY: [&str; 1] = ["shape"];
+
+/// `- [x] id | Label | note | shape=…` declares a node; `- a -> b | label`
+/// connects two. One sigil, and the arrow tells them apart.
+pub(crate) fn flow_row(state: TaskState, boxed: bool, rest: &str, block: &mut Block) {
+    let mut parts = cells(rest).into_iter();
+    let head = parts.next().unwrap_or_default();
+    let (hops, undirected) = split_arrows(&head);
+    if hops.len() > 1 {
+        edge_row(&head, &hops, &undirected, boxed, parts.collect(), block);
+        return;
+    }
+    if head.is_empty() {
+        block.warnings.push("flow row with no node id".to_owned());
+        return;
+    }
+    let mut shape = Shape::Box;
+    let mut positional = Vec::new();
+    for cell in parts {
+        let Some((_, want)) = key_cell(&cell, &SHAPE_KEY) else {
+            positional.push(cell);
+            continue;
+        };
+        let want = js::trim(want).to_lowercase();
+        match Shape::from_name(&want) {
+            Some(known) => shape = known,
+            None => block.warnings.push(format!(
+                "unknown shape \"{want}\", drawn as a box. Known: box, round, diamond"
+            )),
+        }
+    }
+    let mut positional = positional.into_iter();
+    let label = positional.next().filter(|l| !l.is_empty());
+    block.nodes.push(Node {
+        label: label.unwrap_or_else(|| head.clone()),
+        id: head,
+        note: positional.next().unwrap_or_default(),
+        state,
+        shape,
+        declared: true,
+    });
+}
+
+fn edge_row(
+    head: &str,
+    hops: &[String],
+    undirected: &[bool],
+    boxed: bool,
+    cells: Vec<String>,
+    block: &mut Block,
+) {
+    if boxed {
+        // The box means "this step already has an answer", and an edge is not
+        // a step. It belongs on the node row that declares one side.
+        block.warnings.push(
+            "a [ ] state on an edge row is ignored; put it on the node row instead".to_owned(),
+        );
+    }
+    // A chain shares one label across its segments.
+    let label = cells
+        .into_iter()
+        .find(|c| key_cell(c, &SHAPE_KEY).is_none())
+        .unwrap_or_default();
+    let mut made = false;
+    for (i, pair) in hops.windows(2).enumerate() {
+        let [from, to] = pair else { continue };
+        if from.is_empty() || to.is_empty() {
+            continue;
+        }
+        made = true;
+        // `a -> a` ranks fine and draws as a loop, but it is almost always a
+        // copy-paste rather than a deliberate self-transition.
+        if from == to {
+            block
+                .warnings
+                .push(format!("\"{from} -> {to}\" points at itself"));
+            continue;
+        }
+        block.edges.push(Edge {
+            from: from.clone(),
+            to: to.clone(),
+            label: label.clone(),
+            undirected: undirected.get(i).copied().unwrap_or(false),
+        });
+    }
+    if !made {
+        block.warnings.push(format!(
+            "\"{head}\" is an arrow with nothing on one side of it"
+        ));
+    }
+}
+
+/// The parse-time caps: a flow past them says out loud what it will not draw.
+pub(crate) fn finish(block: &mut Block) {
+    let named: HashSet<&str> = block
+        .nodes
+        .iter()
+        .map(|n| n.id.as_str())
+        .chain(
+            block
+                .edges
+                .iter()
+                .flat_map(|e| [e.from.as_str(), e.to.as_str()]),
+        )
+        .collect();
+    let named = named.len();
+    if named > MAX_FLOW_NODES {
+        block.warnings.push(format!(
+            "{named} nodes is past the {MAX_FLOW_NODES} a flow draws; the rest are not shown"
+        ));
+    }
+    let edges = block.edges.len();
+    if edges > MAX_FLOW_EDGES {
+        block.warnings.push(format!(
+            "{edges} edges is past the {MAX_FLOW_EDGES} a flow draws; the rest are not shown"
+        ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn arrows_split_hops_and_undirected_needs_spaces() {
+        let (hops, und) = split_arrows("a -> b --> c => d → e -- f");
+        assert_eq!(hops, ["a", "b", "c", "d", "e", "f"]);
+        assert_eq!(und, [false, false, false, false, true]);
+        assert_eq!(split_arrows("dead-letter").0, ["dead-letter"]);
+        assert_eq!(split_arrows("multi--word").0, ["multi--word"]);
+        assert_eq!(split_arrows("a — b").0, ["a", "b"]);
+        assert_eq!(split_arrows("a --> b").1, [false]);
+    }
+}

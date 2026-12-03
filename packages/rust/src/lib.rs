@@ -1,0 +1,59 @@
+//! ANVIL, the language for asking a human inside an agent transcript: a
+//! fence of `@choice`, `@input`, `@scale` and their kind, parsed into a
+//! document model, and the stamp a client sends back once a human answers.
+//!
+//! A Rust port of the reference parser, `@anvil-md/parser` (SPEC §14), held
+//! to the language-neutral conformance corpus. A derived block id is the
+//! reference's, hash for hash, so a stamp written here names the same block
+//! a TypeScript or Swift client would.
+//!
+//! [`parse`] is total: it never fails and never panics, whatever the text, so
+//! a half-streamed fence draws as far as it got ([`Fence::Partial`]).
+//!
+//! ```
+//! use anvil_md::{Answer, Fence, StampOptions, parse};
+//!
+//! let doc = parse(
+//!     "@choice id=env\n? Deploy where?\n- prod | Production\n- stage | Staging",
+//!     Fence::Complete,
+//! );
+//! let block = &doc.blocks[0];
+//! assert_eq!(block.prompt, "Deploy where?");
+//!
+//! let stamp = block.stamp(&Answer::Pick(vec!["prod".to_owned()]), &StampOptions::new().body(""))?;
+//! assert_eq!(
+//!     stamp.to_xml(),
+//!     "<stamp block=\"env\" kind=\"choice\" value=\"prod\" label=\"Production\">\n</stamp>",
+//! );
+//! # Ok::<(), anvil_md::Refusal>(())
+//! ```
+
+mod a11y;
+mod cells;
+mod chart;
+mod check;
+mod flow;
+mod header;
+mod js;
+mod live;
+mod model;
+mod parse;
+mod pattern;
+mod pick;
+mod row;
+mod stamp;
+mod task;
+
+pub use a11y::{A11y, Live};
+pub use chart::{Delta, Direction, Domain, Tone};
+pub use check::{FieldError, Reason};
+pub use flow::{FlowEdge, FlowLayout};
+pub use live::{Json, LiveRows, LiveSource};
+pub use model::{Attr, Attrs, Block, BlockId, Doc, Fence, Kind};
+pub use parse::parse;
+pub use row::{
+    Better, Checks, Datum, Dial, Edge, Field, FieldType, Node, OptionRow, Rollup, Shape, Task,
+    TaskState, Was,
+};
+pub use stamp::{Answer, Refusal, STAMP_MASK, Stamp, StampOptions};
+pub use task::Progress;

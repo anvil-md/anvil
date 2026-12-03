@@ -1,0 +1,3 @@
+# A test may print: its output is only shown when it fails, and the corpus
+# runner's score table is the point of running it.
+allow-print-in-tests = true

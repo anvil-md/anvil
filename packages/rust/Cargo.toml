@@ -1,0 +1,60 @@
+[package]
+name = "anvil-md"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "ANVIL, the fenced-block UI language an agent writes mid-answer: a total parser and the stamp a host sends back. Zero dependencies."
+license = "MIT"
+repository = "https://github.com/anvil-md/anvil"
+homepage = "https://anvil-md.frst.dev/"
+readme = "README.md"
+keywords = ["anvil", "llm", "agent", "parser", "dsl"]
+categories = ["parser-implementations", "text-processing"]
+# The source and its README, nothing else. The tests read the corpus two
+# packages over (../conformance/corpus.json), which only exists in the
+# repository, so they stay out of the package rather than ship broken.
+include = ["/src/**/*.rs", "/README.md"]
+
+[dependencies]
+
+[dev-dependencies]
+# The corpus is JSON; the runner decodes it. Never a runtime dependency.
+# `preserve_order`: `liveArgs` is asserted in the order written.
+# `float_roundtrip`: the differential test compares doubles bit for bit, and
+# the default float parser can land one ULP off.
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+
+[lints.rust]
+# The public surface: every item documented and debuggable, `pub` only where a
+# host can reach it, and no type a host can get but cannot name.
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+unnameable_types = "warn"
+# A parser of agent-authored text has no use for unsafe code.
+unsafe_code = "forbid"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+# clippy's default groups stay on; these are picked for what they catch in a
+# library (the rust standards document, RS-LINT). No pedantic group.
+[lints.clippy]
+# A suppression is an `#[expect]` with a reason, so it expires when unneeded.
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+# A library never prints (a host may speak a protocol on stdout) nor exits.
+print_stdout = "warn"
+print_stderr = "warn"
+exit = "warn"
+# No debugging leftovers or placeholders in a published crate.
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+# A replaced error stays the new one's source.
+map_err_ignore = "warn"
+# A public function's docs say how it fails and when it panics (RS-PUB-8).
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+# Nursery picks from RS-LINT.
+redundant_clone = "warn"
+needless_pass_by_ref_mut = "warn"
+use_self = "warn"

@@ -1,0 +1,113 @@
+# anvil-md
+
+ANVIL in Rust: the parser and the stamp. Zero dependencies, no `unsafe`, MSRV 1.95.
+
+```rust
+use anvil_md::{Answer, Fence, StampOptions, parse};
+
+let doc = parse(fence_body, Fence::Partial);   // still streaming: draw, do not answer
+for block in &doc.blocks {
+    for warning in &block.warnings { /* never ignore these */ }
+}
+
+let doc = parse(fence_body, Fence::Complete);  // the closing ~~~ arrived
+let stamp = doc.blocks[0].stamp(&Answer::Pick(vec!["prod".into()]), &StampOptions::new())?;
+send(stamp.to_xml());                           // the one serializer (SPEC 6.2)
+```
+
+`parse` is total: it never fails and never panics, on any input and on every
+prefix of any input, because a fence arrives token by token and every prefix
+is a real input a renderer will see. A malformed line becomes something
+drawable and a warning (SPEC §11).
+
+A derived block id is the reference parser's, hash for hash (FNV-1a over the
+UTF-16 units of the normalized body), because it is the `block=` another
+client's stamp will carry.
+
+## Status against the corpus
+
+```sh
+cargo test --test corpus -- --nocapture
+```
+
+| What the corpus checks | Passed |
+|---|---|
+| Totality: no panic on any prefix of any source, partial and complete | 126 / 126 |
+| Block model: every `blocks` key | 87 / 87 |
+| Layout: `tree`, `topLevelKinds`, `maxDepth` | 4 / 4 |
+| Clean parse: `warnings` exactly | 38 / 38 |
+| Required warnings: `warningsContain` | 39 / 39 |
+| Derived ids: `sameDerivedIdAs` | 1 / 1 |
+| HTML: `htmlContains`, `htmlExcludes`, `htmlCount` | not run (55 cases) |
+
+Every key the reference runner reads is asserted, the task, progress, flow
+and domain keys included. A key the runner does not know fails its case, so
+the corpus cannot grow a key that this table silently skips; a self-test
+proves the runner fails a wrong expectation. The `html*` keys are a
+renderer's contract (SPEC §9) and this crate draws nothing.
+
+The corpus cuts prefixes on UTF-16 units. A Rust string cannot hold half a
+surrogate pair, so here a prefix is cut on every character boundary.
+
+## Beyond the corpus
+
+| Suite | What it pins | Runs |
+|---|---|---|
+| `tests/stamp/` | Every test in the reference's `stamp.test.ts`: SPEC 6.2's literals, `default=` verdicts, offered rows, refusals | 23 tests, `cargo test` |
+| `tests/totality.rs` | The reference's `FIXTURES`, `HOSTILE` and `HUGE` inputs, every prefix; a 200k-row chart, a 20k-edge flow, 10k nested grids | 5 tests, `cargo test` |
+| `tests/differential/` | Record and replay against the reference itself, field by field | needs `bun`, see below |
+
+### The differential test
+
+```sh
+cargo test --test differential -- --ignored --nocapture
+```
+
+`tests/differential/record.ts` runs the TypeScript reference on a list of
+sources and writes every field of every block, every derived value
+(progress, domain, deltas, flow layout, a11y, live source, recommended,
+defaults), each field's verdict on sixteen probe values, and thirteen stamp
+attempts per block. The Rust test builds the same record from this crate and
+compares the two. The sources: every corpus case, every input in the
+reference's `parse.test.ts`, every prefix of each, and seeded mutations that
+splice in the characters JavaScript and Rust read differently (U+2028,
+U+FEFF, U+0085, the Kelvin sign, an astral emoji, a lone `\r`).
+
+The default run compares 18,286 sources. A deeper run
+(`ANVIL_DIFF_MUTANTS=1000 ANVIL_DIFF_SEED=987654321`) compared 261,310 with no
+difference beyond the two below.
+
+### Where this crate is deliberately not the reference
+
+1. A header's `__proto__=` is an attribute here. The reference assigns it to
+   a plain object, where it hits the prototype setter and vanishes, a silent
+   drop SPEC §11 forbids.
+2. A layout container's `holds blocks, not "X" rows` warning quotes the
+   line's first character. The reference quotes its first UTF-16 unit, half
+   of an astral character.
+
+The model also says some things in Rust's terms rather than JavaScript's: a
+block with no id (a layout container, a stray `@end`) has `id: None` rather
+than `""`; an empty face cell (`img=`) is `None` rather than `""`; a scale
+answer is an `i64`, so a fractional notch cannot be expressed rather than
+being refused; and `Refusal::Field` keeps the failed check as its error
+`source` instead of repeating it in its own message.
+
+## What is not here
+
+Rendering, and the helpers only a renderer reads: message state and chrome,
+card status, chart percentages and unit formatting, gallery render modes,
+and the URL, color and font allowlists (SPEC §8.3, §9). Those belong with a
+renderer.
+
+## Consuming it
+
+Cargo finds a crate anywhere in a git repository, so no root manifest is
+needed:
+
+```toml
+anvil-md = { git = "https://github.com/anvil-md/anvil" }
+```
+
+This directory has no `package.json`, so the root `packages/*` bun workspace
+glob passes over it.
