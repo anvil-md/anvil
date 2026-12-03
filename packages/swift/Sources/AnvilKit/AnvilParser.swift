@@ -157,6 +157,14 @@ public enum AnvilParser {
         /// FLATTENED into the one already open and warned about, rather than
         /// being parsed into a depth nothing can draw.
         var containers: [Builder] = []
+        /// Containers opened past the cap, flattened rather than pushed. They
+        /// are always the innermost, so a count holds what a stack would, and
+        /// each `@end` closes one of them before it closes a real container.
+        var flattened = 0
+        /// True from a container's header to the next header or `@end`: the
+        /// lines straight under the header are the container's own (`?` is
+        /// its label). Anywhere else a line with no block open is a note.
+        var containerIsCursor = false
         var literalBuffer: [String]?
 
         /// Finishes the open block into the innermost container, or top level.
@@ -218,7 +226,13 @@ public enum AnvilParser {
                 let name = split(header).first ?? ""
 
                 if name == "end" {
-                    if containers.isEmpty {
+                    // The open block ends here whatever `@end` turns out to
+                    // close, as at any other header.
+                    closeCurrent()
+                    containerIsCursor = false
+                    if flattened > 0 {
+                        flattened -= 1
+                    } else if containers.isEmpty {
                         warnings.append(AnvilWarning("stray @end with no open layout", line: lineNumber))
                     } else {
                         closeContainer()
@@ -242,40 +256,48 @@ public enum AnvilParser {
                         warnings.append(
                             AnvilWarning("layout past two deep was flattened", line: lineNumber)
                         )
+                        flattened += 1
+                        containerIsCursor = false
                     } else {
                         containers.append(builder)
+                        containerIsCursor = true
                     }
                 } else {
                     closeCurrent()
                     current = builder
+                    containerIsCursor = false
                 }
                 continue
             }
 
-            current?.body.append(line)
-
-            // A row belongs to the open BLOCK. With no block open, a line under
-            // a container is the container's: `?` is its label, and anything
+            // A row belongs to the open BLOCK. Straight under a container's
+            // header a line is the container's: `?` is its label, and anything
             // else has nowhere to go. SPEC 4.14 says a layout holds blocks, not
             // rows, and eating a line silently is "parsed and then not drawn" --
             // which this did to every line but `- + _ %`, the label included.
-            guard let block = current else {
-                if let container = containers.last {
-                    if line.hasPrefix("?") {
-                        container.prompt.append(rest(line))
-                    } else {
-                        // The first SCALAR, as the reference takes the first code
-                        // point. A Character is a whole cluster, so a skin-toned
-                        // emoji would quote two scalars where the reference quotes one.
-                        let first = line.unicodeScalars.first.map { String($0) } ?? ""
-                        warnings.append(AnvilWarning(
-                            "@\(container.kind) holds blocks, not \"\(first)\" rows; this line is not drawn",
-                            line: lineNumber
-                        ))
-                    }
+            if current == nil, containerIsCursor, let container = containers.last {
+                if line.hasPrefix("?") {
+                    container.prompt.append(rest(line))
+                } else {
+                    // The first SCALAR, as the reference takes the first code
+                    // point. A Character is a whole cluster, so a skin-toned
+                    // emoji would quote two scalars where the reference quotes one.
+                    let first = line.unicodeScalars.first.map { String($0) } ?? ""
+                    warnings.append(AnvilWarning(
+                        "@\(container.kind) holds blocks, not \"\(first)\" rows; this line is not drawn",
+                        line: lineNumber
+                    ))
                 }
                 continue
             }
+
+            // SPEC 11: a line with no block open is an implicit `@note` -- before
+            // the first header, after an `@end`, under a flattened container. It
+            // lands where the next block would: the innermost open container,
+            // else the top level. Dropping it was a silent drop.
+            let block = current ?? Builder(header: "note", line: lineNumber)
+            current = block
+            block.body.append(line)
 
             switch line.first {
             case "?": block.prompt.append(rest(line))

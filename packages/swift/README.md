@@ -17,10 +17,11 @@ Run it:
 swift test
 ```
 
-| What the corpus checks (130 cases, 2026-12-03) | State |
+| What the corpus checks (132 cases, 2026-12-03) | State |
 |---|---|
-| **Totality** -- no throw on every prefix of every source | **130 / 130** |
-| **Block model** -- kinds, ids, derived ids, prompts, options, defaults, fields and their checks, chart data and deltas, flow edges, domain, a11y, live rows | **90 / 90** |
+| **Totality** -- no throw on every prefix of every source | **132 / 132** |
+| **Block model** -- kinds, ids, derived ids, prompts, options, defaults, fields and their checks, chart data and deltas, flow edges, domain, a11y, live rows | **92 / 92** |
+| **Layout** -- `topLevelKinds`, `tree`, `maxDepth` | **6 / 6** |
 | **Warnings** -- `warningsContain` | **42 / 42** |
 
 `AnvilParser.parse` has no throwing path at all, so totality is enforced by the
@@ -55,16 +56,15 @@ They are a renderer's contract, not a parser's, and this package draws nothing.
 
 Some `blocks` keys are NOT asserted yet: `taskStates`, `taskRefs`,
 `taskLabels`, `taskMeta`, `taskDetails`, `taskRollups`, `progress`, `meta`,
-`nodeIds`, `nodeStates`, `ranks` and `backEdges`. The 90 / 90 above is 90 of
+`nodeIds`, `nodeStates`, `ranks` and `backEdges`. The 92 / 92 above is 92 of
 the cases that pin a block model, judged on the keys listed in its row -- not
 every key those cases pin. `derivedId` was in this list until 2026-09-23, and
-the ids were wrong the whole time it was.
+the ids were wrong the whole time it was. `tree`, `topLevelKinds` and
+`maxDepth` were in it until 2026-12-03, while a flattened container's `@end`
+closed its real parent here and the case written to catch that stayed green.
 
-`tree`, `topLevelKinds` and `maxDepth` are not asserted either, though four
-cases pin them and none of the four needs a renderer. Containers nest and the
-depth cap is enforced; nothing here checks that against the corpus. Nor is the
-exact `warnings` list that 39 cases pin, so a case that expects no warnings
-passes here whatever this parser says.
+The exact `warnings` list that 41 cases pin is not asserted, so a case that
+expects no warnings passes here whatever this parser says.
 
 ## Why `Package.swift` is at the repository root
 

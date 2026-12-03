@@ -27,7 +27,12 @@ enum Corpus {
     /// parser's business.
     struct Expectation: Sendable, Decodable {
         var blocks: [BlockExpectation]?
+        /// Positional over the top level, like `blocks`.
         var topLevelKinds: [String]?
+        /// Positional over the top level: each container's kind and its
+        /// children's ids, in order.
+        var tree: [TreeExpectation]?
+        /// The deepest container nesting the parser may produce.
         var maxDepth: Int?
         var warnings: [String]?
         var warningsContain: [String]?
@@ -69,6 +74,11 @@ enum Corpus {
         var liveArgs: [String: String]?
         /// SPEC 4.1.2: a function's result (the INPUT) and the rows it must become.
         var liveRows: [LiveRows]?
+    }
+
+    struct TreeExpectation: Sendable, Decodable {
+        var kind: String
+        var children: [String]
     }
 
     struct LiveRows: Sendable, Decodable {
@@ -131,9 +141,14 @@ enum Corpus {
         return (try? JSONDecoder().decode(File.self, from: data))?.cases ?? []
     }()
 
-    /// The cases that pin the block model. The rest pin `warnings`, `tree` or
+    /// The cases that pin the block model. The rest pin `warnings`, layout or
     /// renderer output and are asserted elsewhere or not at all.
     static let casesWithBlocks: [Case] = cases.filter { $0.expect.blocks != nil }
+
+    /// The cases that pin what holds what: `topLevelKinds`, `tree`, `maxDepth`.
+    static let casesWithLayout: [Case] = cases.filter {
+        $0.expect.topLevelKinds != nil || $0.expect.tree != nil || $0.expect.maxDepth != nil
+    }
 
     /// The cases that require a specific warning to be reported.
     static let casesWithWarnings: [Case] = cases.filter {

@@ -21,7 +21,7 @@ import Testing
 struct ConformanceTests {
     @Test("the corpus loaded, so a zero-case pass is impossible")
     func corpusIsPresent() {
-        #expect(Corpus.cases.count == 130, "found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
+        #expect(Corpus.cases.count == 132, "found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
     }
 
     /// Prints the score. A conformance suite that can be filtered without
@@ -34,7 +34,8 @@ struct ConformanceTests {
         print("""
         corpus: \(total) cases
           \(withBlocks) pin the block model and are asserted here
-          \(total - withBlocks) pin warnings/tree/html only and are not
+          \(Corpus.casesWithLayout.count) pin layout (top-level kinds, tree, depth) and are asserted here
+          \(total - withBlocks) pin no block model (warnings, layout or html only)
           kinds present: \(kinds.joined(separator: " "))
         """)
         #expect(withBlocks > 0)
@@ -171,6 +172,34 @@ struct ConformanceTests {
                 }
             }
         }
+    }
+
+    /// SPEC 4.14: what holds what, read the way the reference runner reads it.
+    /// `topLevelKinds` and `tree` are positional over the top level; `maxDepth`
+    /// is a ceiling, counting only blocks that hold children.
+    ///
+    /// Unasserted until 2026-12-03. Meanwhile a flattened container's `@end`
+    /// closed its real parent here, a line after a nested `@end` became the
+    /// parent's label, and the corpus case written to catch the first stayed
+    /// green.
+    @Test("containers hold what the corpus says they hold", arguments: Corpus.casesWithLayout)
+    func matchesLayout(_ testCase: Corpus.Case) {
+        let blocks = AnvilParser.parse(testCase.source).blocks
+        if let kinds = testCase.expect.topLevelKinds {
+            #expect(blocks.map(\.kind) == kinds, "\(testCase.id) (SPEC \(testCase.spec)): top-level kinds")
+        }
+        for (index, want) in (testCase.expect.tree ?? []).enumerated() {
+            let got = index < blocks.count ? blocks[index] : nil
+            #expect(got?.kind == want.kind, "\(testCase.id): tree \(index) kind")
+            #expect(got?.children.map(\.id) == want.children, "\(testCase.id): tree \(index) children")
+        }
+        if let ceiling = testCase.expect.maxDepth {
+            #expect(Self.depth(blocks) <= ceiling, "\(testCase.id): nests deeper than \(ceiling)")
+        }
+    }
+
+    static func depth(_ blocks: [AnvilDocument.Parsed]) -> Int {
+        blocks.filter { !$0.children.isEmpty }.map { 1 + depth($0.children) }.max() ?? 0
     }
 
     /// `warningsContain` names a substring the spec requires to be reported.

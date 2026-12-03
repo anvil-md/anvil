@@ -731,6 +731,33 @@
       "expect": { "blocks": [{ "kind": "grid", "prompt": "Payments" }], "warnings": [] }
     },
     {
+      "id": "layout-line-after-a-nested-end-is-a-note",
+      "spec": "4.14",
+      "title": "only the line straight under a container's header is its label; after a nested @end a line opens a note inside the parent",
+      "source": "@stack\n@grid\n@card id=a\n? A\n@end\n? After\n- x | X\n@end",
+      "expect": {
+        "topLevelKinds": ["stack"],
+        "blocks": [{ "kind": "stack", "prompt": "" }],
+        "tree": [{ "kind": "stack", "children": ["", "a221f280b"] }],
+        "warnings": []
+      }
+    },
+    {
+      "id": "line-with-no-block-open-is-a-note",
+      "spec": "11",
+      "title": "a line with no block open is an implicit @note, before the first header and after a closed layout alike",
+      "source": "hello\n@grid\n@card id=a\n? A\n@end\n? After",
+      "expect": {
+        "topLevelKinds": ["note", "grid", "note"],
+        "blocks": [
+          { "kind": "note", "derivedId": true, "prompt": "hello" },
+          { "kind": "grid", "prompt": "" },
+          { "kind": "note", "derivedId": true, "prompt": "After" }
+        ],
+        "warnings": []
+      }
+    },
+    {
       "id": "layout-stray-end",
       "spec": "4.14",
       "title": "an @end with nothing open is visible, not silent",
