@@ -17,11 +17,11 @@ Run it:
 swift test
 ```
 
-| What the corpus checks | State |
+| What the corpus checks (129 cases, 2026-12-03) | State |
 |---|---|
-| **Totality** -- no throw on every prefix of every source | **77 / 77** |
-| **Block model** -- kinds, ids, derived ids, prompts, options, chart data, flow edges, domain | **38 / 38** |
-| **Warnings** -- `warningsContain` | **17 / 17** |
+| **Totality** -- no throw on every prefix of every source | **129 / 129** |
+| **Block model** -- kinds, ids, derived ids, prompts, options, defaults, fields and their checks, chart data and deltas, flow edges, domain, a11y, live rows | **89 / 89** |
+| **Warnings** -- `warningsContain` | **41 / 41** |
 
 `AnvilParser.parse` has no throwing path at all, so totality is enforced by the
 type system rather than by discipline. That is the rule CLAUDE.md cares about
@@ -29,7 +29,10 @@ most and it is met by construction.
 
 ## Stamps
 
-The answer half of SPEC 6 and 7, which the TypeScript packages do not have yet.
+The answer half of SPEC 6 and 7. The TypeScript parser writes the same stamps
+(`stampAnswer` and `stampXml` in `@anvil-md/parser`, since 0.5.0) against the
+same SPEC 6.2 literals. Reading stamps back out of a turn and keeping the first
+one per block (`AnvilStamp.read`, `AnvilTranscript`) is this package's alone.
 
 ```swift
 let stamp = AnvilAnswer.choice(option).stamp(for: block, at: .now, by: "Ana")
@@ -50,16 +53,18 @@ is the `block=` another client's stamp will carry.
 The corpus's `html*` keys name substrings the reference renderer must emit.
 They are a renderer's contract, not a parser's, and this package draws nothing.
 
-Some `blocks` keys are decoded and NOT asserted yet: `taskStates`, `taskRefs`,
+Some `blocks` keys are NOT asserted yet: `taskStates`, `taskRefs`,
 `taskLabels`, `taskMeta`, `taskDetails`, `taskRollups`, `progress`, `meta`,
-`nodeIds`, `nodeStates`, `ranks`, `backEdges` and `domain.zeroPct`. The
-38 / 38 above is 38 of the cases that pin a block model, judged on the keys
-listed in its row -- not every key those cases pin. `derivedId` was in this
-list until 2026-09-23, and the ids were wrong the whole time it was.
+`nodeIds`, `nodeStates`, `ranks` and `backEdges`. The 89 / 89 above is 89 of
+the cases that pin a block model, judged on the keys listed in its row -- not
+every key those cases pin. `derivedId` was in this list until 2026-09-23, and
+the ids were wrong the whole time it was.
 
-`tree`, `topLevelKinds` and `maxDepth` are parsed -- containers nest and the
-depth cap is enforced -- but are not yet asserted here, because no case pins
-them without also pinning html.
+`tree`, `topLevelKinds` and `maxDepth` are not asserted either, though four
+cases pin them and none of the four needs a renderer. Containers nest and the
+depth cap is enforced; nothing here checks that against the corpus. Nor is the
+exact `warnings` list that 39 cases pin, so a case that expects no warnings
+passes here whatever this parser says.
 
 ## Why `Package.swift` is at the repository root
 

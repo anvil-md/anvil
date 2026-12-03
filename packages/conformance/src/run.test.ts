@@ -230,8 +230,8 @@ describe('conformance corpus', () => {
 
   test('the corpus covers every section that defines a block', () => {
     const covered = coveredSections()
-    // Not "every section" -- §6 and §7 are stamping, which the reference
-    // implementation does not ship. These are the ones it can be held to.
+    // Not "every section" -- §6 and §7 are stamping, which the corpus has no
+    // keys for yet; the stamp is held to SPEC 6.2's literals in stamp.test.ts.
     for (const s of ['4.1', '4.1.2', '4.1.3', '4.3', '4.3.1', '9.13', '4.5', '4.8', '4.12.1', '4.13', '4.14', '4.15.1', '4.16.2', '4.17.3', '8.3', '11']) {
       expect(covered, `no case pins §${s}`).toContain(s)
     }

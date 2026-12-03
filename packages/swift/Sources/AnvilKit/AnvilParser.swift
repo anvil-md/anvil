@@ -136,12 +136,9 @@ public struct AnvilDocument: Sendable {
 /// model streaming tokens cannot paint itself into a corner, and the same
 /// property makes the parser almost trivial.
 ///
-/// **This is a SUBSET.** It covers the block kinds there are views for today:
-/// `@choice`, `@input`, `@scale`, `@note`, `@code`. The oracle is the 77-case
-/// conformance corpus in `~/projects/anvil-md/packages/conformance/corpus.json`,
-/// and this parser has NOT been run against it -- that is decision D2's track.
-/// Until it has, treat this as a renderer's front end, not as a conformant
-/// implementation.
+/// The oracle is the conformance corpus, `packages/conformance/corpus.json`,
+/// which `ConformanceTests` runs in full. What that run does and does not
+/// assert is in this package's README, under "Status against the corpus".
 ///
 /// SPEC section 3.1 also decides the failure mode for us: "A line beginning
 /// with none of the above is treated as prose and appended to the current
