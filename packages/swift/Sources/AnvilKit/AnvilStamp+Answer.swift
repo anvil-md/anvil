@@ -22,6 +22,7 @@ public extension AnvilAnswer {
         for block: AnvilDocument.Parsed, shown: [AnvilOption], at: Date?, by: String?, body: String?
     ) throws(AnvilRefusal) -> AnvilStamp {
         if block.isPartial { throw .streaming }
+        if case let .choices(picked) = self, Set(picked.map(\.id)).count != picked.count { throw .pickedTwice }
         let (attributes, children, courtesy) = payload(for: block, shown: shown)
         var tail: [AnvilStamp.Attribute] = []
         if let at { tail.append(.init("at", at.ISO8601Format())) }
@@ -54,11 +55,10 @@ public extension AnvilAnswer {
             // Row order, whatever the click order, as the reference writes it
             // (`stampAnswer`): the same answer is the same stamp, byte for byte,
             // from the phone or from a bridge on a server. A pick the shown rows
-            // do not hold keeps its place after them.
-            // One pick per value, the first winning: the answer is untrusted
-            // (SPEC 8.1), and a value picked twice is one pick.
+            // do not hold keeps its place after them. A value picked twice
+            // was refused before this (SPEC 8.1).
             let rank = Dictionary(shown.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
-            let options = AnvilFirstOfEach.kept(picked, by: \.id).enumerated()
+            let options = picked.enumerated()
                 .sorted { (rank[$0.element.id] ?? Int.max, $0.offset) < (rank[$1.element.id] ?? Int.max, $1.offset) }
                 .map(\.element)
             var attributes: [AnvilStamp.Attribute] = [

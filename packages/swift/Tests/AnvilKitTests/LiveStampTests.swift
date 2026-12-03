@@ -61,7 +61,7 @@ struct LiveStampTests {
     /// Offered rows come from the host and are untrusted (SPEC 8.1). Two rows
     /// answering to `a` stamped `values="a,a" labels="A,A again"` and wrote two
     /// `<offered value="a">`: a record that cannot say which row was shown.
-    @Test("SPEC 8.1: offered rows and picks are held to one row per value, the first winning")
+    @Test("SPEC 8.1: offered rows are held to one row per value, the first winning")
     func offeredRowsKeepOnePerValue() throws {
         let block = try #require(AnvilParser.parse("""
         @choice id=c select=many default=a query="x.y"
@@ -69,12 +69,29 @@ struct LiveStampTests {
         - b | B
         """).blocks.first)
         let rows = [AnvilOption(id: "a", title: "A"), AnvilOption(id: "a", title: "A again"), AnvilOption(id: "b", title: "B")]
-        let stamp = try AnvilAnswer.choices([rows[0], rows[1]]).stamp(for: block, offered: AnvilLiveOffer(fn: "x.y", rows: rows))
+        let stamp = try AnvilAnswer.choices([rows[0]]).stamp(for: block, offered: AnvilLiveOffer(fn: "x.y", rows: rows))
         #expect(stamp.attribute("values") == "a")
         #expect(stamp.attribute("labels") == "A")
         #expect(stamp.attribute("default") == "accepted")
         #expect(stamp.xml.components(separatedBy: "<offered value=\"a\"").count - 1 == 1)
         #expect(!stamp.xml.contains("A again"))
+    }
+
+    /// A pick is untrusted input (SPEC 8.1), and the reference refuses the
+    /// same row picked twice: no human gave that answer. AnvilKit kept one
+    /// and stamped it.
+    @Test("SPEC 8.1: the same row picked twice is refused, written rows or offered")
+    func samePickTwiceIsRefused() throws {
+        let block = try #require(AnvilParser.parse("@choice id=c select=many query=\"x.y\"\n- a | A\n- b | B").blocks.first)
+        let written = #expect(throws: AnvilRefusal.self) {
+            try AnvilAnswer.choices([block.options[0], block.options[0]]).stamp(for: block)
+        }
+        #expect(written?.description == "the same row was picked twice")
+        let rows = [AnvilOption(id: "a", title: "A"), AnvilOption(id: "a", title: "A again")]
+        let offered = #expect(throws: AnvilRefusal.self) {
+            try AnvilAnswer.choices(rows).stamp(for: block, offered: AnvilLiveOffer(fn: "x.y", rows: rows))
+        }
+        #expect(offered?.description == "the same row was picked twice")
     }
 
     /// The stamp writes `query=` as the rows' source: only the function the

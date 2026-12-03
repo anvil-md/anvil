@@ -32,8 +32,8 @@ struct AnvilFirstOfEach {
     }
 
     /// `items` with every repeat dropped, in their original order, where there
-    /// is no one to warn: a host's offered rows and a client's picks, which
-    /// are untrusted input (SPEC 8.1) held to the parser's rule.
+    /// is no one to warn: a host's offered rows, untrusted input (SPEC 8.1)
+    /// held to the parser's rule. A pick repeated is refused, not dropped.
     static func kept<T>(_ items: [T], by key: (T) -> String) -> [T] {
         var seen: Set<String> = []
         return items.filter { seen.insert(key($0)).inserted }

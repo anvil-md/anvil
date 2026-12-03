@@ -8,11 +8,15 @@ public enum AnvilRefusal: Error, Sendable, Hashable, CustomStringConvertible {
     /// does not call. The stamp writes `query=` as the rows' source, so only
     /// the function the agent asked for can have offered them.
     case notQueried(function: String)
+    /// SPEC 8.1: a pick is untrusted input, and one row picked twice is an
+    /// answer no human could give.
+    case pickedTwice
 
     public var description: String {
         switch self {
         case .streaming: "the fence is still streaming; nothing can be answered yet"
         case let .notQueried(function): "\"\(function)\" is not this block's query="
+        case .pickedTwice: "the same row was picked twice"
         }
     }
 }
