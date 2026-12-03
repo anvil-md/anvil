@@ -250,13 +250,19 @@ describe('SPEC.md examples', () => {
     // A block the reference does not implement yet degrades to a warned note,
     // and what that note then says about its body (`- rows are not drawn on
     // @note` under @order's rows) is the same documented gap, not a new one.
+    // Those two sentences only: ignoring every warning on a degraded block
+    // hid anything else wrong with it.
+    const gap = (message: string) => UNIMPLEMENTED.some(k => message === `unknown block "@${k}"`)
     const real = report.fences.flatMap(f => {
-      const degraded = new Set(
-        f.result.diagnostics
-          .filter(d => d.rule === 'parse-warning' && UNIMPLEMENTED.some(k => d.message === `unknown block "@${k}"`))
-          .map(d => d.block),
+      const degraded = new Set(f.result.diagnostics.filter(d => d.rule === 'parse-warning' && gap(d.message)).map(d => d.block))
+      return f.result.diagnostics.filter(
+        d =>
+          !(
+            d.rule === 'parse-warning' &&
+            degraded.has(d.block) &&
+            (gap(d.message) || d.message === '- rows are not drawn on @note')
+          ),
       )
-      return f.result.diagnostics.filter(d => !(d.rule === 'parse-warning' && degraded.has(d.block)))
     })
     expect(real.map(d => `${d.rule}: ${d.message}`)).toEqual([])
   })
