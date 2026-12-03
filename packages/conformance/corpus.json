@@ -916,10 +916,10 @@
       "id": "scale-dial-default-not-a-whole-number",
       "spec": "11",
       "title": "a dial default that is not a whole number is the middle notch, said; no default is the middle notch, silently",
-      "source": "@scale id=s steps=5\n% a | Lo | Hi | 3.5\n% b | Lo | Hi",
+      "source": "@scale id=s steps=5\n% a | Lo | Hi | 4.5\n% b | Lo | Hi",
       "expect": {
         "blocks": [{ "kind": "scale", "steps": 5, "dialValues": [3, 3] }],
-        "warningsContain": ["dial \"a\" default \"3.5\" is not a whole number, using 3"]
+        "warningsContain": ["dial \"a\" default \"4.5\" is not a whole number, using 3"]
       }
     },
     {

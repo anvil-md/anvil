@@ -158,13 +158,15 @@ describe('parseAnvil', () => {
   })
 
   test('a dial default out of range clamps and names the dial and both numbers (§11)', () => {
-    const src = '@scale id=t steps=5\n% a | Lo | Hi | 99\n% b | Lo | Hi | -4\n% c | Lo | Hi | 3.5\n% d | Lo | Hi\n% e | Lo | Hi | 4'
+    // 4.5, not 3.5: parseInt reads 3.5 as 3, the middle notch anyway, so the
+    // case passed on the parser that read a number nobody wrote.
+    const src = '@scale id=t steps=5\n% a | Lo | Hi | 99\n% b | Lo | Hi | -4\n% c | Lo | Hi | 4.5\n% d | Lo | Hi\n% e | Lo | Hi | 4'
     const [b] = parseAnvil(src).blocks
     expect(b?.dials.map(d => d.value)).toEqual([5, 1, 3, 3, 4])
     expect(b?.warnings.filter(w => w.startsWith('dial'))).toEqual([
       'dial "a" default 99 is out of range 1..5, using 5',
       'dial "b" default -4 is out of range 1..5, using 1',
-      'dial "c" default "3.5" is not a whole number, using 3',
+      'dial "c" default "4.5" is not a whole number, using 3',
     ])
   })
 

@@ -43,12 +43,14 @@ struct ParserRowTests {
             #expect(block.attributes["steps"] == steps, "\(header)")
             #expect(document.warnings.map(\.message).filter { $0.hasPrefix("steps") } == said, "\(header)")
         }
-        let document = AnvilParser.parse("@scale id=t steps=5\n% a | Lo | Hi | 99\n% b | Lo | Hi | -4\n% c | Lo | Hi | 3.5\n% d | Lo | Hi\n% e | Lo | Hi | 4")
+        // 4.5, not 3.5: a lenient read of 3.5 is 3, the middle notch anyway,
+        // so the case could not tell the two parsers apart.
+        let document = AnvilParser.parse("@scale id=t steps=5\n% a | Lo | Hi | 99\n% b | Lo | Hi | -4\n% c | Lo | Hi | 4.5\n% d | Lo | Hi\n% e | Lo | Hi | 4")
         #expect(try #require(document.blocks.first).scales.map(\.value) == [5, 1, 3, 3, 4])
         #expect(document.warnings.map(\.message).filter { $0.hasPrefix("dial") } == [
             "dial \"a\" default 99 is out of range 1..5, using 5",
             "dial \"b\" default -4 is out of range 1..5, using 1",
-            "dial \"c\" default \"3.5\" is not a whole number, using 3",
+            "dial \"c\" default \"4.5\" is not a whole number, using 3",
         ])
     }
 
