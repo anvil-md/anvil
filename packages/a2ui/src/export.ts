@@ -147,7 +147,10 @@ class Build {
   /** @choice and @gallery. Returns [controls, tail]. */
   private pick(b: AnvilBlock, s: string, head: string[]): [string[], string[]] {
     const source = liveSource(b)
-    const offer = source ? this.opts.offered?.[b.id] : undefined
+    // An OWN key only: the id is the agent's, and `offered.constructor` is
+    // Object itself, which skipped the warning below and threw in the stamp.
+    const offers = this.opts.offered
+    const offer = source && offers && Object.hasOwn(offers, b.id) ? offers[b.id] : undefined
     if (source && !offer) this.warn(b, `query=${source.fn} was not resolved; the written rows are offered`)
     const rows = offer?.rows ?? b.options
     const mark = recommended(b)

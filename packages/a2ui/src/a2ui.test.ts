@@ -162,6 +162,19 @@ describe('a field or a dial named __proto__ is one like any other', () => {
     expect(Object.entries(scale.r.get('/b0/dials') as object)).toEqual([['__proto__', 2]])
   })
 
+  test('the fake renderer writes and reads it as its own key, never Object.prototype', () => {
+    // A JSON pointer segment is the agent's field name: assigned, `__proto__`
+    // hit the setter and the typed value vanished; read, `constructor` handed
+    // back Object itself as the value of a field nobody typed in.
+    const { bridge, r } = open('@input id=p\n? Q\n_ __proto__ | text | Odd\n_ constructor | text | Also odd')
+    expect(r.get('/b0/fields/constructor')).toBe('')
+    expect(r.get('/b0/fields/toString')).toBeUndefined()
+    r.set('/b0/fields/__proto__', 'typed')
+    expect(r.get('/b0/fields/__proto__')).toBe('typed')
+    const reply = bridge.receive(r.press('b0_submit', AT))
+    expect(reply.ok && reply.stamp).toContain('<field name="__proto__">typed</field>')
+  })
+
   test('the bridge stamps the value a renderer sent for it', () => {
     // JSON.parse is what a renderer's message arrives through, and it keeps
     // an own __proto__ key.
@@ -202,6 +215,18 @@ describe('live rows (§4.1.2)', () => {
     const action = r.press('b0_r0', AT)
     action.action.context.value = 'morning'
     expect(bridge.receive(action).ok).toBe(false)
+  })
+
+  test('a block id that names an Object.prototype member is never an offer', () => {
+    // `offered?.[b.id]` read Object.prototype.constructor for id=constructor:
+    // no "not resolved" warning, then a TypeError on `rows.map` inside the
+    // stamp when the human pressed a row.
+    for (const id of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      const { bridge, r } = open(`@choice id=${id} query="x.y"\n? Q\n- a | A\n- b | B`, { offered: {} })
+      expect(bridge.warnings.join(' '), id).toContain('query=x.y was not resolved')
+      const reply = bridge.receive(r.press('b0_r0', AT))
+      expect(reply.ok && reply.stamp, id).toContain('value="a"')
+    }
   })
 
   test('an unresolved query offers the written rows and says so', () => {

@@ -46,15 +46,16 @@ export class FakeRenderer {
     const keys = segments(path)
     let at: Record<string, unknown> = this.data
     for (const k of keys.slice(0, -1)) {
-      if (typeof at[k] !== 'object' || at[k] === null) at[k] = {}
-      at = at[k] as Record<string, unknown>
+      const next = own(at, k)
+      if (typeof next !== 'object' || next === null) define(at, k, {})
+      at = own(at, k) as Record<string, unknown>
     }
-    at[keys[keys.length - 1] ?? ''] = value
+    define(at, keys[keys.length - 1] ?? '', value)
   }
 
   get(path: string): unknown {
     let at: unknown = this.data
-    for (const k of segments(path)) at = at && typeof at === 'object' ? (at as Record<string, unknown>)[k] : undefined
+    for (const k of segments(path)) at = at && typeof at === 'object' ? own(at as Record<string, unknown>, k) : undefined
     return at
   }
 
@@ -69,6 +70,17 @@ export class FakeRenderer {
     }
     return { version: '1.0', action: { name: event.name ?? STAMP_EVENT, surfaceId: this.surfaceId, sourceComponentId: id, timestamp, context } }
   }
+}
+
+// A pointer segment is the agent's field or dial name, so the data model is
+// read and written by OWN key: `__proto__` assigned hits the setter and the
+// value vanishes, and `constructor` read is Object itself.
+function own(at: Record<string, unknown>, key: string): unknown {
+  return Object.hasOwn(at, key) ? at[key] : undefined
+}
+
+function define(at: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(at, key, { value, enumerable: true, writable: true, configurable: true })
 }
 
 function segments(path: string): string[] {
