@@ -33,7 +33,9 @@ import {
   chartClip,
   chartNumber,
   chartRender,
+  DIAL_KINDS,
   defaultProblems,
+  FIELD_KINDS,
   isContainer,
   MAX_FLOW_EDGES,
   MAX_FLOW_NODES,
@@ -56,10 +58,6 @@ const WRAPPED_HEADER = /^[A-Za-z_][\w-]*=/
 
 /** The kinds whose `-` rows are tasks rather than options. */
 const TASK_KINDS = new Set<AnvilKind>(['card', 'board'])
-
-/** The kind that draws a `_` field row, and the kind that draws a `%` dial row (§3.1). */
-const FIELD_KINDS = new Set<AnvilKind>(['input'])
-const DIAL_KINDS = new Set<AnvilKind>(['scale'])
 
 /** The kinds that draw a `+` row. Everywhere else it would be parsed and dropped. */
 const META_KINDS = new Set<AnvilKind>(['card', 'board', 'message', 'chart', 'flow'])
@@ -122,6 +120,8 @@ function join(prev: string, next: string, sep: string): string {
 interface Cursor {
   block: AnvilBlock
   steps: number
+  /** The dial names so far, so a repeat's default is not said (parseDial). */
+  dials: Set<string>
   /** Containers are placed in the tree the moment they open, so close() must
    *  not place them a second time. */
   attached: boolean
@@ -211,7 +211,7 @@ const LINES: Record<string, (rest: string, cur: Cursor) => void> = {
   '-': (rest, { block }) => dashRow(rest, block),
   '+': (rest, { block }) => parseMeta(rest, block),
   _: (rest, { block }) => parseField(rest, block),
-  '%': (rest, cur) => parseDial(rest, cur.block, cur.steps),
+  '%': (rest, cur) => parseDial(rest, cur.block, cur.steps, cur.dials),
 }
 
 /**
@@ -250,7 +250,7 @@ function openBlock(line: string): Cursor {
   const block = known ? blank(rawKind as AnvilKind) : unknownBlock(line, `unknown block "@${rawKind || '?'}"`)
   if (known) block.attrs = parseAttrs(m?.[2] ?? '')
   // steps= is a @scale's (§4.8): read, clamped and warned about there only.
-  return { block, steps: block.kind === 'scale' ? readSteps(block) : DEFAULT_STEPS, attached: false }
+  return { block, steps: block.kind === 'scale' ? readSteps(block) : DEFAULT_STEPS, dials: new Set(), attached: false }
 }
 
 /**
@@ -468,7 +468,7 @@ export function parseAnvil(source: string, opts: { partial?: boolean } = {}): An
     }
 
     // Content before any @ header is an implicit note.
-    if (!cur) cur = { block: blank('note'), steps: DEFAULT_STEPS, attached: false }
+    if (!cur) cur = { block: blank('note'), steps: DEFAULT_STEPS, dials: new Set(), attached: false }
     body.push(line)
 
     // The first code point, not charAt(0): an emoji is two UTF-16 units, and

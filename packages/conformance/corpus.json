@@ -2180,6 +2180,19 @@
         "blocks": [{ "kind": "scale", "steps": 5, "dialValues": [3] }],
         "warnings": ["steps=\"true\" is not a whole number, using 5"]
       }
+    },
+    {
+      "id": "dropped-dial-default-is-not-said",
+      "spec": "11",
+      "title": "a repeated dial is dropped, so its default is never drawn and never warned about; the repeat is",
+      "source": "@scale id=s steps=5\n% d | Lo | Hi\n% d | Lo | Hi | 9\n% e | Lo | Hi | 9",
+      "expect": {
+        "blocks": [{ "kind": "scale", "dialNames": ["d", "e"], "dialValues": [3, 5] }],
+        "warnings": [
+          "dial \"e\" default 9 is out of range 1..5, using 5",
+          "more than one dial is named \"d\"; only the first is drawn"
+        ]
+      }
     }
   ]
 }

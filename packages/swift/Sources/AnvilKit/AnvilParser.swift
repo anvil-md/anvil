@@ -760,6 +760,19 @@ public enum AnvilParser {
             // `Less` / `More` rather than a row dropped without a word.
             guard let name = cells.cell(0) else { return [AnvilWarning("scale row with no name", line: line)] }
 
+            // A stamp names a dial by its name: a second `x` was drawn and
+            // stamped too, with the first one's setting lost. Only where dials
+            // are drawn, as for fields. The repeat is dropped before its
+            // default is read: a default nobody sees is not warned about.
+            if resolvedKind?.drawsDialRows == true {
+                if let repeated = dialNames.repeated(name) {
+                    dialRepeats += repeated.map { AnvilWarning($0, line: line) }
+                    return []
+                }
+            } else if undrawnDial == nil {
+                undrawnDial = line
+            }
+
             // SPEC 4.8, 11: the knob stays on its track. No default is the
             // middle notch. A default outside 1...steps is clamped to the
             // nearer end, and one that is not a whole number is the middle
@@ -781,17 +794,6 @@ public enum AnvilParser {
                         "dial \"\(name)\" default \"\(raw)\" is not a whole number, using \(value)", line: line
                     ))
                 }
-            }
-            // A stamp names a dial by its name: a second `x` was drawn and
-            // stamped too, with the first one's setting lost. Only where dials
-            // are drawn, as for fields.
-            if resolvedKind?.drawsDialRows == true {
-                if let repeated = dialNames.repeated(name) {
-                    dialRepeats += repeated.map { AnvilWarning($0, line: line) }
-                    return warnings
-                }
-            } else if undrawnDial == nil {
-                undrawnDial = line
             }
 
             scales.append(

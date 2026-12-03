@@ -7,7 +7,7 @@
  */
 import { FIELD_CHECK_KEYS, settleChecks } from './checks'
 import type { AnvilBlock, AnvilDatum, AnvilField, AnvilOption, FieldType, FlowShape, TaskState } from './types'
-import { chartBetter, chartNumber, FIELD_TYPES, FLOW_SHAPES, wholeNumber } from './types'
+import { chartBetter, chartNumber, DIAL_KINDS, FIELD_TYPES, FLOW_SHAPES, wholeNumber } from './types'
 
 const FIELD_TYPE_SET = new Set<string>(FIELD_TYPES)
 
@@ -450,8 +450,12 @@ export function parseMeta(rest: string, block: AnvilBlock): void {
  * A default outside 1..steps would put the knob off its track: it is clamped
  * to the nearer end, and one that is not a whole number is the middle notch,
  * both said (§11).
+ *
+ * `seen` is the block's dial names so far. A repeat where dials are drawn is dropped
+ * when the block finishes (§11), so its default is never drawn, and saying it
+ * is out of range would be a warning about a knob nobody sees.
  */
-export function parseDial(rest: string, block: AnvilBlock, steps: number): void {
+export function parseDial(rest: string, block: AnvilBlock, steps: number, seen: Set<string>): void {
   const [name = '', left = '', right = '', def = ''] = cells(rest)
   if (!name) {
     block.warnings.push('scale row with no name')
@@ -460,7 +464,9 @@ export function parseDial(rest: string, block: AnvilBlock, steps: number): void 
   const middle = Math.ceil(steps / 2)
   const n = def ? wholeNumber(def) : middle
   const value = n === null ? middle : Math.min(steps, Math.max(1, n))
-  if (n === null) block.warnings.push(`dial "${name}" default "${def}" is not a whole number, using ${value}`)
-  else if (n !== value) block.warnings.push(`dial "${name}" default ${def} is out of range 1..${steps}, using ${value}`)
+  const dropped = DIAL_KINDS.has(block.kind) && seen.has(name)
+  seen.add(name)
+  if (!dropped && n === null) block.warnings.push(`dial "${name}" default "${def}" is not a whole number, using ${value}`)
+  else if (!dropped && n !== value) block.warnings.push(`dial "${name}" default ${def} is out of range 1..${steps}, using ${value}`)
   block.dials.push({ name, left: left || 'Less', right: right || 'More', value })
 }

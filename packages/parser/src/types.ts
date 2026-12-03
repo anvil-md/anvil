@@ -428,8 +428,12 @@ export function attrNumber(block: AnvilBlock, key: string, fallback: number): nu
  */
 export const PICK_KINDS: ReadonlySet<AnvilKind> = new Set<AnvilKind>(['choice', 'gallery'])
 
+/** The kind that draws a `_` field row, and the kind that draws a `%` dial row (§3.1). */
+export const FIELD_KINDS: ReadonlySet<AnvilKind> = new Set<AnvilKind>(['input'])
+export const DIAL_KINDS: ReadonlySet<AnvilKind> = new Set<AnvilKind>(['scale'])
+
 /** The kinds a stamp can be written for (§6.2): picked rows, fields and dials. */
-export const STAMP_KINDS: ReadonlySet<AnvilKind> = new Set<AnvilKind>([...PICK_KINDS, 'input', 'scale'])
+export const STAMP_KINDS: ReadonlySet<AnvilKind> = new Set<AnvilKind>([...PICK_KINDS, ...FIELD_KINDS, ...DIAL_KINDS])
 
 export function galleryRender(block: AnvilBlock): GalleryRender {
   const v = attrString(block, 'render', 'image')

@@ -16,7 +16,7 @@ import { checkField } from './checks'
 import { firstOfEach } from './first'
 import { liveSource } from './live'
 import type { AnvilBlock, AnvilOption } from './types'
-import { attrNumber, defaulted, isMulti, PICK_KINDS } from './types'
+import { attrNumber, DIAL_KINDS, defaulted, FIELD_KINDS, isMulti, PICK_KINDS } from './types'
 
 export type StampAttr = readonly [key: string, value: string]
 
@@ -206,7 +206,7 @@ function offeredChild(row: AnvilOption): StampChild {
 }
 
 function input(block: AnvilBlock, fields: Record<string, string>): Made {
-  if (block.kind !== 'input') return refuse('wrongKind', `@${block.kind} has no fields`)
+  if (!FIELD_KINDS.has(block.kind)) return refuse('wrongKind', `@${block.kind} has no fields`)
   const names = new Set(block.fields.map(f => f.name))
   const stray = Object.keys(fields).find(name => !names.has(name))
   if (stray !== undefined) return refuse('notAField', `"${stray}" is not a field of this block`)
@@ -232,7 +232,7 @@ function input(block: AnvilBlock, fields: Record<string, string>): Made {
 }
 
 function scale(block: AnvilBlock, values: Record<string, number>): Made {
-  if (block.kind !== 'scale') return refuse('wrongKind', `@${block.kind} has no dials`)
+  if (!DIAL_KINDS.has(block.kind)) return refuse('wrongKind', `@${block.kind} has no dials`)
   const names = new Set(block.dials.map(d => d.name))
   const stray = Object.keys(values).find(name => !names.has(name))
   if (stray !== undefined) return refuse('notADial', `"${stray}" is not a dial of this block`)
