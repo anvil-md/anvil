@@ -110,10 +110,19 @@ public extension AnvilAnswer {
             return ([.init("steps", "\(steps)")], children, "I set \(Self.list(said)).")
 
         case let .connect(state, granted, account):
+            // SPEC 6.5 order: the shape, then the kind, then the answer's own
+            // checks. A state is one of three (SPEC 4.18.3); `sent` stamped.
+            guard ["connected", "partial", "declined"].contains(where: { $0.isExactly(state) }) else {
+                throw .badShape(reason: "\"\(state)\" is not a connect state: connected, partial or declined")
+            }
+            guard block.kind == AnvilKind.connect.rawValue else { throw .wrongKind(kind: block.kind, lacks: "scopes to grant") }
             let provider = block.attributes["provider"]?.text ?? "unknown"
             let asked = block.options
-            let kept = asked.filter { granted.contains($0.id) }
-            let refused = state == "partial" ? asked.filter { !granted.contains($0.id) } : []
+            let scopes = Set(asked.map { AnvilKey($0.id) })
+            if let unknown = granted.first(where: { !scopes.contains(AnvilKey($0)) }) { throw .notOffered(value: unknown) }
+            let given = Set(granted.map { AnvilKey($0) })
+            let kept = asked.filter { given.contains(AnvilKey($0.id)) }
+            let refused = state == "partial" ? asked.filter { !given.contains(AnvilKey($0.id)) } : []
             var attributes: [AnvilStamp.Attribute] = [.init("state", state), .init("provider", provider)]
             if !kept.isEmpty {
                 attributes.append(.init("values", kept.map(\.id).joined(separator: ",")))

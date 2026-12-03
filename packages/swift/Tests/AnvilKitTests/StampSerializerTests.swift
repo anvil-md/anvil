@@ -150,6 +150,24 @@ struct StampSerializerTests {
         """)
     }
 
+    /// SPEC 6.5: `.connect` stamped a `@choice` as `kind="choice" state=…`, and
+    /// any state at all, `state="sent"` included.
+    @Test("@connect is refused off a @connect, and for a state that is none of its three")
+    func connectRefusals() throws {
+        let choice = try Self.block("@choice id=c\n- a | A")
+        let gdrive = try Self.block(Self.gdrive)
+        let code = { (answer: AnvilAnswer, block: AnvilDocument.Parsed) -> String in
+            do throws(AnvilRefusal) { return try answer.stamp(for: block).xml } catch { return error.code }
+        }
+        #expect(code(.connect(state: "connected", granted: ["a"], account: nil), choice) == "wrongKind")
+        #expect(code(.connect(state: "sent", granted: [], account: nil), gdrive) == "badShape")
+        #expect(code(.connect(state: "Connected", granted: [], account: nil), gdrive) == "badShape")
+        // badShape before wrongKind, as SPEC 6.5 orders them.
+        #expect(code(.connect(state: "sent", granted: [], account: nil), choice) == "badShape")
+        // A granted scope the block never asked for is not a grant of it.
+        #expect(code(.connect(state: "connected", granted: ["drive.admin"], account: nil), gdrive) == "notOffered")
+    }
+
     @Test("one escaping policy: attributes, field text and body")
     func escapesEverything() throws {
         let block = try Self.block("""
