@@ -35,10 +35,33 @@ export interface LiveSource {
 export const LIVE_KINDS = new Set(['choice', 'gallery'])
 
 const FN_NAME = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/
-const ARG = /([A-Za-z_][\w-]*)=(?:"([^"]*)"|'([^']*)'|(\S+))/g
+
+/**
+ * `key=value`, with the `=value` OPTIONAL in the pattern even though an
+ * argument needs one. Required, a word with no `=` failed only after reading
+ * to its end, and the scan then retried from its next character: a 40 KB word
+ * was 1.8 s. Optional, the bare word is one match and the scan moves past it;
+ * `scanArgs` then counts it as stray text, which is what it always was.
+ */
+const ARG = /([A-Za-z_][\w-]*)(?:=(?:"([^"]*)"|'([^']*)'|(\S+)))?/g
 
 /** No live block takes more arguments than a sentence can explain. */
 export const MAX_LIVE_ARGS = 12
+
+/** The arguments in written order, and whatever text is not one. */
+function scanArgs(words: string): { args: [key: string, value: string][]; stray: string } {
+  const args: [string, string][] = []
+  let stray = ''
+  let at = 0
+  for (const m of words.matchAll(ARG)) {
+    const value = m[2] ?? m[3] ?? m[4]
+    if (value === undefined) continue
+    stray += words.slice(at, m.index)
+    at = m.index + m[0].length
+    args.push([m[1] ?? '', value])
+  }
+  return { args, stray: (stray + words.slice(at)).trim() }
+}
 
 /** The source a block names, or null. Never throws, whatever `query=` says. */
 export function liveSource(block: AnvilBlock): LiveSource | null {
@@ -48,12 +71,11 @@ export function liveSource(block: AnvilBlock): LiveSource | null {
   if (!FN_NAME.test(head)) return null
   const args: Record<string, string> = {}
   let n = 0
-  for (const m of rest.join(' ').matchAll(ARG)) {
-    const key = m[1]
+  for (const [key, value] of scanArgs(rest.join(' ')).args) {
     if (!key || n >= MAX_LIVE_ARGS || Object.hasOwn(args, key)) continue
     // defineProperty, not assignment: `__proto__=x` must land as an own
     // property called __proto__, never reach the prototype setter.
-    Object.defineProperty(args, key, { value: m[2] ?? m[3] ?? m[4] ?? '', enumerable: true, writable: true, configurable: true })
+    Object.defineProperty(args, key, { value, enumerable: true, writable: true, configurable: true })
     n++
   }
   return { fn: head, args }
@@ -72,13 +94,17 @@ export function liveProblems(block: AnvilBlock): string[] {
     return [`query="${head}" is not a function name like calendar.free; the written rows are shown`]
   }
   const out: string[] = []
-  const words = rest.join(' ')
-  const stray = words.replace(ARG, '').trim()
+  const { args, stray } = scanArgs(rest.join(' '))
   if (stray) out.push(`query= arguments are key=value; "${stray}" is ignored`)
-  const keys = [...words.matchAll(ARG)].map(m => m[1])
-  const twice = keys.filter((k, i) => keys.indexOf(k) !== i)
-  if (twice.length) out.push(`query= names ${twice[0]} twice; the first is used`)
-  if (new Set(keys).size > MAX_LIVE_ARGS) out.push(`query= takes at most ${MAX_LIVE_ARGS} arguments; the rest are ignored`)
+  // One Set, not keys.indexOf per key: ten thousand arguments were 260 ms.
+  const seen = new Set<string>()
+  let twice: string | undefined
+  for (const [key] of args) {
+    if (twice === undefined && seen.has(key)) twice = key
+    seen.add(key)
+  }
+  if (twice !== undefined) out.push(`query= names ${twice} twice; the first is used`)
+  if (seen.size > MAX_LIVE_ARGS) out.push(`query= takes at most ${MAX_LIVE_ARGS} arguments; the rest are ignored`)
   if (!block.options.length) {
     // Not an error: a host with the function shows its rows. But every other
     // host shows an empty question, so the agent should know it wrote one.

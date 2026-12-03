@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { costRatio, countReads, growth, LINEAR_GROWTH, LINEAR_MARGIN } from '../test/cost'
 import { parseAnvil } from './parse'
 import { type AnvilBlock, chartDomain, chartNumber, chartPct, defaulted, flowGraph, taskProgress } from './types'
 
@@ -729,6 +730,30 @@ describe('totality contract', () => {
     const g = flowGraph(b as AnvilBlock)
     expect(g.edges.length).toBe(120)
     expect(g.nodes.length).toBe(2)
+  })
+
+  test('a query= word with no = is read once, not once per character', () => {
+    // The argument pattern required `=`, so a 40 KB word without one failed
+    // at every one of its characters after reading to its end: 1.8 s.
+    const word = 'a'.repeat(20_000)
+    const ratio = costRatio(
+      () => parseAnvil(`@choice id=c query="a.b ${word}"\n- x | X`),
+      () => parseAnvil(`@choice id=c query="a.b ${word}=1"\n- x | X`),
+    )
+    expect(ratio).toBeLessThan(LINEAR_MARGIN)
+  })
+
+  test('a repeated query= argument is found in one pass over the arguments', () => {
+    // keys.indexOf per key: ten thousand distinct arguments were 260 ms, the
+    // same count of one repeated key a few. Same length, same count.
+    const n = 10_000
+    const distinct = Array.from({ length: n }, (_, i) => `k${String(i).padStart(5, '0')}=1`).join(' ')
+    const repeated = Array.from({ length: n }, () => 'kxxxxx=1').join(' ')
+    const ratio = costRatio(
+      () => parseAnvil(`@choice id=c query="a.b ${distinct}"\n- x | X`),
+      () => parseAnvil(`@choice id=c query="a.b ${repeated}"\n- x | X`),
+    )
+    expect(ratio).toBeLessThan(LINEAR_MARGIN)
   })
 
   test('a prototype key never reaches a value slot', () => {
