@@ -274,6 +274,25 @@ struct StampSerializerTests {
         #expect(try AnvilAnswer.scale(values: ["x": 5, "y": 1]).stamp(for: block).body == "I set x to 5 of 5 and y to 1 of 5.")
     }
 
+    /// SPEC 6.5. The block decides the stamp's shape and its words: AnvilKit
+    /// wrote `.choice` as value= on a select=many block and stamped whatever
+    /// title the answer carried, which the reference never does.
+    @Test("SPEC 6.5: the block's select= shapes the stamp, and the row's own label is the one written")
+    func blockShapesThePick() throws {
+        let many = try Self.block("@choice id=m select=many\n- a | Alpha\n- b | Beta")
+        let stamp = try AnvilAnswer.choice(AnvilOption(id: "b", title: "Whatever the host said")).stamp(for: many)
+        #expect(stamp.attribute("values") == "b")
+        #expect(stamp.attribute("labels") == "Beta")
+        #expect(stamp.attribute("value") == nil)
+
+        let one = try Self.block("@choice id=o\n- a | Alpha\n- b | Beta")
+        let refusal = #expect(throws: AnvilRefusal.self) {
+            try AnvilAnswer.choices([one.options[0], one.options[1]]).stamp(for: one)
+        }
+        #expect(refusal == .wrongCount)
+        #expect(refusal?.code == "wrongCount")
+    }
+
     @Test("every default courtesy sentence is a sentence")
     func defaultBodies() throws {
         let choice = try Self.block("@choice id=a\n- x | Ship it")

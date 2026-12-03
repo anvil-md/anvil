@@ -26,6 +26,12 @@ public enum AnvilKind: String, CaseIterable, Sendable {
         self == .card || self == .board || self == .flow
     }
 
+    /// The kinds whose rows a human picks, and so the only ones a pick can
+    /// stamp and a `query=` can fill (SPEC 4.1, 4.1.2, 6.5).
+    var hasPickRows: Bool {
+        self == .choice || self == .gallery
+    }
+
     /// Which kinds draw a `- value | Label` row as an option (SPEC 3.1, 4.18).
     /// Card, board, chart and flow read theirs as tasks, data and nodes;
     /// anywhere else the row is parsed and drawn by nothing, which SPEC 11

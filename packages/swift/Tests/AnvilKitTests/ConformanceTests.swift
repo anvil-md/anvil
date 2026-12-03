@@ -36,7 +36,8 @@ struct ConformanceTests {
           \(withBlocks) pin the block model and are asserted here
           \(Corpus.casesWithLayout.count) pin layout (top-level kinds, tree, depth) and are asserted here
           \(Corpus.casesWithWarnings.count) require a warning and \(Corpus.casesWithExactWarnings.count) pin the exact list, all asserted here
-          \(total - withBlocks) pin no block model (warnings, layout or html only)
+          \(Corpus.casesWithStamp.count) stamp an answer or pin its refusal, and are asserted here
+          \(total - withBlocks) pin no block model (warnings, layout, stamps or html only)
           kinds present: \(kinds.joined(separator: " "))
         """)
         #expect(withBlocks > 0)
@@ -253,6 +254,59 @@ struct ConformanceTests {
         let expected = try #require(testCase.expect.warnings)
         let produced = AnvilParser.parse(testCase.source).warnings.map(\.message)
         #expect(produced == expected, "\(testCase.id) (SPEC \(testCase.spec))")
+    }
+
+    /// SPEC 6.2, 6.5: the stamp an answer writes, byte for byte, or the code
+    /// it is refused with. Unasserted until 2026-12-03, while AnvilKit stamped
+    /// a pick nobody was offered, two picks on a select=one and a block with
+    /// no id, all of which the reference refuses.
+    @Test("answers stamp, or are refused, as the corpus says", arguments: Corpus.casesWithStamp)
+    func stamps(_ testCase: Corpus.Case) throws {
+        let want = try #require(testCase.expect.stamp)
+        let where_ = "\(testCase.id) (SPEC \(testCase.spec))"
+        let parsed = AnvilParser.parse(testCase.source, partial: testCase.partial == true)
+        let block = try #require(parsed.blocks.first, "\(where_): no block to stamp")
+        let offer = want.offered.map { offered in
+            AnvilLiveOffer(
+                fn: offered.fn ?? "",
+                rows: offered.rows.map { AnvilOption(id: $0.value, title: $0.label, subtitle: $0.hint) }
+            )
+        }
+
+        let answer: AnvilAnswer
+        if let picks = want.answer.picks {
+            // A host hands over the rows it drew, so a pick is looked up
+            // among them; one it never drew arrives as a bare value.
+            let shown = offer?.rows ?? block.options
+            let options = picks.map { id in shown.first { $0.id == id } ?? AnvilOption(id: id, title: id) }
+            answer = picks.count == 1 && !block.selectMany ? .choice(options[0]) : .choices(options)
+        } else if let fields = want.answer.fields {
+            answer = .input(fields: fields)
+        } else {
+            let dials = want.answer.dials ?? [:]
+            // `.scale` holds whole notches, so a fractional one cannot be
+            // handed over at all: the type refuses it before the stamp can.
+            guard dials.values.allSatisfy({ $0 == $0.rounded() }) else {
+                #expect(want.refused == "notANotch", "\(where_): a fractional notch is notANotch")
+                return
+            }
+            answer = .scale(values: dials.mapValues { Int($0) })
+        }
+
+        do {
+            let stamp = try answer.stamp(for: block, offered: offer)
+            if let refused = want.refused {
+                Issue.record("\(where_): stamped, the corpus expects \(refused)\n\(stamp.xml)")
+            } else {
+                #expect(stamp.xml == want.xml, "\(where_)")
+            }
+        } catch {
+            if want.refused == nil {
+                Issue.record("\(where_): refused, \(error.code): \(error)")
+            } else {
+                #expect(error.code == want.refused, "\(where_): \(error)")
+            }
+        }
     }
 }
 

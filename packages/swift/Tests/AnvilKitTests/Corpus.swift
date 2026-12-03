@@ -19,6 +19,8 @@ enum Corpus {
         let spec: String
         let title: String
         let source: String
+        /// The fence is still arriving (SPEC 5): parse with `partial: true`.
+        let partial: Bool?
         let expect: Expectation
     }
 
@@ -36,6 +38,40 @@ enum Corpus {
         var maxDepth: Int?
         var warnings: [String]?
         var warningsContain: [String]?
+        /// SPEC 6.2, 6.5: an answer to the first block, and its stamp or refusal.
+        var stamp: StampExpectation?
+    }
+
+    /// `answer`, `offered` and the case's `partial` are INPUT, as a host hands
+    /// them over; exactly one of `xml` and `refused` is the expectation.
+    struct StampExpectation: Sendable, Decodable {
+        struct Answer: Sendable, Decodable {
+            /// The values picked, in click order.
+            var picks: [String]?
+            var fields: [String: String]?
+            /// Doubles: the corpus holds a notch that is not a whole number,
+            /// which `AnvilAnswer.scale` cannot.
+            var dials: [String: Double]?
+        }
+
+        struct Offered: Sendable, Decodable {
+            /// Absent: a host that named no function.
+            var fn: String?
+            var rows: [Row]
+        }
+
+        struct Row: Sendable, Decodable {
+            var value: String
+            var label: String
+            var hint: String?
+        }
+
+        var answer: Answer
+        var offered: Offered?
+        /// The whole stamp, byte for byte, with no `at=`, `by=` or own body.
+        var xml: String?
+        /// A SPEC 6.5 code. Never the sentence.
+        var refused: String?
     }
 
     struct BlockExpectation: Sendable, Decodable {
@@ -163,6 +199,9 @@ enum Corpus {
 
     /// The cases that pin the exact warnings, which today means none at all.
     static let casesWithExactWarnings: [Case] = cases.filter { $0.expect.warnings != nil }
+
+    /// The cases that stamp an answer, or pin why it is refused.
+    static let casesWithStamp: [Case] = cases.filter { $0.expect.stamp != nil }
 
     /// Every prefix of a source, which the corpus requires the parser to
     /// survive. A fence arrives from a model token by token, so a prefix is a

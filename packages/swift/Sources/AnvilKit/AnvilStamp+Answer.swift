@@ -8,24 +8,33 @@ public extension AnvilAnswer {
     ///     back days later still knows which day.
     ///   - by: who answered, where more than one human can act.
     ///   - body: the courtesy sentence. Nil writes the default one.
-    /// - Throws: ``AnvilRefusal``, as the reference refuses: a block of a fence
-    ///   still arriving (SPEC 5), the same row picked twice, a dial name the
-    ///   block lacks, or a notch off the track (SPEC 8.1).
+    /// - Throws: ``AnvilRefusal``, as the reference refuses and in its order
+    ///   (SPEC 6.5): a block of a fence still arriving, a block with no id, an
+    ///   answer for another kind of block, then the answer's own checks.
     func stamp(
         for block: AnvilDocument.Parsed, at: Date? = nil, by: String? = nil, body: String? = nil
     ) throws(AnvilRefusal) -> AnvilStamp {
-        try stamp(for: block, shown: block.options, at: at, by: by, body: body)
+        try stamp(for: block, offered: nil, at: at, by: by, body: body)
     }
 
-    /// `shown` is the rows the human actually saw: the written ones, or a live
-    /// block's offered rows (SPEC 4.1.2). Defaults are matched against them.
-    internal func stamp(
-        for block: AnvilDocument.Parsed, shown: [AnvilOption], at: Date?, by: String?, body: String?
+    /// The stamp for a block whose rows came from `offered` (SPEC 4.1.2). Nil
+    /// `offered` means the written rows were shown. Only a pick reads it: no
+    /// function offers fields or dials.
+    ///
+    /// - Throws: ``AnvilRefusal`` as `stamp(for:at:by:body:)` does, and
+    ///   ``AnvilRefusal/notQueried(function:)`` for rows from a function the
+    ///   block's `query=` does not call.
+    func stamp(
+        for block: AnvilDocument.Parsed,
+        offered: AnvilLiveOffer?,
+        at: Date? = nil,
+        by: String? = nil,
+        body: String? = nil
     ) throws(AnvilRefusal) -> AnvilStamp {
         if block.isPartial { throw .streaming }
-        if case let .choices(picked) = self, Set(picked.map(\.id)).count != picked.count { throw .pickedTwice }
-        if case let .scale(values) = self { try Self.checkDials(values, of: block) }
-        let (attributes, children, courtesy) = payload(for: block, shown: shown)
+        // `block=` would name nothing: a grid, a stack, a stray `@end`'s note.
+        if block.id.isEmpty { throw .noId }
+        let (attributes, children, courtesy) = try payload(for: block, offered: offered)
         var tail: [AnvilStamp.Attribute] = []
         if let at { tail.append(.init("at", at.ISO8601Format())) }
         if let by, !by.isEmpty { tail.append(.init("by", by)) }
@@ -57,71 +66,25 @@ public extension AnvilAnswer {
     /// receipt, and the tag. The transcript is a permanent artifact."
     static let mask = "••••••"
 
-    private func payload(
-        for block: AnvilDocument.Parsed, shown: [AnvilOption]
-    ) -> ([AnvilStamp.Attribute], [AnvilStamp.Child], String) {
-        switch self {
-        case let .choice(option):
-            return (
-                [.init("value", option.id), .init("label", option.title)],
-                [],
-                "I picked \(option.title)."
-            )
+    typealias Payload = (attributes: [AnvilStamp.Attribute], children: [AnvilStamp.Child], body: String)
 
-        case let .choices(picked):
-            // Row order, whatever the click order, as the reference writes it
-            // (`stampAnswer`): the same answer is the same stamp, byte for byte,
-            // from the phone or from a bridge on a server. A pick the shown rows
-            // do not hold keeps its place after them. A value picked twice
-            // was refused before this (SPEC 8.1).
-            let rank = Dictionary(shown.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
-            let options = picked.enumerated()
-                .sorted { (rank[$0.element.id] ?? Int.max, $0.offset) < (rank[$1.element.id] ?? Int.max, $1.offset) }
-                .map(\.element)
-            var attributes: [AnvilStamp.Attribute] = [
-                .init("values", options.map(\.id).joined(separator: ",")),
-                .init("labels", options.map(\.title).joined(separator: ",")),
-            ]
-            // The defaults the shown rows hold, through the same index: a scan
-            // of the rows per default is quadratic in the agent's list.
-            let verdict = Self.defaultVerdict(
-                preset: block.defaulted.filter { rank[$0] != nil },
-                submitted: options.map(\.id)
-            )
-            if let verdict { attributes.append(.init("default", verdict)) }
-            // SPEC 4.1.3: "I picked" over an answer the human only accepted is
-            // the record claiming a choice nobody made.
-            let said = Self.list(options.map(\.title))
-            return (attributes, [], verdict == "accepted" ? "I kept the defaults: \(said)." : "I picked \(said).")
+    private func payload(for block: AnvilDocument.Parsed, offered: AnvilLiveOffer?) throws(AnvilRefusal) -> Payload {
+        switch self {
+        // One pick or several, the block's select= decides the stamp's shape,
+        // as it decides the reference's: `.choice` is how a select=one host
+        // hands its pick over, not a second kind of answer.
+        case let .choice(option):
+            return try Self.pick([option.id], on: block, offered: offered)
+
+        case let .choices(options):
+            return try Self.pick(options.map(\.id), on: block, offered: offered)
 
         case let .input(values):
-            // Block order, not dictionary order, and an empty field is not
-            // part of the answer. The mask is applied HERE, from the block's
-            // own declaration, so a caller that passes the raw secret still
-            // cannot put it in the transcript.
-            //
-            // SPEC 4.1.3: a pre-set switch the answer leaves out keeps its
-            // default, the way a dial left alone keeps its notch. A Set, not
-            // a scan of the defaults per field: quadratic in the agent's list.
-            let preset = Set(block.defaulted)
-            func value(of field: AnvilDocument.Field) -> String? {
-                values[field.name] ?? (preset.contains(field.name) ? "true" : nil)
-            }
-            let children = block.fields.compactMap { field -> AnvilStamp.Child? in
-                guard let value = value(of: field), !value.isEmpty else { return nil }
-                return AnvilStamp.Child(
-                    "field",
-                    [.init("name", field.name)],
-                    text: field.fieldType == .secret ? Self.mask : value
-                )
-            }
-            // Only the switches are compared: typing a name is never
-            // "changing a default".
-            let on = block.fields.filter { $0.fieldType == .bool && value(of: $0) == "true" }.map(\.name)
-            let verdict = Self.defaultVerdict(preset: block.defaulted, submitted: on)
-            return (verdict.map { [.init("default", $0)] } ?? [], children, "I filled it in.")
+            return try Self.fill(values, on: block)
 
         case let .scale(values):
+            guard block.kind == AnvilKind.scale.rawValue else { throw .wrongKind(kind: block.kind, lacks: "dials") }
+            try Self.checkDials(values, of: block)
             let steps = Self.steps(of: block)
             // Every notch is on the track: `checkDials` refused the rest.
             let dials = block.scales.compactMap { dial -> (AnvilDocument.Scale, Int)? in
@@ -157,6 +120,99 @@ public extension AnvilAnswer {
             }
             return (attributes, [], courtesy)
         }
+    }
+
+    /// A pick on a `@choice` or `@gallery`, checked against the rows the human
+    /// was shown (SPEC 6.5), in the reference's order.
+    private static func pick(
+        _ values: [String], on block: AnvilDocument.Parsed, offered: AnvilLiveOffer?
+    ) throws(AnvilRefusal) -> Payload {
+        guard AnvilKind(rawValue: block.kind)?.hasPickRows == true else {
+            throw .wrongKind(kind: block.kind, lacks: "rows to pick")
+        }
+        // The stamp writes `query=` as the rows' source: only the function the
+        // agent asked for can have offered them, and a block with no `query=`
+        // was offered none.
+        if let offered, block.liveSource?.fn != offered.fn { throw .notQueried(function: offered.fn) }
+        // One row per value, the first winning, as the parser holds written
+        // rows to: the host's rows are untrusted (SPEC 8.1), and two rows
+        // answering to `a` stamped `values="a,a"` with two `<offered value="a">`.
+        let rows = AnvilFirstOfEach.kept(offered?.rows ?? block.options, by: \.id)
+        let shown = Set(rows.map(\.id))
+        let chosen = Set(values)
+        if chosen.count != values.count { throw .pickedTwice }
+        if let unknown = values.first(where: { !shown.contains($0) }) { throw .notOffered(value: unknown) }
+        // Row order, not click order, and the row's own label: the same answer
+        // is the same stamp, from the phone or from a bridge on a server.
+        let picked = rows.filter { chosen.contains($0.id) }
+        let many = block.selectMany
+        if !many, picked.count != 1 { throw .wrongCount }
+        if many {
+            let least = number(block, "min") ?? 1
+            let most = number(block, "max") ?? rows.count
+            if picked.count < least || picked.count > most {
+                throw .outOfRange(picked: picked.count, min: least, max: most)
+            }
+        }
+
+        let labels = picked.map(\.title)
+        var attributes: [AnvilStamp.Attribute] = many
+            ? [.init("values", picked.map(\.id).joined(separator: ",")), .init("labels", labels.joined(separator: ","))]
+            : [.init("value", picked[0].id), .init("label", labels[0])]
+        // SPEC 4.1.3: only the defaults the human was SHOWN count, so a live
+        // block whose function did not return a defaulted row carries none.
+        let verdict = defaultVerdict(
+            preset: block.defaulted.filter { shown.contains($0) },
+            submitted: picked.map(\.id)
+        )
+        if let verdict { attributes.append(.init("default", verdict)) }
+        var children: [AnvilStamp.Child] = []
+        if let offered {
+            attributes.append(.init("query", offered.fn))
+            children = rows.map(AnvilStamp.offeredChild)
+        }
+        // SPEC 4.1.3: "I picked" over an answer the human only accepted is the
+        // record claiming a choice nobody made.
+        let said = list(labels)
+        return (attributes, children, verdict == "accepted" ? "I kept the defaults: \(said)." : "I picked \(said).")
+    }
+
+    /// An `@input`'s fields, each held to its own check (SPEC 4.3.1).
+    ///
+    /// Block order, not dictionary order, and an empty field is not part of
+    /// the answer. The mask is applied HERE, from the block's own declaration,
+    /// so a caller that passes the raw secret still cannot put it in the
+    /// transcript. SPEC 4.1.3: a pre-set switch the answer leaves out keeps its
+    /// default, the way a dial left alone keeps its notch.
+    private static func fill(_ values: [String: String], on block: AnvilDocument.Parsed) throws(AnvilRefusal) -> Payload {
+        guard block.kind == AnvilKind.input.rawValue else { throw .wrongKind(kind: block.kind, lacks: "fields") }
+        let names = Set(block.fields.map(\.name))
+        // The first stray in sorted order, so the refusal does not depend on
+        // a dictionary's iteration order.
+        if let stray = values.keys.filter({ !names.contains($0) }).min() { throw .notAField(name: stray) }
+        let preset = Set(block.defaulted)
+        var children: [AnvilStamp.Child] = []
+        var on: [String] = []
+        for field in block.fields {
+            let value = values[field.name] ?? (preset.contains(field.name) ? "true" : "")
+            if case let .failed(reason, error) = field.check(value) {
+                throw .failsCheck(field: field.name, reason: error ?? reason.rawValue)
+            }
+            if field.fieldType == .bool, value == "true" { on.append(field.name) }
+            if value.isEmpty { continue }
+            children.append(AnvilStamp.Child(
+                "field", [.init("name", field.name)], text: field.fieldType == .secret ? mask : value
+            ))
+        }
+        // Only the switches are compared: typing a name is never "changing a
+        // default".
+        let verdict = defaultVerdict(preset: block.defaulted, submitted: on)
+        return (verdict.map { [.init("default", $0)] } ?? [], children, "I filled it in.")
+    }
+
+    /// `min=` / `max=` as SPEC 11 reads a whole number; nil when absent or not one.
+    private static func number(_ block: AnvilDocument.Parsed, _ key: String) -> Int? {
+        block.attributes[key].flatMap(AnvilParser.wholeNumber)
     }
 
     /// SPEC 4.1.3: `accepted` when the human submitted exactly what arrived

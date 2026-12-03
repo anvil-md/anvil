@@ -81,6 +81,9 @@ answer that arrived from elsewhere. It answers the **first** block of the source
   `streaming`, `noId`, `wrongKind`, `notQueried`, `pickedTwice`, `notOffered`,
   `wrongCount`, `outOfRange`, `notAField`, `failsCheck`, `notADial`,
   `notANotch`. A refusal is matched by its code, never its sentence.
+- A port whose answer type holds whole notches only cannot be handed `2.5` at
+  all; its type refuses that case before the stamp does, and AnvilKit's runner
+  counts it as `notANotch`.
 
 ## Two guards on the corpus itself
 

@@ -24,7 +24,7 @@ public extension AnvilDocument.Parsed {
 }
 
 enum AnvilLiveRules {
-    static let kinds: Set<String> = ["choice", "gallery"]
+    static let kinds = Set(AnvilKind.allCases.filter(\.hasPickRows).map(\.rawValue))
     static let maxArgs = 12
 
     /// What `query=` says, or nil when it says nothing usable. A bare `query`
