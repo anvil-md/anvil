@@ -52,11 +52,14 @@ pub use chart::{Delta, Direction, Domain, Tone};
 pub use check::{Bound, Checks, FieldError, Reason};
 pub use flow::{FlowEdge, FlowLayout};
 pub use live::{Json, LiveRows, LiveSource};
-pub use model::{Attr, Attrs, Block, BlockId, Doc, Fence, Kind};
+pub use model::{Attr, Attrs, Block, BlockId, Doc, Fence, Kind, UnknownKind};
 pub use parse::parse;
 pub use row::{
     Better, Datum, Dial, Edge, Field, FieldType, Node, OptionRow, Rollup, Shape, Task, TaskState,
     Was,
 };
-pub use stamp::{Answer, Refusal, RefusalCode, STAMP_MASK, Stamp, StampOptions};
+pub use stamp::{
+    Answer, Refusal, RefusalCode, STAMP_MASK, Stamp, StampElement, StampOptions, StampTag,
+    read_stamps,
+};
 pub use task::Progress;

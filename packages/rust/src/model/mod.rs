@@ -3,6 +3,10 @@
 mod attrs;
 mod id;
 
+use std::error::Error;
+use std::fmt;
+use std::str::FromStr;
+
 pub use self::attrs::{Attr, Attrs};
 pub use self::id::BlockId;
 use crate::js::whole_number;
@@ -148,6 +152,42 @@ impl Kind {
         Self::ALL.into_iter().find(|kind| kind.as_str() == name)
     }
 }
+
+/// Reads a kind's name as [`Kind::as_str`] writes it, the `kind=` a stamp
+/// carries: lowercase, no `@`.
+///
+/// ```
+/// use anvil_md::Kind;
+///
+/// assert_eq!("scale".parse::<Kind>(), Ok(Kind::Scale));
+/// assert!("@scale".parse::<Kind>().is_err());
+/// assert!("Scale".parse::<Kind>().is_err());
+/// ```
+impl FromStr for Kind {
+    type Err = UnknownKind;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        Self::from_name(name).ok_or_else(|| UnknownKind {
+            name: name.to_owned(),
+        })
+    }
+}
+
+/// A name that is none of the twelve kinds, from [`Kind`]'s `FromStr`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct UnknownKind {
+    /// The name as given.
+    pub name: String,
+}
+
+impl fmt::Display for UnknownKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "\"{}\" is not a block kind", self.name)
+    }
+}
+
+impl Error for UnknownKind {}
 
 /// One block: a header line and the rows under it.
 ///

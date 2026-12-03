@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 
-use anvil_md::{Block, BlockId, Doc, Fence, parse};
+use anvil_md::{Answer, Block, BlockId, Doc, Fence, StampOptions, parse, read_stamps};
 
 fn id(source: &str) -> BlockId {
     let doc = parse(source, Fence::Complete);
@@ -45,4 +45,12 @@ fn what_the_crate_returns_as_impl_trait_is_send_and_sync() {
     let block: &Block = &doc.blocks[0];
     is_send_sync(&block.attrs.iter());
     is_send_sync(&doc.walk());
+    let options = StampOptions::new().offered("x.y", Vec::new());
+    let stamp = block.stamp(&Answer::Pick(vec!["x".to_owned()]), &StampOptions::new());
+    let xml = stamp.map(|s| s.to_xml()).unwrap_or_default();
+    let tags = read_stamps(&xml);
+    is_send_sync(&tags[0].attrs());
+    is_send_sync(&options);
+    let child = "<stamp block=\"a\" kind=\"scale\">\n  <dial name=\"d\"/>\n</stamp>";
+    is_send_sync(&read_stamps(child)[0].children()[0].attrs());
 }

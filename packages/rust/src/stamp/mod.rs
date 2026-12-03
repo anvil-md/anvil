@@ -9,11 +9,13 @@
 
 mod answer;
 mod child;
+mod read;
 mod refusal;
 
 use std::collections::BTreeMap;
 use std::fmt;
 
+pub use self::read::{StampElement, StampTag, read_stamps};
 pub use self::refusal::{Refusal, RefusalCode};
 use crate::model::Kind;
 use crate::row::OptionRow;
@@ -180,6 +182,7 @@ impl Stamp {
     /// (§6.2): `&`, `"`, `<` and `>` in every attribute value and text, and
     /// a line break or a tab in an attribute value as `&#10;`, `&#13;` or
     /// `&#9;`, which an XML reader would otherwise fold into a space.
+    /// [`read_stamps`](crate::read_stamps) undoes exactly this.
     #[must_use]
     pub fn to_xml(&self) -> String {
         let mut out = String::from("<stamp");
