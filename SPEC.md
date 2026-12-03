@@ -389,7 +389,11 @@ Five rules keep it inside the axiom:
   `<offered>` rows means the written rows were shown.
 
 A host that serves the call should keep what it returned, keyed by block id,
-and refuse a stamp whose value was not among those rows (law II).
+and refuse a stamp whose value was not among those rows (law II). Offered rows
+are this block's own: a stamp is refused when its rows came from a function
+other than the block's `query=`, or when the block has no `query=` at all
+(`notQueried`, §6.5). Without that check, rows fetched for one block could be
+stamped onto another.
 
 Only `@choice` and `@gallery` take `query=`: they are the blocks whose rows are
 picked. Anywhere else it is ignored and warned about.
