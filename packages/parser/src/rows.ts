@@ -180,8 +180,34 @@ export function taskState(char: string): TaskState | null {
  * an ordinary due date. `Kit · 6/6` still works, because the agent wrote a
  * separator that means "and now a different fact".
  */
-const ROLLUP = /(^|\s*[·,]\s*)(\d{1,4})\s*\/\s*(\d{1,4})\s*$/
+const COUNT = /^(\d{1,4})\s*\/\s*(\d{1,4})$/
 const ROLLUP_ANYWHERE = /\d{1,4}\s*\/\s*\d{1,4}/
+const isSeparator = (c: string): boolean => c === '·' || c === ','
+/** `\s` exactly as the pattern it replaced read it, unicode spaces included. */
+const SPACE = /\s/
+
+/**
+ * The cell's `n/m`, and the text before it, or null.
+ *
+ * A count holds no `·` or `,`, so it can only follow the LAST separator, or be
+ * the whole cell. Looking there and nowhere else is the whole fix: the pattern
+ * this replaced, `(^|\s*[·,]\s*)n/m\s*$`, tried a separator at every space of a
+ * run and read to the run's end each time, so 40 KB of spaces was 0.9 s.
+ */
+function splitRollup(meta: string): { done: string; total: string; text: string } | null {
+  let sep = meta.length - 1
+  while (sep >= 0 && !isSeparator(meta.charAt(sep))) sep--
+  const count = COUNT.exec(meta.slice(sep + 1).trim())
+  if (!count) return null
+  return { done: count[1] ?? '', total: count[2] ?? '', text: sep < 0 ? '' : trimTail(meta.slice(0, sep)) }
+}
+
+/** Drop trailing spaces and separators. A loop: `/[\s·,]+$/` rescanned every space of an inner run. */
+function trimTail(s: string): string {
+  let end = s.length
+  while (end > 0 && (SPACE.test(s.charAt(end - 1)) || isSeparator(s.charAt(end - 1)))) end--
+  return s.slice(0, end)
+}
 
 /**
  * `- [x] ref | Label | meta`
@@ -201,9 +227,9 @@ export function parseTask(state: TaskState, rest: string, block: AnvilBlock): vo
     return
   }
 
-  const roll = ROLLUP.exec(meta)
-  let done = roll ? Number.parseInt(roll[2] ?? '', 10) : undefined
-  let total = roll ? Number.parseInt(roll[3] ?? '', 10) : undefined
+  const roll = splitRollup(meta)
+  let done = roll ? Number.parseInt(roll.done, 10) : undefined
+  let total = roll ? Number.parseInt(roll.total, 10) : undefined
 
   // A child claiming 9 of 4 is not a count that needs clamping, it is a typo.
   // Clamping laundered it into a confident 4/4 -- a `[ ]` row rendering as 100%
@@ -216,7 +242,7 @@ export function parseTask(state: TaskState, rest: string, block: AnvilBlock): vo
 
   const rolled = done !== undefined && total !== undefined
   // What is left of the cell once the count is lifted out of it.
-  const metaText = rolled && roll ? meta.slice(0, roll.index + (roll[1] ?? '').length).replace(/[\s·,]+$/, '') : meta
+  const metaText = rolled && roll ? roll.text : meta
 
   if (!roll && ROLLUP_ANYWHERE.test(meta)) {
     // Mid-cell is genuinely ambiguous -- "PR 3/7 checks" is not a rollup, and

@@ -756,6 +756,15 @@ describe('totality contract', () => {
     expect(ratio).toBeLessThan(LINEAR_MARGIN)
   })
 
+  test('a long run of spaces in a task meta cell is not rescanned for a rollup', () => {
+    // The rollup pattern tried a separator at every space of the run and read
+    // to its end each time, and the strip of the text before a count did it
+    // again: 1.8 s for 40 KB.
+    const run = (gap: string) => () => parseAnvil(`@card id=c\n- [ ] a | A | a${gap}b · 1/2\n- [ ] b | B | a${gap}b`)
+    const ratio = costRatio(run(' '.repeat(20_000)), run('x'.repeat(20_000)))
+    expect(ratio).toBeLessThan(LINEAR_MARGIN)
+  })
+
   test('a prototype key never reaches a value slot', () => {
     // `gap=constructor` substituted a function's source into the track formula.
     for (const src of [
