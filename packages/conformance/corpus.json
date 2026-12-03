@@ -697,6 +697,20 @@
       "expect": { "warningsContain": ["holds blocks"] }
     },
     {
+      "id": "layout-names-an-astral-line-whole",
+      "spec": "4.14",
+      "title": "a line a container cannot draw is named by its whole first character, an emoji included",
+      "source": "@stack\n😀 shipped\n@end",
+      "expect": { "warningsContain": ["holds blocks", "\"😀\""] }
+    },
+    {
+      "id": "layout-question-line-is-its-label",
+      "spec": "4.14",
+      "title": "a ? line is the one line a container draws: its label, with nothing to warn about",
+      "source": "@grid\n? Payments\n@note\n> x\n@end",
+      "expect": { "blocks": [{ "kind": "grid", "prompt": "Payments" }], "warnings": [] }
+    },
+    {
       "id": "layout-stray-end",
       "spec": "4.14",
       "title": "an @end with nothing open is visible, not silent",

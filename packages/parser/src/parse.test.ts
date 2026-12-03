@@ -324,6 +324,14 @@ describe('layout', () => {
     expect(parseAnvil('@grid\n? Title\n@end').blocks[0]?.warnings).toEqual([])
   })
 
+  test('a container names an astral first character whole, never half a surrogate pair', () => {
+    // charAt(0) took one UTF-16 unit, so an emoji became a lone surrogate inside
+    // the warning: a string no UTF-8 encoder can write and no agent can read.
+    const warnings = parseAnvil('@stack\n😀 shipped\n@end').blocks[0]?.warnings ?? []
+    expect(warnings.join(' ')).toContain('not "😀" rows')
+    for (const w of warnings) expect(w.isWellFormed(), w).toBe(true)
+  })
+
   test('deep nesting is bounded work, not quadratic', () => {
     // 60k containers took 5.7s and hung 60k warning strings off one block,
     // which white-screens a transcript as surely as the throw §11 forbids.

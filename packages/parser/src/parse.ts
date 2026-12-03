@@ -426,7 +426,9 @@ export function parseAnvil(source: string, opts: { partial?: boolean } = {}): An
     if (!cur) cur = { block: blank('note'), steps: DEFAULT_STEPS, attached: false }
     body.push(line)
 
-    const sigil = line.charAt(0)
+    // The first code point, not charAt(0): an emoji is two UTF-16 units, and
+    // the container warning below quoted half of one, a lone surrogate.
+    const sigil = String.fromCodePoint(line.codePointAt(0) ?? 0)
     const handler = Object.hasOwn(LINES, sigil) ? LINES[sigil] : undefined
 
     // A container holds blocks and a `?` title, nothing else. Without this the

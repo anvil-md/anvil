@@ -257,15 +257,25 @@ public enum AnvilParser {
 
             current?.body.append(line)
 
-            // A row belongs to the open BLOCK. If there is no block but a
-            // container is open, the row has nowhere to go -- SPEC 4.14 says a
-            // layout holds blocks, not rows, and eating it silently would be
-            // "parsed and then not drawn".
+            // A row belongs to the open BLOCK. With no block open, a line under
+            // a container is the container's: `?` is its label, and anything
+            // else has nowhere to go. SPEC 4.14 says a layout holds blocks, not
+            // rows, and eating a line silently is "parsed and then not drawn" --
+            // which this did to every line but `- + _ %`, the label included.
             guard let block = current else {
-                if !containers.isEmpty, "-+_%".contains(line.first ?? " ") {
-                    warnings.append(
-                        AnvilWarning("a layout holds blocks, not rows, so the row was dropped", line: lineNumber)
-                    )
+                if let container = containers.last {
+                    if line.hasPrefix("?") {
+                        container.prompt.append(rest(line))
+                    } else {
+                        // The first SCALAR, as the reference takes the first code
+                        // point. A Character is a whole cluster, so a skin-toned
+                        // emoji would quote two scalars where the reference quotes one.
+                        let first = line.unicodeScalars.first.map { String($0) } ?? ""
+                        warnings.append(AnvilWarning(
+                            "@\(container.kind) holds blocks, not \"\(first)\" rows; this line is not drawn",
+                            line: lineNumber
+                        ))
+                    }
                 }
                 continue
             }
