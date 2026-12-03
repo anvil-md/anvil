@@ -96,6 +96,32 @@ export interface TreeExpectation {
   children: string[]
 }
 
+/**
+ * A row a live block was offered (§4.1.2), as a host hands it over. Only the
+ * keys a stamp writes are here.
+ */
+export interface OfferedRow {
+  value: string
+  label: string
+  hint?: string
+}
+
+/**
+ * An answer to the FIRST block of the source, and what must come of it (§6).
+ * `answer`, `offered` and the case's `partial` are INPUT, as a host would hand
+ * them over; exactly one of `xml` and `refused` is the expectation.
+ */
+export interface StampExpectation {
+  /** Exactly one key: the values picked, a value per field, a notch per dial. */
+  answer: { picks?: string[]; fields?: Record<string, string>; dials?: Record<string, number> }
+  /** The rows a live block showed, and the function they came from. Absent: the written rows. */
+  offered?: { fn: string; rows: OfferedRow[] }
+  /** The whole stamp, byte for byte, written with no `at=`, `by=` or body of the host's own. */
+  xml?: string
+  /** A refusal, by its §6.5 code. Never the sentence: that may be reworded. */
+  refused?: string
+}
+
 export interface CaseExpectation {
   /** Positional, top level only. Containers are checked with `tree`. */
   blocks?: BlockExpectation[]
@@ -110,6 +136,8 @@ export interface CaseExpectation {
   htmlContains?: string[]
   htmlExcludes?: string[]
   htmlCount?: Record<string, number>
+  /** An answer stamped, or refused, as §6 and §6.5 say. */
+  stamp?: StampExpectation
   /** For cases whose only requirement is that nothing explodes. */
   neverThrows?: boolean
 }

@@ -1525,6 +1525,465 @@
         "blocks": [{ "kind": "chart", "dataDeltas": [null] }],
         "warningsContain": ["was=\"lots\" is not a number"]
       }
+    },
+    {
+      "id": "stamp-choice-one",
+      "spec": "6.2",
+      "title": "select=one stamps value= and label=, with the row's label",
+      "source": "@choice id=deploy\n? Where?\n- prod | Production\n- stage | Staging",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["stage"] },
+          "xml": "<stamp block=\"deploy\" kind=\"choice\" value=\"stage\" label=\"Staging\">\nI picked Staging.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "stamp-choice-many-row-order",
+      "spec": "6.2",
+      "title": "select=many stamps values= and labels= in row order, not click order",
+      "source": "@choice id=alerts select=many\n? Where should alerts go?\n- email | Email\n- push | Push\n- sms | SMS",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["sms", "email"] },
+          "xml": "<stamp block=\"alerts\" kind=\"choice\" values=\"email,sms\" labels=\"Email,SMS\">\nI picked Email and SMS.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "stamp-defaults-accepted",
+      "spec": "6.2",
+      "title": "submitting exactly the defaults stamps default=\"accepted\" and says they were kept",
+      "source": "@choice id=alerts select=many default=email,push\n? Where should alerts go?\n- email | Email\n- push | Push\n- sms | SMS",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["push", "email"] },
+          "xml": "<stamp block=\"alerts\" kind=\"choice\" values=\"email,push\" labels=\"Email,Push\" default=\"accepted\">\nI kept the defaults: Email and Push.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "stamp-defaults-changed",
+      "spec": "6.2",
+      "title": "an edited default stamps default=\"changed\" and says what was picked",
+      "source": "@choice id=alerts select=many default=email,push\n? Where should alerts go?\n- email | Email\n- push | Push\n- sms | SMS",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["email", "sms"] },
+          "xml": "<stamp block=\"alerts\" kind=\"choice\" values=\"email,sms\" labels=\"Email,SMS\" default=\"changed\">\nI picked Email and SMS.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "stamp-gallery",
+      "spec": "6.2",
+      "title": "a gallery stamps like a choice, kind=\"gallery\"",
+      "source": "@gallery id=g render=swatch\n? Which palette?\n- warm | Warm | swatch=#c2410c,#fde68a\n- cold | Cold | swatch=#0f172a,#38bdf8",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["cold"] },
+          "xml": "<stamp block=\"g\" kind=\"gallery\" value=\"cold\" label=\"Cold\">\nI picked Cold.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "stamp-label-escaped",
+      "spec": "6.2",
+      "title": "a label with a quote, an ampersand and angle brackets is escaped in the attribute",
+      "source": "@choice id=c\n- a | Tom & \"Jerry\" <3 >",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["a"] },
+          "xml": "<stamp block=\"c\" kind=\"choice\" value=\"a\" label=\"Tom &amp; &quot;Jerry&quot; &lt;3 &gt;\">\nI picked Tom &amp; &quot;Jerry&quot; &lt;3 &gt;.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "stamp-input-escapes-and-masks",
+      "spec": "6.2",
+      "title": "fields stamp in block order: text escaped, a secret masked, a bool as true, an empty field left out",
+      "source": "@input id=company\n? Company details\n_ legal* | text | Legal name\n_ token | secret | API token\n_ agree | bool | I agree\n_ notes | longtext | Notes\n_ vat | text | VAT number",
+      "expect": {
+        "stamp": {
+          "answer": { "fields": { "notes": "line one\nline two", "agree": "true", "token": "fake-key-for-tests", "legal": "A <b> \"c\" & d ]]> e" } },
+          "xml": "<stamp block=\"company\" kind=\"input\">\n  <field name=\"legal\">A &lt;b&gt; &quot;c&quot; &amp; d ]]&gt; e</field>\n  <field name=\"token\">••••••</field>\n  <field name=\"agree\">true</field>\n  <field name=\"notes\">line one\nline two</field>\nI filled it in.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "stamp-input-default-switch-kept",
+      "spec": "6.2",
+      "title": "a pre-set switch the answer leaves out stays on, and the answer stamps default=\"accepted\"",
+      "source": "@input id=prefs default=news\n_ news | bool | Newsletter\n_ name | text | Name",
+      "expect": {
+        "stamp": {
+          "answer": { "fields": { "name": "Ana" } },
+          "xml": "<stamp block=\"prefs\" kind=\"input\" default=\"accepted\">\n  <field name=\"news\">true</field>\n  <field name=\"name\">Ana</field>\nI filled it in.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "stamp-input-default-switch-off",
+      "spec": "6.2",
+      "title": "turning a pre-set switch off stamps it false, and the answer default=\"changed\"",
+      "source": "@input id=prefs default=news\n_ news | bool | Newsletter\n_ name | text | Name",
+      "expect": {
+        "stamp": {
+          "answer": { "fields": { "news": "false", "name": "Ana" } },
+          "xml": "<stamp block=\"prefs\" kind=\"input\" default=\"changed\">\n  <field name=\"news\">false</field>\n  <field name=\"name\">Ana</field>\nI filled it in.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "stamp-scale",
+      "spec": "6.2",
+      "title": "a scale stamps every dial, a dial left alone at its default, with norm= and poles=",
+      "source": "@scale id=tone steps=5\n? Tone\n% formal | Formal | Playful | 2\n% dense | Airy | Dense",
+      "expect": {
+        "stamp": {
+          "answer": { "dials": { "dense": 4 } },
+          "xml": "<stamp block=\"tone\" kind=\"scale\" steps=\"5\">\n  <dial name=\"formal\" value=\"2\" norm=\"0.25\" poles=\"Formal|Playful\"/>\n  <dial name=\"dense\" value=\"4\" norm=\"0.75\" poles=\"Airy|Dense\"/>\nI set formal to 2 of 5 and dense to 4 of 5.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "stamp-offered-rows",
+      "spec": "6.2",
+      "title": "a live block stamps query= and every row it was shown, as offered children before the body",
+      "source": "@choice id=slot query=\"calendar.free\"\n? When?",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["1030"] },
+          "offered": {
+            "fn": "calendar.free",
+            "rows": [
+              { "value": "1000", "label": "10:00" },
+              { "value": "1030", "label": "10:30" },
+              { "value": "1400", "label": "14:00", "hint": "after lunch" }
+            ]
+          },
+          "xml": "<stamp block=\"slot\" kind=\"choice\" value=\"1030\" label=\"10:30\" query=\"calendar.free\">\n  <offered value=\"1000\" label=\"10:00\"/>\n  <offered value=\"1030\" label=\"10:30\"/>\n  <offered value=\"1400\" label=\"14:00\" hint=\"after lunch\"/>\nI picked 10:30.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "stamp-offered-repeat-first-wins",
+      "spec": "8.1",
+      "title": "offered rows repeating a value keep the first: one offered child, the first row's label",
+      "source": "@choice id=slot query=\"calendar.free\"\n? When?",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["a"] },
+          "offered": {
+            "fn": "calendar.free",
+            "rows": [
+              { "value": "a", "label": "Alpha" },
+              { "value": "a", "label": "Again" },
+              { "value": "b", "label": "B" }
+            ]
+          },
+          "xml": "<stamp block=\"slot\" kind=\"choice\" value=\"a\" label=\"Alpha\" query=\"calendar.free\">\n  <offered value=\"a\" label=\"Alpha\"/>\n  <offered value=\"b\" label=\"B\"/>\nI picked Alpha.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-streaming",
+      "spec": "6.5",
+      "title": "a block from a fence still arriving refuses every answer: streaming",
+      "source": "@choice id=c\n- a | A\n- b | B",
+      "partial": true,
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["a"] },
+          "refused": "streaming"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-no-id",
+      "spec": "6.5",
+      "title": "a grid has no id, so it refuses before anything else: noId",
+      "source": "@grid\n@choice id=c\n- a | A\n@end",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["a"] },
+          "refused": "noId"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-stray-end",
+      "spec": "6.5",
+      "title": "the note a stray @end becomes has no id: noId",
+      "source": "@end",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["a"] },
+          "refused": "noId"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-picks-on-scale",
+      "spec": "6.5",
+      "title": "picks on a block with no rows to pick: wrongKind",
+      "source": "@scale id=t\n% a | Lo | Hi",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["a"] },
+          "refused": "wrongKind"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-fields-on-choice",
+      "spec": "6.5",
+      "title": "fields on anything but an @input: wrongKind",
+      "source": "@choice id=c\n- a | A",
+      "expect": {
+        "stamp": {
+          "answer": { "fields": { "a": "x" } },
+          "refused": "wrongKind"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-dials-on-input",
+      "spec": "6.5",
+      "title": "dials on anything but a @scale: wrongKind",
+      "source": "@input id=i\n_ n | text | N",
+      "expect": {
+        "stamp": {
+          "answer": { "dials": { "n": 1 } },
+          "refused": "wrongKind"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-foreign-function",
+      "spec": "6.5",
+      "title": "rows offered by a function other than the block's query=: notQueried",
+      "source": "@choice id=slot query=\"calendar.free\"\n? When?",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["1030"] },
+          "offered": {
+            "fn": "calendar.busy",
+            "rows": [
+              { "value": "1000", "label": "10:00" },
+              { "value": "1030", "label": "10:30" },
+              { "value": "1400", "label": "14:00", "hint": "after lunch" }
+            ]
+          },
+          "refused": "notQueried"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-offered-without-query",
+      "spec": "6.5",
+      "title": "rows offered to a block with no query=: notQueried",
+      "source": "@choice id=c\n- a | A",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["a"] },
+          "offered": {
+            "fn": "calendar.free",
+            "rows": [
+              { "value": "a", "label": "A" }
+            ]
+          },
+          "refused": "notQueried"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-picked-twice",
+      "spec": "6.5",
+      "title": "the same row picked twice: pickedTwice",
+      "source": "@choice id=c select=many\n- a | A\n- b | B\n- c | C",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["a", "a"] },
+          "refused": "pickedTwice"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-not-offered",
+      "spec": "6.5",
+      "title": "a value that is not one of the rows: notOffered",
+      "source": "@choice id=c\n- a | A\n- b | B",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["z"] },
+          "refused": "notOffered"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-written-row-not-shown",
+      "spec": "6.5",
+      "title": "offered rows replace the written ones, so a written row was not shown: notOffered",
+      "source": "@choice id=slot query=\"calendar.free\"\n? When?\n- 0900 | 09:00",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["0900"] },
+          "offered": {
+            "fn": "calendar.free",
+            "rows": [
+              { "value": "1000", "label": "10:00" },
+              { "value": "1030", "label": "10:30" },
+              { "value": "1400", "label": "14:00", "hint": "after lunch" }
+            ]
+          },
+          "refused": "notOffered"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-two-on-select-one",
+      "spec": "6.5",
+      "title": "two picks on select=one: wrongCount",
+      "source": "@choice id=c\n- a | A\n- b | B",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["a", "b"] },
+          "refused": "wrongCount"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-none-on-select-one",
+      "spec": "6.5",
+      "title": "no pick on select=one: wrongCount",
+      "source": "@choice id=c\n- a | A\n- b | B",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": [] },
+          "refused": "wrongCount"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-none-on-select-many",
+      "spec": "6.5",
+      "title": "no pick on select=many is below the default min=1: outOfRange",
+      "source": "@choice id=c select=many\n- a | A\n- b | B\n- c | C",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": [] },
+          "refused": "outOfRange"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-below-min",
+      "spec": "6.5",
+      "title": "fewer picks than min=: outOfRange",
+      "source": "@choice id=c select=many min=2\n- a | A\n- b | B\n- c | C",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["a"] },
+          "refused": "outOfRange"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-above-max",
+      "spec": "6.5",
+      "title": "more picks than max=: outOfRange",
+      "source": "@choice id=c select=many max=2\n- a | A\n- b | B\n- c | C",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["a", "b", "c"] },
+          "refused": "outOfRange"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-not-a-field",
+      "spec": "6.5",
+      "title": "a field the @input does not have: notAField",
+      "source": "@input id=i\n_ n | text | N",
+      "expect": {
+        "stamp": {
+          "answer": { "fields": { "x": "1" } },
+          "refused": "notAField"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-required-left-out",
+      "spec": "6.5",
+      "title": "a required field left out is empty, and empty fails its check: failsCheck",
+      "source": "@input id=i\n_ n* | text | N\n_ m | text | M",
+      "expect": {
+        "stamp": {
+          "answer": { "fields": { "m": "x" } },
+          "refused": "failsCheck"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-fails-max",
+      "spec": "6.5",
+      "title": "a value over its max=: failsCheck",
+      "source": "@input id=i\n_ seats | number | Seats | min=1 | max=40",
+      "expect": {
+        "stamp": {
+          "answer": { "fields": { "seats": "41" } },
+          "refused": "failsCheck"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-not-a-dial",
+      "spec": "6.5",
+      "title": "a dial the @scale does not have: notADial",
+      "source": "@scale id=t\n% a | Lo | Hi",
+      "expect": {
+        "stamp": {
+          "answer": { "dials": { "b": 2 } },
+          "refused": "notADial"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-off-track",
+      "spec": "6.5",
+      "title": "a notch past steps=: notANotch",
+      "source": "@scale id=t steps=5\n% a | Lo | Hi",
+      "expect": {
+        "stamp": {
+          "answer": { "dials": { "a": 6 } },
+          "refused": "notANotch"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-notch-zero",
+      "spec": "6.5",
+      "title": "notches start at 1: notANotch",
+      "source": "@scale id=t steps=5\n% a | Lo | Hi",
+      "expect": {
+        "stamp": {
+          "answer": { "dials": { "a": 0 } },
+          "refused": "notANotch"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-fractional-notch",
+      "spec": "6.5",
+      "title": "a notch that is not a whole number: notANotch",
+      "source": "@scale id=t steps=5\n% a | Lo | Hi",
+      "expect": {
+        "stamp": {
+          "answer": { "dials": { "a": 2.5 } },
+          "refused": "notANotch"
+        }
+      }
     }
   ]
 }

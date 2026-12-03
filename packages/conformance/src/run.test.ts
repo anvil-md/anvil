@@ -13,6 +13,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 import {
+  type AnvilAnswer,
   type AnvilBlock,
   type AnvilDoc,
   type AnvilField,
@@ -28,10 +29,13 @@ import {
   liveSource,
   parseAnvil,
   recommended,
+  STAMP_REFUSALS,
+  stampAnswer,
+  stampXml,
   taskProgress,
 } from '@anvil-md/parser'
 import { renderAnvilFence } from '@anvil-md/render-html'
-import { type BlockExpectation, cases, coveredSections, CORPUS } from './index'
+import { type BlockExpectation, cases, coveredSections, CORPUS, type StampExpectation } from './index'
 
 function flatten(doc: AnvilDoc): AnvilBlock[] {
   const out: AnvilBlock[] = []
@@ -154,6 +158,30 @@ function checkBlock(actual: AnvilBlock, want: BlockExpectation, where: string): 
   }
 }
 
+/** The host's answer, as `stampAnswer` takes it. */
+function answerOf(a: StampExpectation['answer']): AnvilAnswer {
+  if (a.picks) return { kind: 'pick', values: a.picks }
+  if (a.fields) return { kind: 'input', fields: a.fields }
+  return { kind: 'scale', values: a.dials ?? {} }
+}
+
+/** Stamps the first block and holds the result to `want` (§6, §6.5). */
+function checkStamp(block: AnvilBlock | undefined, want: StampExpectation, where: string): void {
+  expect(block, `${where}: no block to stamp`).toBeDefined()
+  expect(Object.keys(want.answer).length, `${where}: an answer has exactly one key`).toBe(1)
+  expect((want.xml === undefined) !== (want.refused === undefined), `${where}: exactly one of xml and refused`).toBe(true)
+  // The offered rows arrive as a host hands them over: typed JSON, `fn`
+  // possibly missing. The runner passes them on as they are.
+  const offered = want.offered && { fn: want.offered.fn, rows: want.offered.rows.map(r => ({ ...r })) }
+  const got = stampAnswer(block as AnvilBlock, answerOf(want.answer), offered ? { offered } : {})
+  if (want.refused !== undefined) {
+    expect(STAMP_REFUSALS as readonly string[], `${where}: "${want.refused}" is no §6.5 code`).toContain(want.refused)
+    expect(got.ok ? `stamped:\n${stampXml(got.stamp)}` : got.code, `${where} refusal`).toBe(want.refused)
+  } else {
+    expect(got.ok ? stampXml(got.stamp) : `refused, ${got.code}: ${got.refused}`, `${where} stamp`).toBe(want.xml as string)
+  }
+}
+
 describe('conformance corpus', () => {
   test('the corpus is well formed and every case id is unique', () => {
     expect(CORPUS.version).toBe(1)
@@ -181,6 +209,7 @@ describe('conformance corpus', () => {
         (e.htmlContains?.length ?? 0) > 0 ||
         (e.htmlExcludes?.length ?? 0) > 0 ||
         Object.keys(e.htmlCount ?? {}).length > 0 ||
+        e.stamp !== undefined ||
         e.neverThrows === true
       if (!asserts) vacuous.push(c.id)
     }
@@ -230,13 +259,24 @@ describe('conformance corpus', () => {
     expect(() => checkBlock(flow, { nodeIds: ['a', 'b'], backEdges: ['b>a'] }, 'self')).not.toThrow()
     expect(() => checkBlock(flow, { backEdges: [] }, 'self')).toThrow()
     expect(() => checkBlock(flow, { ranks: [['a', 'b']] }, 'self')).toThrow()
+
+    const one = parseAnvil('@choice id=o\n- a | A\n- b | B').blocks[0]
+    const xml = '<stamp block="o" kind="choice" value="a" label="A">\nI picked A.\n</stamp>'
+    expect(() => checkStamp(one, { answer: { picks: ['a'] }, xml }, 'self')).not.toThrow()
+    expect(() => checkStamp(one, { answer: { picks: ['b'] }, xml }, 'self')).toThrow()
+    expect(() => checkStamp(one, { answer: { picks: ['a', 'b'] }, refused: 'wrongCount' }, 'self')).not.toThrow()
+    expect(() => checkStamp(one, { answer: { picks: ['a', 'b'] }, refused: 'notOffered' }, 'self')).toThrow()
+    expect(() => checkStamp(one, { answer: { picks: ['a'] }, refused: 'wrongCount' }, 'self')).toThrow()
+    expect(() => checkStamp(one, { answer: { picks: ['a', 'b'] }, refused: 'tooMany' }, 'self')).toThrow()
+    expect(() => checkStamp(one, { answer: { picks: ['a'], dials: {} }, xml }, 'self')).toThrow()
+    expect(() => checkStamp(one, { answer: { picks: ['a'] } }, 'self')).toThrow()
   })
 
   test('the corpus covers every section that defines a block', () => {
     const covered = coveredSections()
-    // Not "every section" -- §6 and §7 are stamping, which the corpus has no
-    // keys for yet; the stamp is held to SPEC 6.2's literals in stamp.test.ts.
-    for (const s of ['4.1', '4.1.2', '4.1.3', '4.3', '4.3.1', '9.13', '4.5', '4.8', '4.12.1', '4.13', '4.14', '4.15.1', '4.16.2', '4.17.3', '8.3', '11']) {
+    // Not "every section": §7 is the stamp's lifecycle on a server, which no
+    // parser can be held to. §6.2 and §6.5 are the stamp and its refusals.
+    for (const s of ['4.1', '4.1.2', '4.1.3', '4.3', '4.3.1', '9.13', '4.5', '4.8', '4.12.1', '4.13', '4.14', '4.15.1', '4.16.2', '4.17.3', '6.2', '6.5', '8.3', '11']) {
       expect(covered, `no case pins §${s}`).toContain(s)
     }
   })
@@ -281,6 +321,8 @@ describe('conformance corpus', () => {
           const found = html.split(needle).length - 1
           expect(found, `${c.id} count of ${JSON.stringify(needle)}`).toBe(n)
         }
+
+        if (e.stamp) checkStamp(doc.blocks[0], e.stamp, c.id)
 
         if (c.sameDerivedIdAs !== undefined) {
           const other = parseAnvil(c.sameDerivedIdAs).blocks

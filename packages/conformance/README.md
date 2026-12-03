@@ -52,6 +52,36 @@ to be *observable* -- `data-sent="no"`, `+2 more`, an escaped script tag -- neve
 a class name that merely happens to exist in `@anvil-md/render-html`. A renderer
 with different markup should still pass everything in the first group.
 
+`stamp` is for whatever writes stamps (§6): a client, or a server checking an
+answer that arrived from elsewhere. It answers the **first** block of the source:
+
+```json
+{
+  "id": "stamp-refuses-foreign-function",
+  "spec": "6.5",
+  "source": "@choice id=slot query=\"calendar.free\"\n? When?",
+  "expect": {
+    "stamp": {
+      "answer": { "picks": ["1030"] },
+      "offered": { "fn": "calendar.busy", "rows": [{ "value": "1030", "label": "10:30" }] },
+      "refused": "notQueried"
+    }
+  }
+}
+```
+
+- `answer` is input, with exactly one key, as the host hands it over: `picks`
+  (the values picked, in click order), `fields` (a value per field name) or
+  `dials` (a notch per dial name).
+- `offered`, also input, is the rows a live block showed and the function they
+  came from (§4.1.2). Absent means the block's written rows. The case's own
+  `partial: true` is the fence still arriving.
+- The expectation is exactly one of `xml`, the whole stamp byte for byte with no
+  `at=`, `by=` or body of the host's own, and `refused`, one of the §6.5 codes:
+  `streaming`, `noId`, `wrongKind`, `notQueried`, `pickedTwice`, `notOffered`,
+  `wrongCount`, `outOfRange`, `notAField`, `failsCheck`, `notADial`,
+  `notANotch`. A refusal is matched by its code, never its sentence.
+
 ## Two guards on the corpus itself
 
 - **No case may assert nothing.** A case whose `expect` has no key the runner
