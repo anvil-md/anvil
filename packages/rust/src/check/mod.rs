@@ -118,7 +118,7 @@ pub(crate) fn settle(
 /// `min=` and `max=`, each read for the type, and dropped together when no
 /// value could lie between them.
 fn bounds(kind: FieldType, raw: &RawChecks, at: &str, warnings: &mut Vec<String>) -> Checks {
-    let mut checks = Checks::default();
+    let mut checks = Checks::none();
     for (key, value, slot) in [
         ("min", &raw.min, &mut checks.min),
         ("max", &raw.max, &mut checks.max),

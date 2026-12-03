@@ -208,7 +208,7 @@ impl Spill {
 /// The parse-time caps: a flow past them says out loud what it will not draw.
 /// The edges the block did not keep count too.
 pub(crate) fn finish(block: &mut Block, spill: &Spill) {
-    let named: HashSet<&str> = block
+    let kept: HashSet<&str> = block
         .nodes
         .iter()
         .map(|n| n.id.as_str())
@@ -218,9 +218,14 @@ pub(crate) fn finish(block: &mut Block, spill: &Spill) {
                 .iter()
                 .flat_map(|e| [e.from.as_str(), e.to.as_str()]),
         )
-        .chain(spill.names.iter().map(String::as_str))
         .collect();
-    let named = named.len();
+    let unkept = spill
+        .names
+        .iter()
+        .filter(|name| !kept.contains(name.as_str()))
+        .count();
+    let named = kept.len() + unkept;
+    block.unkept_nodes = unkept;
     if named > MAX_FLOW_NODES {
         block.warnings.push(format!(
             "{named} nodes is past the {MAX_FLOW_NODES} a flow draws; the rest are not shown"

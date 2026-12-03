@@ -155,7 +155,7 @@ pub(crate) fn field_row(rest: &str, block: &mut Block, room: &mut PatternRoom) {
         },
         placeholder,
         required,
-        checks: Checks::default(),
+        checks: Checks::none(),
     };
     check::settle(&mut field, &raw, &mut block.warnings, room);
     block.fields.push(field);

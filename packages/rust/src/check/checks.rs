@@ -15,7 +15,7 @@ const MAX_LENGTH_BOUND: u32 = 100_000;
 /// A field's checks, every one already proven satisfiable: an impossible
 /// check would lock the block forever, so the parser drops it with a warning
 /// instead (§4.3.1). [`Field::check`](crate::Field::check) runs them.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 #[non_exhaustive]
 pub struct Checks {
     /// The lower bound: a length in characters, a number or a date, by type.
@@ -39,6 +39,17 @@ struct Compiled {
 }
 
 impl Checks {
+    /// No checks: what a field row with no check cells settles to.
+    pub(crate) const fn none() -> Self {
+        Self {
+            min: None,
+            max: None,
+            pattern: None,
+            error: None,
+            compiled: None,
+        }
+    }
+
     /// Keeps `pattern`, already compiled from `source`, for every check after.
     pub(super) fn keep_compiled(&mut self, source: String, pattern: Pattern) {
         self.compiled = Some(Compiled { source, pattern });

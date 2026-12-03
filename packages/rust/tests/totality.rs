@@ -129,6 +129,21 @@ fn a_chain_keeps_a_bounded_number_of_edges_and_still_counts_every_one() {
     assert_eq!(flow.flow().edges.len(), 39);
 }
 
+/// `dropped` is what a renderer prints for the nodes it leaves out, so a node
+/// only an unkept edge names is dropped too, not forgotten.
+#[test]
+fn a_flow_counts_every_node_it_drops_whether_its_edge_was_kept_or_not() {
+    let dropped = |source: &str| parse(source, Fence::Complete).blocks[0].flow().dropped;
+    let disjoint: Vec<String> = (0..2000).map(|i| format!("- a{i} -> b{i}")).collect();
+    assert_eq!(
+        dropped(&format!("@flow id=f\n{}", disjoint.join("\n"))),
+        4000 - 40
+    );
+    let hops: Vec<String> = (0..=10_000).map(|i| i.to_string()).collect();
+    let chain = format!("@flow id=f\n- {} | {}", hops.join("->"), "L".repeat(40_000));
+    assert_eq!(dropped(&chain), 10_001 - 40);
+}
+
 #[test]
 fn a_huge_chart_is_folded_not_spread() {
     let doc = parse(

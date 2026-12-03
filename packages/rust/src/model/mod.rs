@@ -176,7 +176,7 @@ pub struct Block {
     /// `- a -> b | label` rows on @flow. A block keeps at most 1600, and past
     /// the first forty segments of a chain only as many as 1 MiB of copied
     /// labels allows; the edges it does not keep still count in the caps'
-    /// warnings.
+    /// warnings, and the nodes they name in [`FlowLayout::dropped`](crate::FlowLayout::dropped).
     pub edges: Vec<Edge>,
     /// `+` rows, one entry per line, split into cells: a card's chip strip, or
     /// one attachment per line on a @message.
@@ -191,6 +191,9 @@ pub struct Block {
     pub warnings: Vec<String>,
     /// Parsed from a [`Fence::Partial`] doc: drawn, never answered.
     streaming: bool,
+    /// On a @flow, the nodes only edges it did not keep name: still dropped,
+    /// so still counted in [`FlowLayout::dropped`](crate::FlowLayout::dropped).
+    pub(crate) unkept_nodes: usize,
 }
 
 impl Block {
@@ -213,6 +216,7 @@ impl Block {
             prose: String::new(),
             warnings: Vec::new(),
             streaming: false,
+            unkept_nodes: 0,
         }
     }
 

@@ -10,7 +10,7 @@ for block in &doc.blocks {
     for warning in &block.warnings { /* never ignore these */ }
 }
 
-let doc = parse(fence_body, Fence::Complete);  // the closing ~~~ arrived
+let doc = parse(fence_body, Fence::Complete);  // the closing fence arrived
 let stamp = doc.blocks[0].stamp(&Answer::Pick(vec!["prod".into()]), &StampOptions::new())?;
 send(stamp.to_xml());                           // the one serializer (SPEC 6.2)
 ```
@@ -92,7 +92,8 @@ fourth.
 3. A @flow block keeps at most 1600 edges in `Block::edges`, and past the
    first forty segments of a chain row only as many as 1 MiB of copied labels
    allows. Every edge still counts in the "edges is past" and "nodes is past"
-   warnings, but `flow()` lays out only the kept ones. A chain shares one
+   warnings, and every node one names in `FlowLayout::dropped`, but `flow()`
+   lays out only the kept ones. A chain shares one
    label, which the reference holds as one string; copied into every segment
    it was an allocation quadratic in the line's length (`- 0->1->…->9999 |`
    a 40 KB label took 400 MB). No input under those limits differs.
@@ -138,6 +139,3 @@ anvil-md = "0.1"
 A release of the crate is tagged `rust-v<version>`, the first `rust-v0.1.0`:
 the bare version tags (`0.6.0`) belong to the TypeScript packages, which
 version on their own.
-
-This directory has no `package.json`, so the root `packages/*` bun workspace
-glob passes over it.

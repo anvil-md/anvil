@@ -19,7 +19,8 @@ pub struct FlowLayout {
     pub ranks: Vec<Vec<usize>>,
     /// The edges between kept nodes, after the cap, in source order.
     pub edges: Vec<FlowEdge>,
-    /// How many nodes the cap left out. Never silent: a renderer prints it.
+    /// How many nodes the cap left out, the ones only an edge the block did
+    /// not keep names included. Never silent: a renderer prints it.
     pub dropped: usize,
 }
 
@@ -112,7 +113,7 @@ fn resolve_nodes(block: &Block) -> (Vec<Node>, usize) {
             }
         }
     }
-    let dropped = nodes.len().saturating_sub(MAX_FLOW_NODES);
+    let dropped = (nodes.len() + block.unkept_nodes).saturating_sub(MAX_FLOW_NODES);
     nodes.truncate(MAX_FLOW_NODES);
     (nodes, dropped)
 }
