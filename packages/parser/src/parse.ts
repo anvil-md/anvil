@@ -55,14 +55,20 @@ const TASK_KINDS = new Set<AnvilKind>(['card', 'board'])
 /** The kinds that draw a `+` row. Everywhere else it would be parsed and dropped. */
 const META_KINDS = new Set<AnvilKind>(['card', 'board', 'message', 'chart', 'flow'])
 
-/** `key=value`, `key="quoted value"`, or a bare `key` meaning true. */
+/**
+ * `key=value`, `key="quoted value"`, or a bare `key` meaning true.
+ *
+ * defineProperty, not assignment, for the same reason as liveSource's
+ * arguments: `__proto__=y` assigned hit Object.prototype's setter, which
+ * ignores a string, and the attribute vanished without a word (§11).
+ */
 function parseAttrs(s: string): Record<string, string | boolean> {
   const attrs: Record<string, string | boolean> = {}
   for (const m of s.matchAll(ATTR)) {
     const key = m[1]
     if (!key) continue
     const val = m[2] ?? m[3] ?? m[4]
-    attrs[key] = val === undefined ? true : val
+    Object.defineProperty(attrs, key, { value: val ?? true, enumerable: true, writable: true, configurable: true })
   }
   return attrs
 }

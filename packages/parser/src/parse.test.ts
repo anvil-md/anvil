@@ -31,6 +31,21 @@ describe('parseAnvil', () => {
     expect(b?.attrs.submit).toBe('Ship it')
   })
 
+  test('an attribute called __proto__ is kept like any other, never fed to the prototype setter', () => {
+    // Assignment hit Object.prototype's setter, which ignores a string, so the
+    // attribute vanished without a word: the silent drop §11 forbids.
+    for (const [src, want] of [
+      ['@choice id=x __proto__=y', 'y'],
+      ['@choice id=x __proto__', true],
+    ] as const) {
+      const attrs = parseAnvil(src).blocks[0]?.attrs ?? {}
+      expect(Object.hasOwn(attrs, '__proto__'), src).toBe(true)
+      expect(attrs.__proto__, src).toBe(want)
+      expect(Object.keys(attrs), src).toEqual(['id', '__proto__'])
+      expect(Object.getPrototypeOf(attrs), src).toBe(Object.prototype)
+    }
+  })
+
   test('escaped pipe survives as a literal', () => {
     const [b] = parseAnvil('@choice id=x\n- a | Either \\| or | pick one').blocks
     expect(b?.options[0]?.label).toBe('Either | or')

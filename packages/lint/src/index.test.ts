@@ -168,6 +168,12 @@ describe('warnings', () => {
     expect(rules('@grid cols=3 min=16rem gap=tight frame\n@note\n> x')).not.toContain('unknown-attribute')
   })
 
+  test('an attribute called __proto__ reaches the linter, so it can say it is ignored', () => {
+    // The parser used to lose it to the prototype setter, and a key that never
+    // reached b.attrs could not be reported by anything.
+    expect(messageFor('@choice id=x __proto__=y\n- a | A', 'unknown-attribute')).toContain('"__proto__="')
+  })
+
   test('empty blocks and empty containers', () => {
     expect(rules('@choice id=c\n? Q')).toContain('no-empty-block')
     expect(rules('@grid\n@end')).toContain('no-empty-container')
