@@ -17,13 +17,17 @@ Run it:
 swift test
 ```
 
-| What the corpus checks (143 cases, 2026-12-03) | State |
+| What the corpus checks (195 cases, 2026-12-03) | State |
 |---|---|
-| **Totality** -- no throw on every prefix of every source | **143 / 143** |
-| **Block model** -- kinds, ids, derived ids, prompts, options, defaults, fields and their checks, dial names and values, `steps`, task states, refs and labels, chart data and deltas, flow edges, domain, a11y, live rows | **101 / 101** |
+| **Totality** -- no throw on every prefix of every source | **195 / 195** |
+| **Block model** -- kinds, ids, derived ids, prompts, options, defaults, fields and their checks, dial names and values, `steps`, task states, refs and labels, chart data and deltas, flow edges, domain, a11y, live rows | **115 / 115** |
 | **Layout** -- `topLevelKinds`, `tree`, `maxDepth` | **8 / 8** |
 | **Warnings** -- `warningsContain` | **53 / 53** |
-| **Warnings** -- the exact list (`warnings`) | **41 / 41** |
+| **Warnings** -- the exact list (`warnings`) | **55 / 55** |
+| **Stamps** -- the exact XML, or the SPEC 6.5 refusal code (`stamp`) | **39 / 39** |
+
+`swift test` prints these counts from the corpus itself; the table is copied
+from that output.
 
 `AnvilParser.parse` has no throwing path at all, so totality is enforced by the
 type system rather than by discipline. That is the rule CLAUDE.md cares about
@@ -47,11 +51,27 @@ transcript.ledger["deploy"]?.stamp               // decided, frozen
 transcript.ledger["deploy"]?.refused             // later ones, kept and inert
 ```
 
-A stamp is refused, as the reference refuses it, with an `AnvilRefusal`: for a
-block of a fence still streaming (`.streaming`, SPEC 5), for rows offered by
-a function the block's `query=` does not call (`.notQueried`), for the same row
-picked twice (`.pickedTwice`), and for a dial name the block lacks or a notch
-off its track (`.notADial`, `.notANotch`, SPEC 8.1).
+A stamp is refused, as the reference refuses it, with an `AnvilRefusal`. Its
+`code` is the SPEC 6.5 code, and the checks run in the same order:
+
+| Case | Refused when |
+|---|---|
+| `.streaming` | the block is from a fence still arriving (SPEC 5) |
+| `.noId` | the block has no id: a `@grid`, a `@stack`, the note a stray `@end` becomes |
+| `.wrongKind` | picks on a block with no rows, fields on anything but `@input`, dials on anything but `@scale` |
+| `.notQueried` | offered rows came from a function other than the block's `query=`, or the block has none |
+| `.pickedTwice` | the same row picked twice |
+| `.notOffered` | a pick not among the rows shown |
+| `.wrongCount` | `select=one` got other than one pick |
+| `.outOfRange` | `select=many` got fewer than `min=` or more than `max=` |
+| `.notAField` | a field the `@input` does not have |
+| `.failsCheck` | a field value, or a left-out field's empty value, fails its check |
+| `.notADial` | a dial the `@scale` does not have |
+| `.notANotch` | a notch outside 1...`steps` (SPEC 8.1) |
+
+Match a refusal on `code`; the description is for people and may change. The
+corpus pins every code (`expect.stamp`), so the same bad answer gets the same
+code from both ports.
 
 Tested against SPEC 6.2's own literals (`StampSerializerTests`). Derived ids
 are the reference parser's, hash for hash (`DerivedIdTests`), because the id
@@ -64,8 +84,8 @@ They are a renderer's contract, not a parser's, and this package draws nothing.
 
 Some `blocks` keys are NOT asserted yet: `taskMeta`, `taskDetails`,
 `taskRollups`, `progress`, `meta`, `nodeIds`, `nodeStates`, `ranks` and
-`backEdges` (AnvilKit has no flow layout to rank nodes with). The 101 / 101
-above is 101 of the cases that pin a block model, judged on the keys listed in
+`backEdges` (AnvilKit has no flow layout to rank nodes with). The 115 / 115
+above is 115 of the cases that pin a block model, judged on the keys listed in
 its row -- not every key those cases pin. `derivedId` was in this list until
 2026-09-23, and the ids were wrong the whole time it was. `tree`,
 `topLevelKinds` and `maxDepth` were in it until 2026-12-03, while a flattened
