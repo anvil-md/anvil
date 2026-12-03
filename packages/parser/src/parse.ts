@@ -331,8 +331,7 @@ function finish(block: AnvilBlock, body: string[]): AnvilBlock {
   // A stat has no scale to clip, so it gets the louder complaint below instead.
   if (block.kind === 'chart') {
     const stat = chartRender(block) === 'stat'
-    const clip = stat ? null : chartClip(block)
-    if (clip) block.warnings.push(clip)
+    if (!stat) block.warnings.push(...chartClip(block))
 
     // Parsed and then not drawn is the silent drop §11 forbids, in both
     // directions: a stat has no range for min/max/goal to move, and every

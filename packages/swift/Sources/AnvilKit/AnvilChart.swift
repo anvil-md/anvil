@@ -80,70 +80,65 @@ public struct AnvilDelta: Sendable, Hashable {
 public struct AnvilDomain: Sendable, Hashable {
     public let floor: Double
     public let top: Double
-    /// True when `min=` was honoured. False when the data overrode it.
+    /// True when a `min=` left the floor off zero, clamped to the data or
+    /// not: a truncated axis announces itself either way.
     public let authoredFloor: Bool
-    /// True when `max=` was honoured. False when the data overrode it.
+    /// True when a `max=` set the top above everything drawn. One the data
+    /// reached or overruled set no scale worth mentioning.
     public let authoredTop: Bool
 
-    /// Where zero sits in the range, as a percentage. A truncated axis has to
-    /// announce itself, and this is the number the notch is drawn at.
+    /// Where zero sits in the range, as a percentage from 0 to 100. A
+    /// truncated axis has to announce itself, and this is the number the
+    /// notch is drawn at.
     public var zeroPct: Double {
-        guard top != floor else { return 0 }
-        return ((0 - floor) / (top - floor)) * 100
+        guard top > floor else { return 0 }
+        return Swift.min(100, Swift.max(0, ((0 - floor) / (top - floor)) * 100))
     }
 
-    /// Computes the range from the data and the authored bounds, and reports
-    /// any bound that had to be overruled.
+    /// The reference's `chartClip` and `chartDomain`, in one pass.
+    ///
+    /// The warnings are every bound the DATA overrules, max first, quoting
+    /// the bound as written. The range holds the data and `goal=` (a target
+    /// you cannot see is not a target); an authored bound is clamped to it,
+    /// never discarded; a flat series gets a span of one.
     static func resolve(
         values: [Double],
-        min authoredMin: Double?,
-        max authoredMax: Double?,
+        goal: Double?,
+        min authoredMin: (value: Double, raw: String)?,
+        max authoredMax: (value: Double, raw: String)?,
         line: Int?
     ) -> (domain: AnvilDomain, warnings: [AnvilWarning]) {
-        guard let dataMin = values.min(), let dataMax = values.max() else {
-            return (AnvilDomain(floor: 0, top: 0, authoredFloor: false, authoredTop: false), [])
-        }
-
         var warnings: [AnvilWarning] = []
+        if let lowest = values.min(), let highest = values.max() {
+            if let authoredMax, authoredMax.value < highest {
+                warnings.append(AnvilWarning(
+                    "max=\"\(authoredMax.raw)\" is below the largest value "
+                        + "(\(trim(highest))); using \(trim(highest)) so nothing is clipped",
+                    line: line
+                ))
+            }
+            if let authoredMin, authoredMin.value > lowest {
+                warnings.append(AnvilWarning(
+                    "min=\"\(authoredMin.raw)\" is above the smallest value "
+                        + "(\(trim(lowest))); using \(trim(lowest)) so nothing is clipped",
+                    line: line
+                ))
+            }
+        }
 
+        let drawn = values + (goal.map { [$0] } ?? [])
+        let lowest = drawn.min() ?? 0
+        let highest = drawn.max() ?? 0
         // Zero by default; negative data lowers it to reach the data.
-        var floor = Swift.min(0, dataMin)
-        var authoredFloor = false
-        if let authoredMin {
-            if authoredMin <= dataMin {
-                floor = authoredMin
-                authoredFloor = true
-            } else {
-                floor = dataMin
-                warnings.append(
-                    AnvilWarning(
-                        "min=\"\(trim(authoredMin))\" is above the smallest value "
-                            + "(\(trim(dataMin))); using \(trim(dataMin)) so nothing is clipped",
-                        line: line
-                    )
-                )
-            }
-        }
-
-        var top = dataMax
-        var authoredTop = false
-        if let authoredMax {
-            if authoredMax >= dataMax {
-                top = authoredMax
-                authoredTop = true
-            } else {
-                warnings.append(
-                    AnvilWarning(
-                        "max=\"\(trim(authoredMax))\" is below the largest value "
-                            + "(\(trim(dataMax))); using \(trim(dataMax)) so nothing is clipped",
-                        line: line
-                    )
-                )
-            }
-        }
-
+        let floor = authoredMin.map { Swift.min($0.value, lowest) } ?? Swift.min(lowest, 0)
+        var top = authoredMax.map { Swift.max($0.value, highest) } ?? highest
+        if top <= floor { top = floor + 1 }
         return (
-            AnvilDomain(floor: floor, top: top, authoredFloor: authoredFloor, authoredTop: authoredTop),
+            AnvilDomain(
+                floor: floor, top: top,
+                authoredFloor: authoredMin != nil && floor != 0,
+                authoredTop: authoredMax != nil && top > highest
+            ),
             warnings
         )
     }
@@ -166,28 +161,68 @@ public extension AnvilParser {
     /// that row rather than drawing it at zero, because "zero is a claim, and
     /// a bar of length nothing under `Mon` says Monday was nought rather than
     /// unreadable".
+    ///
+    /// The reference's `chartNumber`, its pattern spelled out by scalar:
+    /// `^([+-]?)(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\s*([kmb])?\s*%?$`, case
+    /// insensitive, ASCII digits, JavaScript's `\s`, after JavaScript's trim.
+    /// Read with `Double()` after stripping every `,` and `%`, `1e5`, `inf`,
+    /// `.5` and `1,2,3` were numbers here and refused rows there.
     static func chartValue(_ cell: String) -> Double? {
-        var text = cell.trimmingCharacters(in: .whitespaces)
-            .replacingOccurrences(of: ",", with: "")
-            .replacingOccurrences(of: "%", with: "")
-        guard !text.isEmpty else { return nil }
-
-        var multiplier = 1.0
-        if let last = text.last, let scale = magnitudes[Character(last.lowercased())] {
-            multiplier = scale
-            text = String(text.dropLast())
+        let s = Array(cell.jsTrimmed.unicodeScalars)
+        var i = 0
+        let isDigit = { (c: Unicode.Scalar) in ("0" ... "9").contains(c) }
+        func digits() -> String {
+            var run = ""
+            while i < s.count, isDigit(s[i]) { run.unicodeScalars.append(s[i]); i += 1 }
+            return run
         }
-        guard let number = Double(text) else { return nil }
-        return number * multiplier
+        func skipSpace() { while i < s.count, String.isJSSpace(s[i]) { i += 1 } }
+
+        let negative = i < s.count && s[i] == "-"
+        if i < s.count, s[i] == "-" || s[i] == "+" { i += 1 }
+
+        // The whole part: `\d+`, or groups of three after one to three digits.
+        // Any comma makes it the grouped form, because nothing that may follow
+        // the number starts with one.
+        var whole = digits()
+        guard !whole.isEmpty else { return nil }
+        if i < s.count, s[i] == "," {
+            guard whole.unicodeScalars.count <= 3 else { return nil }
+            while i < s.count, s[i] == "," {
+                i += 1
+                let group = digits()
+                guard group.unicodeScalars.count == 3 else { return nil }
+                whole += group
+            }
+        }
+        var fraction = ""
+        if i < s.count, s[i] == "." {
+            i += 1
+            fraction = digits()
+            guard !fraction.isEmpty else { return nil }
+        }
+        skipSpace()
+        var multiplier = 1.0
+        if i < s.count, let scale = magnitudes[s[i]] {
+            multiplier = scale
+            i += 1
+        }
+        skipSpace()
+        if i < s.count, s[i] == "%" { i += 1 }
+        guard i == s.count, let number = Double(fraction.isEmpty ? whole : "\(whole).\(fraction)"), number.isFinite
+        else { return nil }
+        return (negative ? -1 : 1) * number * multiplier
     }
 
     /// `better=up|down`, read loosely. Anything else is nobody saying.
     static func chartBetter(_ raw: String?) -> String? {
-        let value = (raw ?? "").trimmingCharacters(in: .whitespaces).lowercased()
+        let value = (raw ?? "").jsTrimmed.lowercased()
         return value == "up" || value == "down" ? value : nil
     }
 
-    private static var magnitudes: [Character: Double] {
-        ["k": 1_000, "m": 1_000_000, "b": 1_000_000_000]
+    /// ASCII only, either case, as the reference's `/[kmb]/i` matches: a
+    /// lowercase mapping would take the Kelvin sign `K` for `k`.
+    private static var magnitudes: [Unicode.Scalar: Double] {
+        ["k": 1_000, "K": 1_000, "m": 1_000_000, "M": 1_000_000, "b": 1_000_000_000, "B": 1_000_000_000]
     }
 }

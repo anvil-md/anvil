@@ -1170,9 +1170,18 @@ One rule, applied three times: **the range must contain every value it draws.**
    min="99.5" is above the smallest value (99.21); using 99.21 so nothing is clipped
 ```
 
+  When both bounds exclude data, both are said, `max=` first, each quoted as
+  written.
+
 - **A row whose value cell is not a number is refused, loudly, and not drawn.**
   Drawing it at zero would be worse: zero is a claim, and a bar of length
-  nothing under `Mon` says Monday was nought rather than unreadable.
+  nothing under `Mon` says Monday was nought rather than unreadable. A number
+  is an optional sign, ASCII digits either plain or grouped in threes by
+  commas (`1,234`), an optional fraction with a digit on both sides of the
+  point, an optional `k`, `m` or `b` in either case and an optional trailing
+  `%`, trimmed as JavaScript trims. `1e5`, `inf`, `0x10`, `.5`, `5.` and
+  `1,2,3` are not numbers. The same reading applies to `values=`, `was=`,
+  `min=`, `max=` and `goal=`.
 
 There is no `sort=`. The rows are already in the order the agent chose, and a
 chart that reorders a time series is lying about sequence.

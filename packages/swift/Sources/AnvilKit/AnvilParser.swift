@@ -488,7 +488,17 @@ public enum AnvilParser {
             // A `@chart` row is a datum, not an option.
             if resolvedKind == .chart {
                 let all = AnvilParser.cells(text)
-                guard all.count >= 2, let label = all.first else { return [] }
+                // SPEC 4.16.4: one cell is a bare series point, `- 42`, and
+                // said when it is no number. Dropped here, it was silent.
+                guard all.count >= 2 else {
+                    let only = all.first ?? ""
+                    guard let value = AnvilParser.chartValue(only) else {
+                        return [AnvilWarning("\"\(only)\" has no value cell; write \"- \(only) | 42\"", line: line)]
+                    }
+                    data.append(AnvilDatum(index: data.count, label: "", value: value, raw: only))
+                    return []
+                }
+                let label = all[0]
 
                 // SPEC 4.16.5: `was=` and `better=` are trailing key=value
                 // cells, unordered. Read positionally, `was=34` was the note.
@@ -527,7 +537,9 @@ public enum AnvilParser {
                 guard let value = AnvilParser.chartValue(raw) else {
                     // SPEC 4.16.2: refused, loudly, and NOT drawn. Drawing it
                     // at zero would be worse -- zero is a claim.
-                    return warnings + [AnvilWarning("\(label) has no number in its value cell, so it is not drawn", line: line)]
+                    return warnings + [AnvilWarning(
+                        "\"\(label)\" has no number in its value cell (\"\(raw)\"); row not drawn", line: line
+                    )]
                 }
                 data.append(
                     AnvilDatum(
@@ -707,8 +719,10 @@ public enum AnvilParser {
         func addField(_ body: String, line: Int) -> [AnvilWarning] {
             let all = AnvilParser.cells(body)
             var name = all.cell(0) ?? ""
-            let required = name.hasSuffix("*")
-            if required { name = String(name.dropLast()).trimmingCharacters(in: .whitespaces) }
+            // `endsWith('*')` and `slice(0, -1).trim()`, by scalar and with
+            // JavaScript's trim: `.whitespaces` kept a U+FEFF before the `*`.
+            let required = name.unicodeScalars.last == "*"
+            if required { name = String(name.unicodeScalars.dropLast()).jsTrimmed }
             guard !name.isEmpty else { return [AnvilWarning("field row with no name", line: line)] }
 
             // Checked for repeats only where fields are drawn: "only the first
@@ -850,8 +864,9 @@ public enum AnvilParser {
 
             let (resolved, domainWarnings) = AnvilDomain.resolve(
                 values: data.map(\.value),
-                min: attributes["min"]?.text.flatMap(AnvilParser.chartValue),
-                max: attributes["max"]?.text.flatMap(AnvilParser.chartValue),
+                goal: attributes["goal"]?.text.flatMap(AnvilParser.chartValue),
+                min: attributes["min"]?.text.flatMap { raw in AnvilParser.chartValue(raw).map { ($0, raw) } },
+                max: attributes["max"]?.text.flatMap { raw in AnvilParser.chartValue(raw).map { ($0, raw) } },
                 line: line
             )
             domain = resolved

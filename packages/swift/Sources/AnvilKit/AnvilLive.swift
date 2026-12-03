@@ -63,7 +63,7 @@ enum AnvilLiveRules {
         }
         var out: [AnvilWarning] = []
         let scan = arguments(in: words.dropFirst().joined(separator: " "))
-        let stray = scan.stray.trimmingCharacters(in: .whitespacesAndNewlines)
+        let stray = scan.stray.jsTrimmed
         if !stray.isEmpty { out.append(AnvilWarning("query= arguments are key=value; \"\(stray)\" is ignored", line: line)) }
         var seen: Set<String> = []
         var twice: String?
@@ -96,41 +96,41 @@ enum AnvilLiveRules {
 
     /// The reference's `([A-Za-z_][\w-]*)=(?:"([^"]*)"|'([^']*)'|(\S+))`,
     /// scanned the way a global regex scans: try at each position, and on a
-    /// miss move one character on. Hand-written so both languages read an
-    /// argument list the same way, whatever their regex engines think `\S` is.
+    /// miss move one scalar on. By scalar with JavaScript's `\s`: read by
+    /// Character, a quote with a combining mark on it closed nothing and a
+    /// U+0085 ended a value the reference reads on through.
     static func arguments(in text: String) -> (matches: [Argument], stray: String) {
-        let chars = Array(text)
+        let scalars = Array(text.unicodeScalars)
         var matches: [Argument] = []
-        var stray = ""
+        var stray = String.UnicodeScalarView()
         var i = 0
-        while i < chars.count {
-            if let (arg, end) = argument(chars, at: i) {
+        while i < scalars.count {
+            if let (arg, end) = argument(scalars, at: i) {
                 matches.append(arg)
                 i = end
             } else {
-                stray.append(chars[i])
+                stray.append(scalars[i])
                 i += 1
             }
         }
-        return (matches, stray)
+        return (matches, String(stray))
     }
 
-    private static func argument(_ chars: [Character], at start: Int) -> (Argument, Int)? {
-        func isWord(_ c: Character) -> Bool { c.isASCII && (c.isLetter || c.isNumber || c == "_") }
-        guard start < chars.count, chars[start].isASCII, chars[start].isLetter || chars[start] == "_" else { return nil }
+    private static func argument(_ s: [Unicode.Scalar], at start: Int) -> (Argument, Int)? {
+        let isWord = { (c: Unicode.Scalar) in AnvilPattern.CharSet.word.contains(c.value) }
+        guard start < s.count, s[start] == "_" || (isWord(s[start]) && !("0" ... "9").contains(s[start])) else { return nil }
         var j = start + 1
-        while j < chars.count, isWord(chars[j]) || chars[j] == "-" { j += 1 }
-        guard j < chars.count, chars[j] == "=" else { return nil }
-        let key = String(chars[start ..< j])
+        while j < s.count, isWord(s[j]) || s[j] == "-" { j += 1 }
+        guard j < s.count, s[j] == "=" else { return nil }
+        let key = String(String.UnicodeScalarView(s[start ..< j]))
         let k = j + 1
-        guard k < chars.count else { return nil }
-        if chars[k] == "\"" || chars[k] == "'",
-           let close = chars[(k + 1)...].firstIndex(of: chars[k]) {
-            return (Argument(key: key, value: String(chars[(k + 1) ..< close])), close + 1)
+        guard k < s.count else { return nil }
+        if s[k] == "\"" || s[k] == "'", let close = s[(k + 1)...].firstIndex(of: s[k]) {
+            return (Argument(key: key, value: String(String.UnicodeScalarView(s[(k + 1) ..< close]))), close + 1)
         }
         var end = k
-        while end < chars.count, !chars[end].isWhitespace { end += 1 }
+        while end < s.count, !String.isJSSpace(s[end]) { end += 1 }
         guard end > k else { return nil }
-        return (Argument(key: key, value: String(chars[k ..< end])), end)
+        return (Argument(key: key, value: String(String.UnicodeScalarView(s[k ..< end]))), end)
     }
 }

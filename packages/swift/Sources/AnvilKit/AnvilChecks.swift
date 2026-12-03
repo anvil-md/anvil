@@ -213,7 +213,8 @@ public extension AnvilDocument.Field {
             return required && value != "true" ? fail(.required) : .ok
         }
 
-        if value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return required ? fail(.required) : .ok }
+        // Blank as JavaScript trims: U+FEFF alone is blank, U+0085 is not.
+        if value.jsTrimmed.isEmpty { return required ? fail(.required) : .ok }
         if let format = AnvilChecks.format(type), !format(value) { return fail(.format) }
 
         let measure = AnvilChecks.lengthTypes.contains(type) ? String(AnvilChecks.length(value)) : value

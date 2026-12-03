@@ -975,17 +975,20 @@ export function chartDomain(block: AnvilBlock, data: AnvilDatum[] = block.data):
  * of it is a lie that nobody has to type out, which makes it worse than the one
  * @card was invented to stop.
  *
- * The data wins, exactly as the rows win over `status=`, and it says so.
+ * The data wins, exactly as the rows win over `status=`, and it says so: every
+ * bound it overrules, max first. Returning the first alone overruled a min= in
+ * silence whenever the max= was wrong too (§11).
  */
-export function chartClip(block: AnvilBlock): string | null {
-  if (!block.data.length) return null
+export function chartClip(block: AnvilBlock): string[] {
+  if (!block.data.length) return []
   const { lowest, highest } = extent(block.data.map(d => d.value))
+  const out: string[] = []
 
   const rawMax = block.attrs.max
   if (typeof rawMax === 'string') {
     const authored = chartNumber(rawMax)
     if (authored !== null && authored < highest) {
-      return `max="${rawMax}" is below the largest value (${highest}); using ${highest} so nothing is clipped`
+      out.push(`max="${rawMax}" is below the largest value (${highest}); using ${highest} so nothing is clipped`)
     }
   }
 
@@ -993,11 +996,11 @@ export function chartClip(block: AnvilBlock): string | null {
   if (typeof rawMin === 'string') {
     const authored = chartNumber(rawMin)
     if (authored !== null && authored > lowest) {
-      return `min="${rawMin}" is above the smallest value (${lowest}); using ${lowest} so nothing is clipped`
+      out.push(`min="${rawMin}" is above the smallest value (${lowest}); using ${lowest} so nothing is clipped`)
     }
   }
 
-  return null
+  return out
 }
 
 /**

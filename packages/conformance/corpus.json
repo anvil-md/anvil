@@ -2569,6 +2569,105 @@
       }
     },
     {
+      "id": "blank-and-names-trim-as-javascript-trims",
+      "spec": "4.3.1",
+      "title": "a field name trims off U+FEFF before its `*`; a U+FEFF value is blank to required, a U+0085 value is not",
+      "source": "@input id=f\n_ a\ufeff* | text\n_ b* | text",
+      "expect": {
+        "blocks": [
+          {
+            "kind": "input",
+            "verdicts": [
+              { "field": "a", "value": "x", "ok": true },
+              { "field": "b", "value": "\ufeff", "ok": false, "reason": "required" },
+              { "field": "b", "value": "\u0085", "ok": true }
+            ]
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "chart-attributes-trim-as-javascript-trims",
+      "spec": "4.16.2",
+      "title": "max= and better= trim as JavaScript trims: `max=\"9U+FEFF\"` is 9 and is refused below 12; `better=\"upU+FEFF\"` is up",
+      "source": "@chart id=c max=\"9\ufeff\"\n? C\n- a | 12\n@chart id=s render=stat better=\"up\ufeff\"\n? S\n- a | 5 | was=4",
+      "expect": {
+        "warnings": ["max=\"9\ufeff\" is below the largest value (12); using 12 so nothing is clipped"]
+      }
+    },
+    {
+      "id": "chart-number-is-the-reference-pattern",
+      "spec": "4.16.2",
+      "title": "a chart number is digits, grouped by thousands or not, an optional fraction, k/m/b and a trailing %: never 1e5, inf, 0x10, .5 or 5.",
+      "source": "@chart id=c\n? C\n- a | 1,234\n- b | 1,2,3\n- c | 5 k\n- d | 50 %\n- e | .5\n- f | 1e5\n- g | inf\n- h | 0x10\n- i | -2.5M\n- j | 1234,567\n- k | 5.\n- l | 7%k",
+      "expect": {
+        "blocks": [{ "kind": "chart", "dataLabels": ["a", "c", "d", "i"], "dataValues": [1234, 5000, 50, -2500000] }],
+        "warnings": [
+          "\"b\" has no number in its value cell (\"1,2,3\"); row not drawn",
+          "\"e\" has no number in its value cell (\".5\"); row not drawn",
+          "\"f\" has no number in its value cell (\"1e5\"); row not drawn",
+          "\"g\" has no number in its value cell (\"inf\"); row not drawn",
+          "\"h\" has no number in its value cell (\"0x10\"); row not drawn",
+          "\"j\" has no number in its value cell (\"1234,567\"); row not drawn",
+          "\"k\" has no number in its value cell (\"5.\"); row not drawn",
+          "\"l\" has no number in its value cell (\"7%k\"); row not drawn"
+        ]
+      }
+    },
+    {
+      "id": "chart-both-bounds-overruled-are-both-said",
+      "spec": "4.16.2",
+      "title": "a max= below the data and a min= above it are both overruled, so both are said, max first, quoting the bound as written",
+      "source": "@chart id=c min=50 max=1\n? C\n- a | 10\n- b | 20",
+      "expect": {
+        "warnings": [
+          "max=\"1\" is below the largest value (20); using 20 so nothing is clipped",
+          "min=\"50\" is above the smallest value (10); using 10 so nothing is clipped"
+        ]
+      }
+    },
+    {
+      "id": "chart-domain-holds-goal-span-and-flags",
+      "spec": "4.16.2",
+      "title": "the range holds goal=, a flat series gets a span of one, zero sits clamped inside it, max= equal to the data sets no scale, and a clamped min= still truncates",
+      "source": "@chart id=a goal=150\n? A\n- a | 10\n- b | 100\n@chart id=b\n? B\n- a | 0\n@chart id=c max=100\n? C\n- a | 100\n@chart id=d min=99.5\n? D\n- a | 99.21\n- b | 99.9\n@chart id=e\n? E\n- a | -5\n- b | 5\n@chart id=f min=50\n? F\n- a | 60\n- b | 100",
+      "expect": {
+        "blocks": [
+          { "kind": "chart", "domain": { "floor": 0, "top": 150, "zeroPct": 0, "authoredTop": false, "authoredFloor": false } },
+          { "kind": "chart", "domain": { "floor": 0, "top": 1, "zeroPct": 0, "authoredTop": false, "authoredFloor": false } },
+          { "kind": "chart", "domain": { "floor": 0, "top": 100, "zeroPct": 0, "authoredTop": false, "authoredFloor": false } },
+          { "kind": "chart", "domain": { "floor": 99.21, "top": 99.9, "zeroPct": 0, "authoredTop": false, "authoredFloor": true } },
+          { "kind": "chart", "domain": { "floor": -5, "top": 5, "zeroPct": 50, "authoredTop": false, "authoredFloor": false } },
+          { "kind": "chart", "domain": { "floor": 50, "top": 100, "zeroPct": 0, "authoredTop": false, "authoredFloor": true } }
+        ],
+        "warnings": ["min=\"99.5\" is above the smallest value (99.21); using 99.21 so nothing is clipped"]
+      }
+    },
+    {
+      "id": "chart-one-cell-row",
+      "spec": "4.16.4",
+      "title": "a one-cell row is a bare series point when it is a number, and said when it is not, never dropped in silence",
+      "source": "@chart id=c\n? C\n- 42\n- Mon",
+      "expect": {
+        "blocks": [{ "kind": "chart", "dataLabels": [""], "dataValues": [42] }],
+        "warnings": ["\"Mon\" has no value cell; write \"- Mon | 42\""]
+      }
+    },
+    {
+      "id": "query-arguments-read-by-scalar-and-javascript-space",
+      "spec": "4.1.2",
+      "title": "query= arguments split on JavaScript whitespace only (U+0085 is part of a value) and a quote under a combining mark is still a quote",
+      "source": "@choice id=q query=\"x.y a=1\u0085b c=\u00851\"\n? Q\n- a | A\n@choice id=r query='x.y a=\"́b\" c=d\"́'\n? Q\n- a | A",
+      "expect": {
+        "blocks": [
+          { "kind": "choice", "liveFn": "x.y", "liveArgs": { "a": "1\u0085b", "c": "\u00851" } },
+          { "kind": "choice", "liveFn": "x.y", "liveArgs": { "a": "́b", "c": "d\"́" } }
+        ],
+        "warnings": []
+      }
+    },
+    {
       "id": "stamp-refuses-to-pick-a-value-holding-a-comma",
       "spec": "6.5",
       "title": "a pick of a value holding a comma is notOffered, even when the host offered that row, so no stamp writes values=\"a,b\" for one row",

@@ -54,7 +54,7 @@ export interface BlockExpectation {
    */
   dataDeltas?: ({ diff: number; pct: number | null; tone: string } | null)[]
   /** The range the bars are drawn against, after §4.16.2 has had its say. */
-  domain?: { floor?: number; top?: number; zeroPct?: number; authoredTop?: boolean }
+  domain?: { floor?: number; top?: number; zeroPct?: number; authoredTop?: boolean; authoredFloor?: boolean }
   /** @flow nodes AFTER implied ones are resolved, in rank order. */
   nodeIds?: string[]
   nodeStates?: string[]
