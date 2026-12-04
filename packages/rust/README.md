@@ -78,7 +78,8 @@ surrogate pair, so here a prefix is cut on every character boundary.
 | `tests/stamp/` | Every test in the reference's `stamp.test.ts`: SPEC 6.2's literals, `default=` verdicts, offered rows, refusals and their codes; and what this crate refuses beyond it | 35 tests, `cargo test` |
 | `tests/read.rs` | `read_stamps`: every stamp the corpus pins and a hostile one read back as written; every shape that is not a stamp skipped without hiding the next; turns built to make a reader rescan | 6 tests, `cargo test` |
 | `tests/totality.rs` | The reference's `FIXTURES`, `HOSTILE` and `HUGE` inputs, every prefix; a 200k-row chart, a 20k-edge flow, 10k nested grids, each shape that was once quadratic, a 40k-name answer | 8 tests, `cargo test` |
-| `tests/api.rs` | What a block id's equality means, how a doc is walked, and that what the crate returns as `impl Trait` is `Send + Sync` | 3 tests, `cargo test` |
+| `tests/api.rs` | What a block id's equality means, how a doc is walked, and that what the crate returns as `impl Trait` is `Send`, `Sync`, `UnwindSafe` and `RefUnwindSafe` | 3 tests, `cargo test` |
+| `tests/scaling.rs` | That what a renderer reads per row stays one lookup however long the header: the same work at n and 4n, compared as a ratio | 1 test, `cargo test` |
 | `tests/differential/` | Record and replay against the reference itself, field by field | needs `bun`, see below |
 
 ### The differential test

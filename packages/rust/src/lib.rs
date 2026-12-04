@@ -27,6 +27,22 @@
 //! );
 //! # Ok::<(), anvil_md::Refusal>(())
 //! ```
+//!
+//! # How large a fence
+//!
+//! A [`Doc`] holds every row as its own value, so a parse's peak memory is a
+//! multiple of its input, and the shortest rows cost the most per byte:
+//!
+//! | Input | Peak memory |
+//! |---|---|
+//! | A `values=` series of one-digit numbers, the worst shape | 70 to 80x: 32 MB peaked at 2.2 GB |
+//! | Short `-` rows on a @choice or a @chart | 25 to 45x |
+//! | Rows with labels and notes | 10 to 20x |
+//! | Prose, flows | 2 to 7x |
+//!
+//! A fence written for a human to read is kilobytes, and anything under
+//! 0.5 MB peaks at about 40 MB or less. A host that parses fences from
+//! anywhere caps their length before it calls [`parse`].
 
 mod a11y;
 mod allow;
