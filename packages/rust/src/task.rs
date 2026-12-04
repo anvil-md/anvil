@@ -38,43 +38,40 @@ pub(crate) fn task_row(state: TaskState, rest: &str, block: &mut Block) {
         return;
     }
     let label = parts.next().filter(|l| !l.is_empty());
-    let meta = parts.next().unwrap_or_default();
-
-    let found = rollup_at_end(&meta);
-    // A child claiming 9 of 4 is a typo, not a count to clamp: clamping
-    // laundered it into a confident 4/4, an open row drawn 100% done.
-    let rollup = found.and_then(|(_, r)| {
-        if r.done > r.total {
-            block.warnings.push(format!(
-                "\"{}/{}\" claims more done than total; not rolled up",
-                r.done, r.total
-            ));
-            None
-        } else {
-            Some(r)
-        }
-    });
-    let meta_text = match (found, rollup) {
-        (Some((cut, _)), Some(_)) => meta[..cut]
-            .trim_end_matches(|c| js::is_space(c) || c == '·' || c == ',')
-            .to_owned(),
-        _ => meta.clone(),
-    };
-    if found.is_none() && has_count(&meta) {
-        // Mid-cell is ambiguous, "PR 3/7 checks" and "due 24/12" are not
-        // rollups, so it is refused out loud rather than guessed at.
-        block.warnings.push(format!(
-            "\"{meta}\" looks like a count but is not a rollup; write \"· n/m\" to roll it up"
-        ));
-    }
+    let (meta, rollup) = meta_cell(parts.next().unwrap_or_default(), &mut block.warnings);
     block.tasks.push(Task {
         state,
         label: label.unwrap_or_else(|| reference.clone()),
         reference,
-        meta: meta_text,
+        meta,
         detail: String::new(),
         rollup,
     });
+}
+
+/// A task's meta cell, without the rollup count it ended in, and that count.
+fn meta_cell(meta: String, warnings: &mut Vec<String>) -> (String, Option<Rollup>) {
+    let Some((cut, count)) = rollup_at_end(&meta) else {
+        if has_count(&meta) {
+            // Mid-cell is ambiguous, "PR 3/7 checks" and "due 24/12" are not
+            // rollups, so it is refused out loud rather than guessed at.
+            warnings.push(format!(
+                "\"{meta}\" looks like a count but is not a rollup; write \"· n/m\" to roll it up"
+            ));
+        }
+        return (meta, None);
+    };
+    // A child claiming 9 of 4 is a typo, not a count to clamp: clamping
+    // laundered it into a confident 4/4, an open row drawn 100% done.
+    if count.done > count.total {
+        warnings.push(format!(
+            "\"{}/{}\" claims more done than total; not rolled up",
+            count.done, count.total
+        ));
+        return (meta, None);
+    }
+    let text = meta[..cut].trim_end_matches(|c| js::is_space(c) || c == '·' || c == ',');
+    (text.to_owned(), Some(count))
 }
 
 /// `(^|\s*[·,]\s*)(\d{1,4})\s*\/\s*(\d{1,4})\s*$`: a child's own count at the

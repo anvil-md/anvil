@@ -93,23 +93,34 @@ pub(crate) fn flow_row(
     let mut parts = cells(rest).into_iter();
     let head = parts.next().unwrap_or_default();
     let (hops, undirected) = split_arrows(&head);
-    if hops.len() > 1 {
-        let chain = Chain {
-            head: &head,
-            hops: &hops,
-            undirected: &undirected,
-            boxed,
-        };
-        edge_row(&chain, parts.collect(), block, spill);
+    if hops.len() == 1 {
+        node_row(head, parts, state, block);
         return;
     }
-    if head.is_empty() {
+    if boxed {
+        // The box means "this step already has an answer", and an edge is not
+        // a step. It belongs on the node row that declares one side.
+        block.warnings.push(
+            "a [ ] state on an edge row is ignored; put it on the node row instead".to_owned(),
+        );
+    }
+    let chain = Chain {
+        head: &head,
+        hops: &hops,
+        undirected: &undirected,
+    };
+    edge_row(&chain, parts.collect(), block, spill);
+}
+
+/// `- [x] id | Label | note | shape=…`: a node, declared, its cells after the id.
+fn node_row(id: String, cells: impl Iterator<Item = String>, state: TaskState, block: &mut Block) {
+    if id.is_empty() {
         block.warnings.push("flow row with no node id".to_owned());
         return;
     }
     let mut shape = Shape::Box;
     let mut positional = Vec::new();
-    for cell in parts {
+    for cell in cells {
         let Some((_, want)) = key_cell(&cell, &SHAPE_KEY) else {
             positional.push(cell);
             continue;
@@ -125,8 +136,8 @@ pub(crate) fn flow_row(
     let mut positional = positional.into_iter();
     let label = positional.next().filter(|l| !l.is_empty());
     block.nodes.push(Node {
-        label: label.unwrap_or_else(|| head.clone()),
-        id: head,
+        label: label.unwrap_or_else(|| id.clone()),
+        id,
         note: positional.next().unwrap_or_default(),
         state,
         shape,
@@ -139,17 +150,9 @@ struct Chain<'r> {
     head: &'r str,
     hops: &'r [String],
     undirected: &'r [bool],
-    boxed: bool,
 }
 
 fn edge_row(chain: &Chain<'_>, cells: Vec<String>, block: &mut Block, spill: &mut Spill) {
-    if chain.boxed {
-        // The box means "this step already has an answer", and an edge is not
-        // a step. It belongs on the node row that declares one side.
-        block.warnings.push(
-            "a [ ] state on an edge row is ignored; put it on the node row instead".to_owned(),
-        );
-    }
     // A chain shares one label across its segments.
     let label = cells
         .into_iter()
@@ -169,22 +172,17 @@ fn edge_row(chain: &Chain<'_>, cells: Vec<String>, block: &mut Block, spill: &mu
             block
                 .warnings
                 .push(format!("\"{from} -> {to}\" points at itself"));
-            continue;
-        }
-        let copied = spill.copied.saturating_add(label.len());
-        let affordable = kept < MAX_FLOW_NODES || copied <= MAX_LABEL_COPIES;
-        if block.edges.len() >= MAX_KEPT_EDGES || !affordable {
+        } else if spill.keeps(block.edges.len(), kept, &label) {
+            kept += 1;
+            block.edges.push(Edge {
+                from: from.clone(),
+                to: to.clone(),
+                label: label.clone(),
+                undirected: chain.undirected.get(i).copied().unwrap_or(false),
+            });
+        } else {
             spill.count(from, to);
-            continue;
         }
-        spill.copied = copied;
-        kept += 1;
-        block.edges.push(Edge {
-            from: from.clone(),
-            to: to.clone(),
-            label: label.clone(),
-            undirected: chain.undirected.get(i).copied().unwrap_or(false),
-        });
     }
     if !made {
         block.warnings.push(format!(
@@ -195,6 +193,20 @@ fn edge_row(chain: &Chain<'_>, cells: Vec<String>, block: &mut Block, spill: &mu
 }
 
 impl Spill {
+    /// Whether the block keeps one more edge labeled `label`, `kept` of its
+    /// row's already kept: never past the block's edge cap, and past a row's
+    /// first forty segments only while the label copies fit their budget.
+    /// A kept edge's label copy is booked.
+    fn keeps(&mut self, edges: usize, kept: usize, label: &str) -> bool {
+        let copied = self.copied.saturating_add(label.len());
+        let affordable = kept < MAX_FLOW_NODES || copied <= MAX_LABEL_COPIES;
+        if edges >= MAX_KEPT_EDGES || !affordable {
+            return false;
+        }
+        self.copied = copied;
+        true
+    }
+
     fn count(&mut self, from: &str, to: &str) {
         self.edges += 1;
         for name in [from, to] {

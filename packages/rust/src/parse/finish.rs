@@ -82,8 +82,17 @@ fn problems(block: &Block) -> Vec<String> {
     }
     out.extend(pick::recommend_problem(block));
     out.extend(pick::default_problems(block));
-    // Parsed and never drawn is the silent drop §11 forbids. Card, board,
-    // chart and flow read their `-` rows as tasks, data and nodes; only the
+    out.extend(undrawn(block));
+    out.extend(a11y::problems(block));
+    out.extend(live::problems(block));
+    out
+}
+
+/// What the block parsed and its kind never draws. Parsed and never drawn
+/// is the silent drop §11 forbids.
+fn undrawn(block: &Block) -> Vec<String> {
+    let mut out = Vec::new();
+    // Card, board, chart and flow read their `-` rows as tasks, data and nodes; only the
     // pick kinds draw one as an option.
     let undrawn = [
         ('-', !block.options.is_empty() && !block.kind.picks()),
@@ -109,8 +118,6 @@ fn problems(block: &Block) -> Vec<String> {
     if !block.prose.is_empty() && block.kind == Kind::Board {
         out.push("@board has no prose body; use a @note beside it".to_owned());
     }
-    out.extend(a11y::problems(block));
-    out.extend(live::problems(block));
     out
 }
 
