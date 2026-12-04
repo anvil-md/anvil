@@ -21,7 +21,7 @@ import Testing
 struct ConformanceTests {
     @Test("the corpus loaded, so a zero-case pass is impossible")
     func corpusIsPresent() {
-        #expect(Corpus.cases.count == 249, "found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
+        #expect(Corpus.cases.count == 250, "found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
     }
 
     /// Prints the score. A conformance suite that can be filtered without
@@ -338,14 +338,16 @@ struct ConformanceTests {
         } else if want.answer.fields != nil {
             answer = .input(fields: .init(Corpus.answered(testCase, "fields").map { ($0.name, $0.text ?? "") }))
         } else {
-            let dials = Corpus.answered(testCase, "dials").map { ($0.name, $0.number ?? .nan) }
-            // `.scale` holds whole notches, so a fractional one cannot be
-            // handed over at all: the type refuses it before the stamp can.
-            guard dials.allSatisfy({ $0.1 == $0.1.rounded() }) else {
-                #expect(want.refused == "notANotch", "\(where_): a fractional notch is notANotch")
+            // `.scale` holds notches as Int, so a fractional one, or 1e300,
+            // cannot be handed over at all: the type refuses it before the
+            // stamp can. `Int(_:)` trapped on 1e300 and took the run down.
+            let dials = Corpus.answered(testCase, "dials").map { ($0.name, $0.number.flatMap { Int(exactly: $0) }) }
+            let notches = dials.compactMap { name, notch in notch.map { (name, $0) } }
+            guard notches.count == dials.count else {
+                #expect(want.refused == "notANotch", "\(where_): a notch no Int holds is notANotch")
                 return
             }
-            answer = .scale(values: .init(dials.map { ($0.0, Int($0.1)) }))
+            answer = .scale(values: .init(notches))
         }
 
         do {

@@ -85,9 +85,10 @@ answer that arrived from elsewhere. It answers the **first** block of the source
   thirteenth code, `badShape`, refuses an answer whose JSON is not an answer at
   all, which an answer type that is already typed cannot be handed, so no case
   carries it.
-- A port whose answer type holds whole notches only cannot be handed `2.5` at
-  all; its type refuses that case before the stamp does, and AnvilKit's runner
-  counts it as `notANotch`.
+- A port whose answer type holds machine integers cannot be handed `2.5` or
+  `1e300` at all; its type refuses those cases before the stamp does, and
+  AnvilKit's runner counts them as `notANotch`. Convert with a check
+  (`Int(exactly:)`), never a cast that traps.
 
 `read` is for whatever reads stamps back out of a turn (§6.2, "Reading a stamp
 back"). Its cases have an empty `source`. Each entry is a turn's `text`, as

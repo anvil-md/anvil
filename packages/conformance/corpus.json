@@ -1996,6 +1996,18 @@
       }
     },
     {
+      "id": "stamp-refuses-a-notch-past-every-integer-type",
+      "spec": "6.5",
+      "title": "a notch of 1e300, a whole number no machine integer holds: notANotch, never a crash",
+      "source": "@scale id=t steps=5\n% a | Lo | Hi",
+      "expect": {
+        "stamp": {
+          "answer": { "dials": { "a": 1e300 } },
+          "refused": "notANotch"
+        }
+      }
+    },
+    {
       "id": "stamp-refuses-fractional-notch",
       "spec": "6.5",
       "title": "a notch that is not a whole number: notANotch",
