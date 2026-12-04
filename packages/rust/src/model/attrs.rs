@@ -1,5 +1,8 @@
 //! A block header's attributes.
 
+use std::collections::HashMap;
+use std::fmt;
+
 /// One header attribute's value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Attr {
@@ -22,20 +25,30 @@ impl Attr {
 
 /// A block header's attributes, in the order first written. A key written
 /// twice keeps its first place and its last value.
-#[derive(Clone, Debug, PartialEq, Eq)]
+///
+/// Looked up by key in constant time: a renderer reads `better=` once per
+/// datum and `select=` once per row, and a header can be as long as an agent
+/// makes it.
+#[derive(Clone)]
 pub struct Attrs {
     entries: Vec<(String, Attr)>,
+    /// Each key's place in `entries`; derived from them, so neither compared
+    /// nor printed (RS-PUB-9).
+    index: HashMap<String, usize>,
 }
 
 impl Attrs {
-    pub(crate) const fn from_entries(entries: Vec<(String, Attr)>) -> Self {
-        Self { entries }
+    pub(crate) fn new() -> Self {
+        Self {
+            entries: Vec::new(),
+            index: HashMap::new(),
+        }
     }
 
     /// The attribute written as `key`, if any.
     #[must_use]
     pub fn get(&self, key: &str) -> Option<&Attr> {
-        self.entries.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+        self.index.get(key).map(|&i| &self.entries[i].1)
     }
 
     /// Every attribute, in the order first written.
@@ -43,11 +56,29 @@ impl Attrs {
         self.entries.iter().map(|(k, v)| (k.as_str(), v))
     }
 
-    /// Overwrites one attribute; the parser's own write-backs only.
+    /// Writes one attribute: a key already written keeps its place and takes
+    /// the new value, as a header written twice does.
     pub(crate) fn set(&mut self, key: &str, value: Attr) {
-        match self.entries.iter_mut().find(|(k, _)| k == key) {
-            Some((_, slot)) => *slot = value,
-            None => self.entries.push((key.to_owned(), value)),
+        match self.index.get(key) {
+            Some(&i) => self.entries[i].1 = value,
+            None => {
+                self.index.insert(key.to_owned(), self.entries.len());
+                self.entries.push((key.to_owned(), value));
+            }
         }
+    }
+}
+
+impl PartialEq for Attrs {
+    fn eq(&self, other: &Self) -> bool {
+        self.entries == other.entries
+    }
+}
+
+impl Eq for Attrs {}
+
+impl fmt::Debug for Attrs {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_map().entries(self.iter()).finish()
     }
 }

@@ -244,13 +244,13 @@ pub struct Block {
 }
 
 impl Block {
-    pub(crate) const fn blank(kind: Kind) -> Self {
+    pub(crate) fn blank(kind: Kind) -> Self {
         Self {
             kind,
             id: None,
             prompt: String::new(),
             subtext: String::new(),
-            attrs: Attrs::from_entries(Vec::new()),
+            attrs: Attrs::new(),
             options: Vec::new(),
             fields: Vec::new(),
             dials: Vec::new(),

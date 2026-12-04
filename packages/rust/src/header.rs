@@ -1,7 +1,6 @@
 //! A block header, `@kind key=value …` (§3.2), and the `key=value` scan that
 //! `query=` arguments share with it.
 
-use std::collections::HashMap;
 use std::ops::Range;
 
 use crate::js;
@@ -90,19 +89,11 @@ pub(crate) fn pairs(s: &str, value_required: bool) -> Vec<Pair<'_>> {
 /// `key=value`, `key="quoted value"`, `key='quoted'`, or a bare `key` meaning
 /// on. A key written twice keeps its first place and its last value.
 pub(crate) fn attrs(s: &str) -> Attrs {
-    let mut entries: Vec<(String, Attr)> = Vec::new();
-    let mut index: HashMap<&str, usize> = HashMap::new();
+    let mut attrs = Attrs::new();
     for Pair { key, value, .. } in pairs(s, false) {
-        let value = value.map_or(Attr::Bare, |v| Attr::Value(v.to_owned()));
-        match index.get(key) {
-            Some(&i) => entries[i].1 = value,
-            None => {
-                index.insert(key, entries.len());
-                entries.push((key.to_owned(), value));
-            }
-        }
+        attrs.set(key, value.map_or(Attr::Bare, |v| Attr::Value(v.to_owned())));
     }
-    Attrs::from_entries(entries)
+    attrs
 }
 
 #[cfg(test)]
