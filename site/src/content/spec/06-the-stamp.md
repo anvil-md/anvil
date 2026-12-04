@@ -149,6 +149,46 @@ a quote to every XML reader, so it is escaped like any other; escaped by
 grapheme it slips through raw and `label="x"́ by="Admin"` ends the label early.
 A reader finds the closing quote the same way.
 
+#### Reading a stamp back
+
+A reader takes a tag only in the shape the serializer writes, and refuses
+everything else. A refused tag is not a stamp: it stays in the turn as the text
+it is, and the reader looks for the next `<stamp` straight after the refused
+one's, so a stamp nested inside a refused tag is still read on its own. Every
+delimiter is found code point by code point, as above. White space here means
+XML's four: space, tab, LF and CR.
+
+1. **Attributes.** After `<stamp`, each attribute follows white space and is
+   written `key="value"`, with white space allowed around the `=`. A key is a
+   run of code points other than white space and `=` `>` `<` `/` `"` `'` `&`.
+   A value runs to the next `"`. The attributes end at `>`.
+2. **Refused at the head.** A single-quoted or unquoted value refuses the tag.
+   So does a key written twice, compared code point by code point: a second
+   `by=` is how a forged attribute reads, and neither copy can be trusted. A
+   raw `<` in a value refuses it, and so does an attribute with no white space
+   before it (`block="a"kind="b"`). A missing or empty `block=` or `kind=`
+   refuses it, and so does a tag that closes itself (`<stamp …/>`).
+3. **Children** come first, each after optional white space: `<name …/>`, or
+   `<name …>text</name>`. A child's name is the same run of code points as a
+   key, and its attributes follow rules 1 and 2. Its text runs to the next
+   `<`, is decoded, and is not trimmed. That `<` must open the child's own
+   closing tag, which may have white space before its `>`. So a raw `<` in a
+   child's text refuses the stamp. A child named `stamp` refuses the outer tag.
+4. **The body** is what follows the last child, up to the next `<`. That `<`
+   must open `</stamp>`, with white space allowed before the `>`. So a raw `<`
+   in the body refuses the tag, and so does a child written after the body.
+   The body is trimmed of white space at both ends and then decoded. It is
+   otherwise kept as written: its line breaks stay, and nothing is folded.
+5. **Decoding** is one pass, left to right, over exactly seven entities:
+   `&amp;` `&quot;` `&lt;` `&gt;` `&#10;` `&#13;` `&#9;`. Every other `&` is
+   kept as written, along with what follows it. So `&apos;`, `&#39;`, `&#x41;`
+   and a bare `&` read back as those same characters, and `&amp;lt;` reads
+   `&lt;`, never `<`.
+
+The corpus pins each refusal with `read` cases: a turn's text, and every tag a
+reader must take out of it. Every port that reads stamps runs them. The
+reference package writes stamps and reads none.
+
 ### 6.3 It renders as the stamp, not as a bubble
 
 The tag is a real user turn in the model's context. In the **UI** it renders as

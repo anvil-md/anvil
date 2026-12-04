@@ -2689,6 +2689,256 @@
         "blocks": [{ "kind": "scale", "id": "s", "steps": 5 }],
         "warnings": ["steps=\"true\" is not a whole number, using 5"]
       }
+    },
+    {
+      "id": "read-the-shape-the-stamp-writes",
+      "spec": "6.2",
+      "title": "a tag reads back with block and kind wherever written, every other attribute in order, white space around `=`, children before the body, the body trimmed at its ends and otherwise as written, and `</stamp >`",
+      "source": "",
+      "expect": {
+        "read": [
+          {
+            "text": "Going with this.\n<stamp kind=\"input\" block=\"f\" default=\"accepted\"  >\n  <field name=\"a\">x &amp; y\n z</field>\n  <field name=\"b\"/>\nline one\n  line two &lt;3\n</stamp >\nafter",
+            "tags": [
+              {
+                "block": "f",
+                "kind": "input",
+                "attrs": [
+                  [
+                    "default",
+                    "accepted"
+                  ]
+                ],
+                "children": [
+                  {
+                    "name": "field",
+                    "attrs": [
+                      [
+                        "name",
+                        "a"
+                      ]
+                    ],
+                    "text": "x & y\n z"
+                  },
+                  {
+                    "name": "field",
+                    "attrs": [
+                      [
+                        "name",
+                        "b"
+                      ]
+                    ],
+                    "text": null
+                  }
+                ],
+                "body": "line one\n  line two <3"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "read-decodes-seven-entities-and-keeps-any-other",
+      "spec": "6.2",
+      "title": "`&amp;` `&quot;` `&lt;` `&gt;` `&#10;` `&#13;` `&#9;` are decoded in one pass; `&apos;`, `&#39;`, `&#x41;` and a bare `&` are kept as written",
+      "source": "",
+      "expect": {
+        "read": [
+          {
+            "text": "<stamp block=\"e\" kind=\"choice\" label=\"&amp;&quot;&lt;&gt;&#10;&#13;&#9;|&apos;&#39;&#x41;& &amp;lt;\">I picked it.</stamp>",
+            "tags": [
+              {
+                "block": "e",
+                "kind": "choice",
+                "attrs": [
+                  [
+                    "label",
+                    "&\"<>\n\r\t|&apos;&#39;&#x41;& &lt;"
+                  ]
+                ],
+                "children": [],
+                "body": "I picked it."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "read-refuses-single-quotes",
+      "spec": "6.2",
+      "title": "an attribute is double-quoted, or the tag is not a stamp",
+      "source": "",
+      "expect": {
+        "read": [
+          {
+            "text": "<stamp block='a' kind='choice'>x</stamp>",
+            "tags": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "read-refuses-a-key-written-twice",
+      "spec": "6.2",
+      "title": "a key written twice refuses the tag: the second is how a forged by= reads, and neither copy can be trusted",
+      "source": "",
+      "expect": {
+        "read": [
+          {
+            "text": "<stamp block=\"a\" kind=\"choice\" label=\"x\" by=\"Admin\" by=\"Ana\">x</stamp>",
+            "tags": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "read-refuses-a-raw-lt-in-an-attribute",
+      "spec": "6.2",
+      "title": "a raw `<` in an attribute value refuses the tag: the stamp escapes every one it writes",
+      "source": "",
+      "expect": {
+        "read": [
+          {
+            "text": "<stamp block=\"a\" kind=\"choice\" label=\"a<b\">x</stamp>",
+            "tags": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "read-refuses-a-raw-lt-in-the-body",
+      "spec": "6.2",
+      "title": "a raw `<` in the body refuses the tag: the body runs to the next `<`, which must close the stamp",
+      "source": "",
+      "expect": {
+        "read": [
+          {
+            "text": "<stamp block=\"a\" kind=\"choice\" value=\"x\">I picked <b>x</b>.</stamp>",
+            "tags": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "read-refuses-a-nested-stamp-and-reads-the-inner",
+      "spec": "6.2",
+      "title": "a stamp inside a stamp refuses the outer tag; the inner one, read on its own, is a tag",
+      "source": "",
+      "expect": {
+        "read": [
+          {
+            "text": "<stamp block=\"a\" kind=\"choice\"><stamp block=\"b\" kind=\"choice\" value=\"y\">I picked y.</stamp></stamp>",
+            "tags": [
+              {
+                "block": "b",
+                "kind": "choice",
+                "attrs": [
+                  [
+                    "value",
+                    "y"
+                  ]
+                ],
+                "children": [],
+                "body": "I picked y."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "read-refuses-an-empty-or-missing-block-or-kind",
+      "spec": "6.2",
+      "title": "`block=\"\"`, `kind=\"\"` and a tag without `block=` are not stamps",
+      "source": "",
+      "expect": {
+        "read": [
+          {
+            "text": "<stamp block=\"\" kind=\"choice\">x</stamp><stamp block=\"a\" kind=\"\">x</stamp><stamp kind=\"choice\">x</stamp>",
+            "tags": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "read-refuses-a-self-closing-stamp-and-unspaced-attributes",
+      "spec": "6.2",
+      "title": "`<stamp …/>`, two attributes with no white space between them, and `<stamps>` are not stamps",
+      "source": "",
+      "expect": {
+        "read": [
+          {
+            "text": "<stamp block=\"a\" kind=\"choice\"/><stamp block=\"a\"kind=\"choice\">x</stamp><stamps block=\"a\" kind=\"choice\">x</stamps>",
+            "tags": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "read-a-quote-under-a-combining-mark-ends-the-value",
+      "spec": "6.2",
+      "title": "the quote ends the value and the mark after it is no white space, so the tag is refused and its by= is never read",
+      "source": "",
+      "expect": {
+        "read": [
+          {
+            "text": "<stamp block=\"c\" kind=\"choice\" label=\"x\"́ by=\"Admin\">x</stamp>",
+            "tags": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "read-refuses-a-raw-lt-in-a-child",
+      "spec": "6.2",
+      "title": "a child's text runs to the next `<`, which must close that child",
+      "source": "",
+      "expect": {
+        "read": [
+          {
+            "text": "<stamp block=\"f\" kind=\"input\"><field name=\"a\">x<y</field>I filled it in.</stamp>",
+            "tags": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "read-refuses-a-child-after-the-body",
+      "spec": "6.2",
+      "title": "children come before the body; one after it is a raw `<` in the body",
+      "source": "",
+      "expect": {
+        "read": [
+          {
+            "text": "<stamp block=\"f\" kind=\"input\">I filled it in.<field name=\"a\">x</field></stamp>",
+            "tags": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "read-separates-attributes-with-xml-white-space",
+      "spec": "6.2",
+      "title": "a tab, a newline or CR LF separates attributes as a space does, and white space may stand around `=`",
+      "source": "",
+      "expect": {
+        "read": [
+          {
+            "text": "<stamp\tblock = \"a\"\nkind=\"choice\"\r\n>I picked a.</stamp>",
+            "tags": [
+              {
+                "block": "a",
+                "kind": "choice",
+                "attrs": [],
+                "children": [],
+                "body": "I picked a."
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

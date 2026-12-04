@@ -213,6 +213,7 @@ describe('conformance corpus', () => {
         (e.htmlExcludes?.length ?? 0) > 0 ||
         Object.keys(e.htmlCount ?? {}).length > 0 ||
         e.stamp !== undefined ||
+        (e.read?.length ?? 0) > 0 ||
         e.neverThrows === true
       if (!asserts) vacuous.push(c.id)
     }
@@ -329,6 +330,19 @@ describe('conformance corpus', () => {
         }
 
         if (e.stamp) checkStamp(doc.blocks[0], e.stamp, c.id)
+
+        // §6.2 reading: the reference has no reader, so the ports run these.
+        // Held here to what a reader can return at all: a tag it took out of
+        // the text, with the block and kind every tag must name.
+        for (const [i, r] of (e.read ?? []).entries()) {
+          expect(typeof r.text, `${c.id} read[${i}] text`).toBe('string')
+          for (const [j, tag] of r.tags.entries()) {
+            const where = `${c.id} read[${i}] tag[${j}]`
+            expect(tag.block.length > 0 && tag.kind.length > 0, `${where}: a tag names its block and kind`).toBe(true)
+            expect(r.text, `${where}: the text holds no stamp tag`).toContain('<stamp')
+            expect(Array.isArray(tag.attrs) && Array.isArray(tag.children) && typeof tag.body === 'string', where).toBe(true)
+          }
+        }
 
         if (c.sameDerivedIdAs !== undefined) {
           const other = parseAnvil(c.sameDerivedIdAs).blocks

@@ -40,6 +40,30 @@ enum Corpus {
         var warningsContain: [String]?
         /// SPEC 6.2, 6.5: an answer to the first block, and its stamp or refusal.
         var stamp: StampExpectation?
+        /// SPEC 6.2: a turn's text (INPUT) and every stamp tag read out of it.
+        var read: [ReadExpectation]?
+    }
+
+    struct ReadExpectation: Sendable, Decodable {
+        var text: String
+        var tags: [ReadTag]
+    }
+
+    /// A tag as read back, unescaped: `block` and `kind` apart, every other
+    /// attribute as a `[key, value]` pair in the order written.
+    struct ReadTag: Sendable, Decodable {
+        struct Child: Sendable, Decodable {
+            var name: String
+            var attrs: [[String]]
+            /// Null for a self-closing element.
+            var text: String?
+        }
+
+        var block: String
+        var kind: String
+        var attrs: [[String]]
+        var children: [Child]
+        var body: String
     }
 
     /// `answer`, `offered` and the case's `partial` are INPUT, as a host hands
@@ -206,6 +230,9 @@ enum Corpus {
 
     /// The cases that stamp an answer, or pin why it is refused.
     static let casesWithStamp: [Case] = cases.filter { $0.expect.stamp != nil }
+
+    /// The cases that read stamp tags back out of a turn.
+    static let casesWithRead: [Case] = cases.filter { $0.expect.read != nil }
 
     /// Every prefix of a source, which the corpus requires the parser to
     /// survive. A fence arrives from a model token by token, so a prefix is a

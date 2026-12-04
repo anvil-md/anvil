@@ -21,7 +21,7 @@ import Testing
 struct ConformanceTests {
     @Test("the corpus loaded, so a zero-case pass is impossible")
     func corpusIsPresent() {
-        #expect(Corpus.cases.count == 234, "found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
+        #expect(Corpus.cases.count == 247, "found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
     }
 
     /// Prints the score. A conformance suite that can be filtered without
@@ -37,6 +37,7 @@ struct ConformanceTests {
           \(Corpus.casesWithLayout.count) pin layout (top-level kinds, tree, depth) and are asserted here
           \(Corpus.casesWithWarnings.count) require a warning and \(Corpus.casesWithExactWarnings.count) pin the exact list, all asserted here
           \(Corpus.casesWithStamp.count) stamp an answer or pin its refusal, and are asserted here
+          \(Corpus.casesWithRead.count) read stamp tags back out of a turn, and are asserted here
           \(total - withBlocks) pin no block model (warnings, layout, stamps or html only)
           kinds present: \(kinds.joined(separator: " "))
         """)
@@ -269,6 +270,46 @@ struct ConformanceTests {
     /// passed every comparison that read them.
     static func exact(_ strings: [String]) -> [[Unicode.Scalar]] {
         strings.map { Array($0.unicodeScalars) }
+    }
+
+    /// SPEC 6.2: every stamp tag read back out of a turn, scalar for scalar.
+    /// A refused tag is absent. Unasserted until 2026-12-03, while AnvilKit
+    /// read single quotes, took the first of a key written twice (a forged
+    /// `by=` read that way) and folded a multi-line body into one line.
+    @Test("stamp tags read back out of a turn as the corpus says", arguments: Corpus.casesWithRead)
+    func readsStamps(_ testCase: Corpus.Case) throws {
+        let reads = try #require(testCase.expect.read)
+        for (n, want) in reads.enumerated() {
+            let where_ = "\(testCase.id) read \(n) (SPEC \(testCase.spec))"
+            let got = AnvilStamp.read(want.text).stamps
+            #expect(Self.tags(got) == Self.tags(want.tags), "\(where_)\n\(got.map(\.xml))")
+        }
+    }
+
+    /// A tag as flat scalar lists, so `==` compares what was written rather
+    /// than what canonical equivalence calls equal.
+    static func tags(_ stamps: [AnvilStamp]) -> [[[Unicode.Scalar]]] {
+        stamps.map { stamp in
+            var out = exact([stamp.block, stamp.kind, stamp.body])
+            out += exact(stamp.attributes.flatMap { ["attr", $0.key, $0.value] })
+            for child in stamp.children {
+                out += exact([child.text == nil ? "self-closing" : "with text", child.name, child.text ?? ""])
+                out += exact(child.attributes.flatMap { ["attr", $0.key, $0.value] })
+            }
+            return out
+        }
+    }
+
+    static func tags(_ tags: [Corpus.ReadTag]) -> [[[Unicode.Scalar]]] {
+        tags.map { tag in
+            var out = exact([tag.block, tag.kind, tag.body])
+            out += exact(tag.attrs.flatMap { ["attr"] + $0 })
+            for child in tag.children {
+                out += exact([child.text == nil ? "self-closing" : "with text", child.name, child.text ?? ""])
+                out += exact(child.attrs.flatMap { ["attr"] + $0 })
+            }
+            return out
+        }
     }
 
     /// SPEC 6.2, 6.5: the stamp an answer writes, byte for byte, or the code

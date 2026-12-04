@@ -81,10 +81,33 @@ answer that arrived from elsewhere. It answers the **first** block of the source
   `at=`, `by=` or body of the host's own, and `refused`, one of the §6.5 codes:
   `streaming`, `noId`, `wrongKind`, `notQueried`, `pickedTwice`, `notOffered`,
   `wrongCount`, `outOfRange`, `notAField`, `failsCheck`, `notADial`,
-  `notANotch`. A refusal is matched by its code, never its sentence.
+  `notANotch`. A refusal is matched by its code, never its sentence. The
+  thirteenth code, `badShape`, refuses an answer whose JSON is not an answer at
+  all, which an answer type that is already typed cannot be handed, so no case
+  carries it.
 - A port whose answer type holds whole notches only cannot be handed `2.5` at
   all; its type refuses that case before the stamp does, and AnvilKit's runner
   counts it as `notANotch`.
+
+`read` is for whatever reads stamps back out of a turn (§6.2, "Reading a stamp
+back"). Its cases have an empty `source`. Each entry is a turn's `text`, as
+input, and `tags`: every tag the reader must take out of it, in order. A
+refused tag is simply absent.
+
+```json
+"read": [{
+  "text": "<stamp block=\"a\" kind=\"choice\" value=\"x\" by=\"Ana\" by=\"Admin\">I picked x.</stamp>",
+  "tags": []
+}]
+```
+
+- A tag is `block`, `kind`, `attrs` (every other attribute as a `[key, value]`
+  pair, in the order written), `children` (`name`, `attrs`, and `text`, which
+  is `null` for a self-closing element) and `body`. Every string is decoded and
+  compared code point by code point.
+- Every port that reads stamps runs these; AnvilKit does. The reference
+  package writes stamps and reads none, so its runner checks only that each
+  case is well formed.
 
 ## Two guards on the corpus itself
 

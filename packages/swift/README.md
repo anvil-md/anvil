@@ -45,7 +45,7 @@ let document = AnvilParser.parse(source, partial: !fenceClosed)  // SPEC 5
 let stamp = try AnvilAnswer.choice(option).stamp(for: block, at: .now, by: "Ana")
 send(stamp.xml)                                  // the one serializer (6.2)
 
-let read = AnvilStamp.read(humanTurnText)        // stamps back out of a turn
+let read = AnvilStamp.read(humanTurnText)        // stamps back out of a turn (6.2)
 let transcript = AnvilTranscript(turns)          // first stamp per block wins
 transcript.ledger["deploy"]?.stamp               // decided, frozen
 transcript.ledger["deploy"]?.refused             // later ones, kept and inert

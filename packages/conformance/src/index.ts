@@ -129,7 +129,32 @@ export interface StampExpectation {
   refused?: string
 }
 
+/** A `<stamp>` as a reader reads it back (§6.2), unescaped. */
+export interface ReadTag {
+  block: string
+  kind: string
+  /** Every attribute but `block` and `kind`, in the order written. */
+  attrs: [key: string, value: string][]
+  /** `text` is null for a self-closing element. */
+  children: { name: string; attrs: [key: string, value: string][]; text: string | null }[]
+  body: string
+}
+
+/**
+ * A turn's text read back into stamp tags (§6.2): `text` is the INPUT, `tags`
+ * every tag the reader must take out of it, in order. A refused tag is simply
+ * absent. Run by every port that reads stamps (AnvilKit, the Rust crate); the
+ * reference writes stamps and reads none, so its runner checks only that each
+ * case is well formed.
+ */
+export interface ReadExpectation {
+  text: string
+  tags: ReadTag[]
+}
+
 export interface CaseExpectation {
+  /** Stamp tags read back out of a turn (§6.2). */
+  read?: ReadExpectation[]
   /** Positional, top level only. Containers are checked with `tree`. */
   blocks?: BlockExpectation[]
   topLevelKinds?: string[]
