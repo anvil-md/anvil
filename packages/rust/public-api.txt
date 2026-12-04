@@ -330,6 +330,7 @@ impl core::marker::UnsafeUnpin for anvil_md::Refusal
 impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Refusal
 impl core::panic::unwind_safe::UnwindSafe for anvil_md::Refusal
 #[non_exhaustive] pub enum anvil_md::RefusalCode
+pub anvil_md::RefusalCode::BadShape
 pub anvil_md::RefusalCode::FailsCheck
 pub anvil_md::RefusalCode::NoId
 pub anvil_md::RefusalCode::NotADial

@@ -28,6 +28,9 @@ pub(super) fn open_block(line: &str) -> (Block, Cursor) {
             unknown_block(line, format!("unknown block \"@{name}\""))
         }
     };
+    if block.kind.picks() {
+        read_bounds(&mut block);
+    }
     // steps= is a @scale's (§4.8): read, clamped and warned about there only.
     let steps = if block.kind == Kind::Scale {
         read_steps(&mut block)
@@ -35,6 +38,19 @@ pub(super) fn open_block(line: &str) -> (Block, Cursor) {
         DEFAULT_STEPS
     };
     (block, Cursor::new(steps))
+}
+
+/// `min=` and `max=` on a freshly opened @choice or @gallery (§11). The stamp
+/// and the `default=` check read them as whole numbers, so one that is not
+/// is not used, and that is said, as `steps=` says it.
+fn read_bounds(block: &mut Block) {
+    for (key, using) in [("min", "1"), ("max", "every row")] {
+        let warning = block
+            .attr(key)
+            .filter(|said| whole_number(said).is_none())
+            .map(|said| format!("{key}=\"{said}\" is not a whole number, using {using}"));
+        block.warnings.extend(warning);
+    }
 }
 
 /// `steps=` on a freshly opened @scale (§11): a whole number outside 2..11 is

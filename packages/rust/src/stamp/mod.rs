@@ -184,8 +184,10 @@ impl Stamp {
     /// The wire form, exactly as §6.1 specifies it, with one escaping policy
     /// (§6.2): `&`, `"`, `<` and `>` in every attribute value and text, and
     /// a line break or a tab in an attribute value as `&#10;`, `&#13;` or
-    /// `&#9;`, which an XML reader would otherwise fold into a space.
-    /// [`read_stamps`](crate::read_stamps) undoes exactly this.
+    /// `&#9;`, which an XML reader would otherwise fold into a space. Every
+    /// other C0 control character, and DEL, is written U+FFFD everywhere.
+    /// [`read_stamps`](crate::read_stamps) undoes the entities; a replaced
+    /// control character stays U+FFFD.
     #[must_use]
     pub fn to_xml(&self) -> String {
         let mut out = String::from("<stamp");
@@ -239,7 +241,9 @@ enum Within {
 }
 
 /// The one escaping policy (§6.2), per character: a delimiter under a
-/// combining mark is still a delimiter to an XML reader.
+/// combining mark is still a delimiter to an XML reader. Every other C0
+/// control, and DEL, is written U+FFFD everywhere: no XML document may hold
+/// one, and an ESC pasted into a field reaches a terminal as a command.
 fn escape(out: &mut String, s: &str, within: Within) {
     for c in s.chars() {
         match c {
@@ -250,6 +254,8 @@ fn escape(out: &mut String, s: &str, within: Within) {
             '\n' if within == Within::Attr => out.push_str("&#10;"),
             '\r' if within == Within::Attr => out.push_str("&#13;"),
             '\t' if within == Within::Attr => out.push_str("&#9;"),
+            '\n' | '\r' | '\t' => out.push(c),
+            '\0'..='\u{1f}' | '\u{7f}' => out.push(char::REPLACEMENT_CHARACTER),
             c => out.push(c),
         }
     }
@@ -272,5 +278,19 @@ mod tests {
         assert_eq!(escaped("a\nb\rc\td", Within::Text), "a\nb\rc\td");
         // Per character: a combining mark rides on the escape, not inside it.
         assert_eq!(escaped("\"\u{301}", Within::Attr), "&quot;\u{301}");
+    }
+
+    /// No XML document may hold a C0 control or DEL, and an ESC pasted into a
+    /// field reaches a terminal as a command: each is U+FFFD, everywhere. A
+    /// tab, a line break and a return are text, and C1 controls are left.
+    #[test]
+    fn control_characters_are_replaced_everywhere() {
+        for within in [Within::Attr, Within::Text] {
+            assert_eq!(
+                escaped("a\0b\u{7}c\u{1b}[31md\u{1f}e\u{7f}f\u{85}", within),
+                "a\u{fffd}b\u{fffd}c\u{fffd}[31md\u{fffd}e\u{fffd}f\u{85}"
+            );
+        }
+        assert_eq!(escaped("\t\n\r", Within::Text), "\t\n\r");
     }
 }

@@ -39,7 +39,7 @@ pub(super) fn finish(mut block: Block, body: &[&str], spill: &Spill) -> Block {
         Kind::Flow => flow::finish(&mut block, spill),
         _ => {}
     }
-    block.id = Some(match block.attr("id").filter(|id| !id.is_empty()) {
+    block.id = Some(match authored_id(&block) {
         Some(id) => BlockId::new(id.to_owned(), false),
         None => BlockId::new(derive_id(block.kind, body), true),
     });
@@ -121,6 +121,13 @@ fn undrawn(block: &Block) -> Vec<String> {
     out
 }
 
+/// The id an author wrote, as written (§11). `id=`, a bare `id` and one that
+/// is empty once trimmed (`id=" "`) name nothing: `block=" "` was a stamp no
+/// reader could tell from one with no id at all.
+pub(super) fn authored_id(block: &Block) -> Option<&str> {
+    block.attr("id").filter(|id| !js::trim(id).is_empty())
+}
+
 /// Content-derived, never positional: streaming reorders blocks, and another
 /// client's stamp names this id. FNV-1a over the UTF-16 units of the kind, a
 /// newline, and the body with every run of space folded to one.
@@ -163,6 +170,42 @@ mod tests {
         assert_eq!(id("@choice id\n- a | A"), derived);
         assert_eq!(id("@choice id=\n- a | A"), derived);
         assert_eq!(id("@choice id=\"\"\n- a | A"), derived);
+        // Empty once trimmed is empty: `block=" "` names nothing (§11).
+        assert_eq!(id("@choice id=\" \"\n- a | A"), derived);
+        assert_eq!(id("@choice id=\"\t\u{a0}\"\n- a | A"), derived);
+        // Anything else is kept as written, spaces and all.
+        let kept = id("@choice id=\" a \"\n- a | A");
+        assert_eq!(kept.as_ref().map(BlockId::as_str), Some(" a "));
+    }
+
+    /// A layout's id earns the warning only when it names something.
+    #[test]
+    fn a_layout_id_that_names_nothing_is_not_warned_about() {
+        let warnings = |source| parse(source, Fence::Complete).blocks[0].warnings.clone();
+        let said = ["layout has no id: a @grid or @stack is never stamped, voided or targeted"];
+        assert_eq!(warnings("@grid id=g\n@end"), said);
+        // Bare, and `id=` with nothing after it reads as bare, as in the reference.
+        assert_eq!(warnings("@grid id\n@end"), said);
+        assert_eq!(warnings("@grid id=\n@end"), said);
+        assert!(warnings("@grid id=\" \"\n@end").is_empty());
+        assert!(warnings("@grid id=\"\"\n@end").is_empty());
+    }
+
+    /// `min=`/`max=` a pick cannot use as whole numbers are said (§11), as
+    /// `steps=` is; on other kinds they mean something else.
+    #[test]
+    fn pick_bounds_that_are_no_whole_number_are_said() {
+        let warnings = |source| parse(source, Fence::Complete).blocks[0].warnings.clone();
+        assert_eq!(
+            warnings("@choice id=c select=many min=2.5 max=x\n- a\n- b"),
+            [
+                "min=\"2.5\" is not a whole number, using 1",
+                "max=\"x\" is not a whole number, using every row",
+            ]
+        );
+        assert!(warnings("@choice id=c select=many min=1 max=2\n- a\n- b").is_empty());
+        assert!(warnings("@choice id=c select=many min\n- a\n- b").is_empty());
+        assert!(warnings("@chart id=c min=2.5\n- a | 3").is_empty());
     }
 
     #[test]

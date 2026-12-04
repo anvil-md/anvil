@@ -9,9 +9,9 @@
 mod finish;
 mod rows;
 
-use self::finish::finish;
+use self::finish::{authored_id, finish};
 use self::rows::{Cursor, Spent, container_row, content_row, open_block, unknown_block};
-use crate::model::{Block, Doc, Fence, Kind};
+use crate::model::{Attr, Block, Doc, Fence, Kind};
 use crate::{a11y, header, js};
 
 /// How deep layout nests. A container opened deeper is flattened: its blocks
@@ -157,11 +157,7 @@ impl<'s> Parser<'s> {
         let (mut container, _) = open_block(line);
         // A container is never stamped, voided or targeted: an id would
         // promise it could be.
-        if container
-            .attrs
-            .get("id")
-            .is_some_and(|id| id.as_str() != Some(""))
-        {
+        if container.attrs.get("id") == Some(&Attr::Bare) || authored_id(&container).is_some() {
             container.warnings.push(
                 "layout has no id: a @grid or @stack is never stamped, voided or targeted"
                     .to_owned(),

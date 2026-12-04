@@ -170,6 +170,12 @@ pub enum RefusalCode {
     Streaming,
     /// `noId`: the block has no id.
     NoId,
+    /// `badShape`: an answer whose JSON is not an answer at all. A port that
+    /// reads answers from JSON refuses with it. [`Answer`](crate::Answer)
+    /// and [`StampOptions`](crate::StampOptions) are typed, so this crate
+    /// never refuses with it; it is listed so a code another port sends
+    /// still parses.
+    BadShape,
     /// `wrongKind`: the answer is not this kind of block's answer.
     WrongKind,
     /// `notQueried`: rows offered by a function the block's `query=` does not call.
@@ -193,9 +199,10 @@ pub enum RefusalCode {
 }
 
 impl RefusalCode {
-    pub(crate) const ALL: [Self; 12] = [
+    pub(crate) const ALL: [Self; 13] = [
         Self::Streaming,
         Self::NoId,
+        Self::BadShape,
         Self::WrongKind,
         Self::NotQueried,
         Self::PickedTwice,
@@ -214,6 +221,7 @@ impl RefusalCode {
         match self {
             Self::Streaming => "streaming",
             Self::NoId => "noId",
+            Self::BadShape => "badShape",
             Self::WrongKind => "wrongKind",
             Self::NotQueried => "notQueried",
             Self::PickedTwice => "pickedTwice",
