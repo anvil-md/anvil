@@ -47,6 +47,9 @@ enum Corpus {
     struct ReadExpectation: Sendable, Decodable {
         var text: String
         var tags: [ReadTag]
+        /// The turn with its tags taken out, trimmed as JavaScript trims.
+        /// Empty: the turn was only stamps (SPEC 6.3).
+        var prose: String?
     }
 
     /// A tag as read back, unescaped: `block` and `kind` apart, every other

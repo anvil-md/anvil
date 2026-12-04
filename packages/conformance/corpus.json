@@ -3379,6 +3379,37 @@
           }
         ]
       }
+    },
+    {
+      "id": "read-prose-is-trimmed-as-javascript-trims",
+      "spec": "6.2",
+      "title": "what is left of a turn is trimmed as JavaScript's trim(): U+00A0 and U+FEFF go, so that turn was only stamps; U+0085 is no white space to JavaScript, so a turn holding one says something",
+      "source": "",
+      "expect": {
+        "read": [
+          {
+            "text": "\u0085<stamp block=\"a\" kind=\"choice\" value=\"x\" label=\"X\">I picked X.</stamp>",
+            "prose": "\u0085",
+            "tags": [
+              { "block": "a", "kind": "choice", "attrs": [["value", "x"], ["label", "X"]], "children": [], "body": "I picked X." }
+            ]
+          },
+          {
+            "text": "\u00a0\ufeff<stamp block=\"a\" kind=\"choice\" value=\"x\" label=\"X\">I picked X.</stamp>\n",
+            "prose": "",
+            "tags": [
+              { "block": "a", "kind": "choice", "attrs": [["value", "x"], ["label", "X"]], "children": [], "body": "I picked X." }
+            ]
+          },
+          {
+            "text": "Thanks.\n<stamp block=\"a\" kind=\"choice\" value=\"x\" label=\"X\">I picked X.</stamp>",
+            "prose": "Thanks.",
+            "tags": [
+              { "block": "a", "kind": "choice", "attrs": [["value", "x"], ["label", "X"]], "children": [], "body": "I picked X." }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

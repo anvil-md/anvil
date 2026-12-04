@@ -336,6 +336,7 @@ describe('conformance corpus', () => {
         // the text, with the block and kind every tag must name.
         for (const [i, r] of (e.read ?? []).entries()) {
           expect(typeof r.text, `${c.id} read[${i}] text`).toBe('string')
+          if (r.prose !== undefined) expect(typeof r.prose, `${c.id} read[${i}] prose`).toBe('string')
           for (const [j, tag] of r.tags.entries()) {
             const where = `${c.id} read[${i}] tag[${j}]`
             expect(tag.block.length > 0 && tag.kind.length > 0, `${where}: a tag names its block and kind`).toBe(true)

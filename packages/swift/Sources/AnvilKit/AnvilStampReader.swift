@@ -14,9 +14,9 @@ import Foundation
 public struct AnvilStampRead: Sendable, Equatable {
     /// Every well-formed `<stamp>` in the turn, in touch order.
     public let stamps: [AnvilStamp]
-    /// The turn with the stamps taken out, trimmed. Empty for a turn that was
-    /// only stamps -- which then renders as the blocks it answered and
-    /// nowhere else (SPEC 6.3).
+    /// The turn with the stamps taken out, trimmed as JavaScript's `trim()`
+    /// trims. Empty for a turn that was only stamps -- which then renders as
+    /// the blocks it answered and nowhere else (SPEC 6.3).
     public let prose: String
 
     public var isOnlyStamps: Bool { !stamps.isEmpty && prose.isEmpty }
@@ -53,7 +53,10 @@ public extension AnvilStamp {
             }
         }
         prose.append(contentsOf: rest)
-        return AnvilStampRead(stamps: stamps, prose: String(prose).trimmingCharacters(in: .whitespacesAndNewlines))
+        // JavaScript's trim() (SPEC 6.2): `.whitespacesAndNewlines` took a
+        // U+0085, a letter to JavaScript, and called the turn only stamps,
+        // and kept a U+FEFF, which JavaScript trims.
+        return AnvilStampRead(stamps: stamps, prose: String(prose).jsTrimmed)
     }
 }
 

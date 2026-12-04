@@ -107,6 +107,9 @@ refused tag is simply absent.
   pair, in the order written), `children` (`name`, `attrs`, and `text`, which
   is `null` for a self-closing element) and `body`. Every string is decoded and
   compared code point by code point.
+- `prose`, where a case states it, is what is left of the turn once its tags
+  are taken out, trimmed as JavaScript's `trim()` trims. `""` means the turn
+  was only stamps (§6.3).
 - Every port that reads stamps runs these; AnvilKit does. The reference
   package writes stamps and reads none, so its runner checks only that each
   case is well formed.

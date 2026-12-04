@@ -157,6 +157,12 @@ export interface ReadTag {
 export interface ReadExpectation {
   text: string
   tags: ReadTag[]
+  /**
+   * What is left of the turn once its tags are taken out, trimmed as
+   * JavaScript's `trim()` trims. Empty: the turn was only stamps, and draws as
+   * the blocks it answered (§6.3). Asserted where a case states it.
+   */
+  prose?: string
 }
 
 export interface CaseExpectation {

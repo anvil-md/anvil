@@ -2001,6 +2001,12 @@ XML's four: space, tab, LF and CR.
    and a bare `&` read back as those same characters, and `&amp;lt;` reads
    `&lt;`, never `<`.
 
+What is left of a turn once its tags are taken out, refused tags included, is
+its prose. It is trimmed as JavaScript's `trim()` trims, so U+00A0 and U+FEFF
+go and U+0085, which JavaScript does not count as white space, stays. A turn
+whose prose is then empty was only stamps, and draws as the blocks it answered
+(6.3).
+
 The corpus pins each refusal with `read` cases: a turn's text, and every tag a
 reader must take out of it. Every port that reads stamps runs them. The
 reference package writes stamps and reads none.

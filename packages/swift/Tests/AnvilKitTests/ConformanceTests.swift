@@ -21,7 +21,7 @@ import Testing
 struct ConformanceTests {
     @Test("the corpus loaded, so a zero-case pass is impossible")
     func corpusIsPresent() {
-        #expect(Corpus.cases.count == 271, "found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
+        #expect(Corpus.cases.count == 272,"found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
     }
 
     /// Prints the score. A conformance suite that can be filtered without
@@ -281,8 +281,13 @@ struct ConformanceTests {
         let reads = try #require(testCase.expect.read)
         for (n, want) in reads.enumerated() {
             let where_ = "\(testCase.id) read \(n) (SPEC \(testCase.spec))"
-            let got = AnvilStamp.read(want.text).stamps
+            let read = AnvilStamp.read(want.text)
+            let got = read.stamps
             #expect(Self.tags(got) == Self.tags(want.tags), "\(where_)\n\(got.map(\.xml))")
+            if let prose = want.prose {
+                #expect(Array(read.prose.unicodeScalars) == Array(prose.unicodeScalars), "\(where_) prose")
+                #expect(read.isOnlyStamps == (prose.isEmpty && !want.tags.isEmpty), "\(where_) only stamps")
+            }
         }
     }
 
