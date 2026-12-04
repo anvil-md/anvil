@@ -339,18 +339,34 @@ export function stampXml(s: AnvilStamp): string {
   const lines = [`<stamp${write([['block', s.block], ['kind', s.kind], ...s.attrs])}>`]
   for (const c of s.children) {
     const head = `  <${c.name}${write(c.attrs)}`
-    lines.push(c.text === undefined ? `${head}/>` : `${head}>${escapeXml(c.text)}</${c.name}>`)
+    lines.push(c.text === undefined ? `${head}/>` : `${head}>${escapeXml(c.text, 'text')}</${c.name}>`)
   }
-  if (s.body) lines.push(escapeXml(s.body))
+  if (s.body) lines.push(escapeXml(s.body, 'text'))
   lines.push('</stamp>')
   return lines.join('\n')
 }
 
 function write(attrs: readonly StampAttr[]): string {
-  return attrs.map(([k, v]) => ` ${k}="${escapeXml(v)}"`).join('')
+  return attrs.map(([k, v]) => ` ${k}="${escapeXml(v, 'attr')}"`).join('')
 }
 
-/** The one escaping policy. Text and attribute values both go through it. */
-function escapeXml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const ENTITY: Readonly<Record<string, string>> = { '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }
+const BREAK: Readonly<Record<string, string>> = { '\t': '&#9;', '\n': '&#10;', '\r': '&#13;' }
+
+/**
+ * The one escaping policy (§6.2), code point by code point. `&` `"` `<` `>`
+ * everywhere. In an attribute value also a tab, a line break and a carriage
+ * return, as `&#9;` `&#10;` `&#13;`: an XML reader folds a raw one there into
+ * a space. Every other C0 control, and DEL, is written U+FFFD everywhere: no
+ * XML document may hold one, and an ESC pasted into a field reaches a
+ * terminal as a command.
+ */
+function escapeXml(s: string, within: 'attr' | 'text'): string {
+  return s.replace(/[&"<>\u0000-\u001f\u007f]/g, c => {
+    const entity = ENTITY[c]
+    if (entity) return entity
+    const brk = BREAK[c]
+    if (brk) return within === 'attr' ? brk : c
+    return '\uFFFD'
+  })
 }

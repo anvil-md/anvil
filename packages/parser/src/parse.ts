@@ -239,6 +239,15 @@ function readSteps(block: AnvilBlock): number {
 }
 
 /**
+ * The id an author wrote, or `''` for none (§11). `id=`, a bare `id` and an id
+ * that is empty once trimmed (`id=" "`) name nothing: `block=" "` was a stamp
+ * no reader could tell from one with no id at all.
+ */
+function authoredId(v: string | boolean | undefined): string {
+  return typeof v === 'string' && v.trim() ? v : ''
+}
+
+/**
  * `min=` and `max=` on a @choice or @gallery (§11). The stamp and the default=
  * check read them as whole numbers, so one that is not is not used, and that
  * is said, as `steps=` says it.
@@ -376,8 +385,8 @@ function finish(block: AnvilBlock, body: string[]): AnvilBlock {
     }
   }
 
-  const authored = block.attrs.id
-  if (typeof authored === 'string' && authored) {
+  const authored = authoredId(block.attrs.id)
+  if (authored) {
     block.id = authored
     block.derivedId = false
   } else {
@@ -452,7 +461,7 @@ export function parseAnvil(source: string, opts: { partial?: boolean } = {}): An
       }
       return
     }
-    if (opened.block.attrs.id) {
+    if (opened.block.attrs.id === true || authoredId(opened.block.attrs.id)) {
       opened.block.warnings.push('layout has no id: a @grid or @stack is never stamped, voided or targeted')
     }
     // A container is placed at open time and never passes through finish().

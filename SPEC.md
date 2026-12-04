@@ -214,7 +214,8 @@ A key written twice keeps the later value.
 
 A bare key is present and has no value. It is not the text `true`. An
 attribute that takes text reads a bare key as no text: a bare `id` (or `id=`)
-is no id, so the block derives its own (§11) and two of them are two blocks; a
+is no id, and neither is an id that is empty once trimmed (`id=" "`), so the
+block derives its own (§11) and two of them are two blocks; a
 bare `default`, `query`, `alt` or `ask` names nothing. A switch such as
 `decorative` reads a bare key as on. `query="true"` and `alt="true"` are the
 text `true`. A warning that quotes a bare key quotes it as `true`
@@ -1144,8 +1145,8 @@ mid-grid must still render what arrived (§5).
 **L5. Layout has no identity.** No `id`, no stamp, no `for=` target, no `@void`.
 Layout is the one thing in ANVIL that cannot be answered, so it must not carry a
 single pixel that suggests otherwise. An `id=` on a container is a warning and
-is ignored; so is a bare `id`. `id=""` names nothing and is ignored without
-one.
+is ignored; so is a bare `id`. `id=""`, and an id that is empty once trimmed
+(`id=" "`), names nothing and is ignored without one.
 
 ### 4.15 `@message`
 
@@ -1935,15 +1936,29 @@ Every tag may also carry `at=` and, where more than one human can act, `by=`.
 Always include `label`/`labels` alongside `value`/`values` -- whoever summarises
 this conversation later will not remember what `br` meant.
 
+`labels=` is prose for the model, and nothing splits it back. A label may hold
+a comma, so `labels="A,1,B"` could be two labels or three. A host maps an
+answer to rows through `values=`, whose values never hold a comma (§4.1).
+
 Use **one serializer** for all of this. One escaping policy, one place to fix it
 when a label contains a quote. Every block hand-rolling its own tag is a future
 escaping bug.
 
-The policy escapes `&` `"` `<` `>` code point by code point, in attributes,
-field text and body alike. A `"` with a combining mark after it (`"́`) is still
-a quote to every XML reader, so it is escaped like any other; escaped by
-grapheme it slips through raw and `label="x"́ by="Admin"` ends the label early.
-A reader finds the closing quote the same way.
+The policy works code point by code point, in attributes, field text and body:
+
+- `&` `"` `<` `>` are written `&amp;` `&quot;` `&lt;` `&gt;` everywhere.
+- In an attribute value, a tab, a line break and a carriage return are
+  written `&#9;` `&#10;` `&#13;`. An XML reader folds a raw one inside an
+  attribute into a space, so a label with a line break would read back as
+  another label. Field text and the body keep them as they are.
+- Every other C0 control (U+0000 to U+001F) and DEL (U+007F) is written
+  U+FFFD, everywhere. No XML document may hold one, and an ESC pasted into a
+  field reaches whatever terminal prints the transcript as a command.
+
+A `"` with a combining mark after it (`"́`) is still a quote to every XML
+reader, so it is escaped like any other; escaped by grapheme it slips through
+raw and `label="x"́ by="Admin"` ends the label early. A reader finds the
+closing quote the same way.
 
 #### Reading a stamp back
 
@@ -2386,7 +2401,7 @@ takes down far more than the block.
 | a `@choice`/`@gallery` row whose value holds a comma (§4.1) | dropped before the repeat check, one warning per value: `option "a,b" is not drawn: a comma in a value reads as two picks`; returned by a `query=` function, `a row valued "a,b" was skipped: a comma in a value reads as two picks` |
 | `-` option rows on a block that draws none (`@note`, `@input`, `@scale`, `@message`) | parsed, not drawn, warn once per block |
 | `_` field rows on a block other than `@input`, `%` dial rows on a block other than `@scale` | parsed, not drawn, never checked for repeats, warn once per block: `_ rows are not drawn on @card`, `% rows are not drawn on @choice` |
-| missing `id` | derive from content (see below) |
+| missing `id`, a bare `id`, `id=`, or an id that is empty once trimmed (`id=" "`, trimmed as JavaScript's `trim()` trims) | derive from content (see below). The block is stamped, and lint judges it, as one with no id |
 | unknown field type | fall back to `text`, warn |
 | unclosed `~~~` | close at end of fence |
 | unclosed fence (streaming) | render what parsed, mark `partial`, suppress interaction |

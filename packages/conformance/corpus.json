@@ -2012,6 +2012,97 @@
       }
     },
     {
+      "id": "stamp-attributes-write-tab-newline-and-return-as-character-references",
+      "spec": "6.2",
+      "title": "a tab, a line break or a carriage return in an attribute is written &#9;, &#10;, &#13;, which a reader folds into nothing; field text and the body keep them raw",
+      "source": "@choice id=c query=\"menu.items\"\n? Pick one\n- a | A",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["b"] },
+          "offered": {
+            "fn": "menu.items",
+            "rows": [
+              { "value": "a", "label": "Tab\there" },
+              { "value": "b", "label": "Line\nbreak", "hint": "car\rriage" }
+            ]
+          },
+          "xml": "<stamp block=\"c\" kind=\"choice\" value=\"b\" label=\"Line&#10;break\" query=\"menu.items\">\n  <offered value=\"a\" label=\"Tab&#9;here\"/>\n  <offered value=\"b\" label=\"Line&#10;break\" hint=\"car&#13;riage\"/>\nI picked Line\nbreak.\n</stamp>"
+        },
+        "read": [
+          {
+            "text": "<stamp block=\"c\" kind=\"choice\" value=\"b\" label=\"Line&#10;break\" query=\"menu.items\">\n  <offered value=\"a\" label=\"Tab&#9;here\"/>\n  <offered value=\"b\" label=\"Line&#10;break\" hint=\"car&#13;riage\"/>\nI picked Line\nbreak.\n</stamp>",
+            "tags": [
+              {
+                "block": "c",
+                "kind": "choice",
+                "attrs": [["value", "b"], ["label", "Line\nbreak"], ["query", "menu.items"]],
+                "children": [
+                  { "name": "offered", "attrs": [["value", "a"], ["label", "Tab\there"]], "text": null },
+                  { "name": "offered", "attrs": [["value", "b"], ["label", "Line\nbreak"], ["hint", "car\rriage"]], "text": null }
+                ],
+                "body": "I picked Line\nbreak."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "stamp-replaces-control-characters-in-a-typed-field",
+      "spec": "6.2",
+      "title": "an escape, a NUL and a DEL pasted into a field are written U+FFFD; its tab, line break and carriage return stay",
+      "source": "@input id=f\n? Paste it here\n_ note | longtext | Note",
+      "expect": {
+        "stamp": {
+          "answer": { "fields": { "note": "a\u001b[31mred\u0000\u007f\ttab\nline\rend" } },
+          "xml": "<stamp block=\"f\" kind=\"input\">\n  <field name=\"note\">a�[31mred��\ttab\nline\rend</field>\nI filled it in.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "stamp-replaces-control-characters-in-attributes-and-body",
+      "spec": "6.2",
+      "title": "a bell, an escape and a DEL in an offered label are written U+FFFD in the label, the offered row and the body",
+      "source": "@choice id=c query=\"menu.items\"\n? Pick one\n- a | A",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["a"] },
+          "offered": {
+            "fn": "menu.items",
+            "rows": [{ "value": "a", "label": "Bell\u0007 esc\u001b del\u007f" }]
+          },
+          "xml": "<stamp block=\"c\" kind=\"choice\" value=\"a\" label=\"Bell� esc� del�\" query=\"menu.items\">\n  <offered value=\"a\" label=\"Bell� esc� del�\"/>\nI picked Bell� esc� del�.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "white-space-only-id-is-no-id",
+      "spec": "11",
+      "title": "an id that is empty once trimmed is no id: the id is derived, as for id= and a bare id, and the stamp names that",
+      "source": "@choice id=\" \"\n? One\n- a | A\n@choice id=\"\t\"\n? Two\n- a | A",
+      "expect": {
+        "blocks": [
+          { "kind": "choice", "id": "a26ee92d6", "derivedId": true },
+          { "kind": "choice", "id": "ac56d9040", "derivedId": true }
+        ],
+        "warnings": [],
+        "stamp": {
+          "answer": { "picks": ["a"] },
+          "xml": "<stamp block=\"a26ee92d6\" kind=\"choice\" value=\"a\" label=\"A\">\nI picked A.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "layout-white-space-only-id-is-no-id",
+      "spec": "4.14",
+      "title": "a @grid id that is empty once trimmed names nothing, so nothing is said about it",
+      "source": "@grid id=\" \"\n@note\n> x\n@end",
+      "expect": {
+        "blocks": [{ "kind": "grid", "id": "" }],
+        "warnings": []
+      }
+    },
+    {
       "id": "stamp-refuses-a-notch-past-every-integer-type",
       "spec": "6.5",
       "title": "a notch of 1e300, a whole number no machine integer holds: notANotch, never a crash",

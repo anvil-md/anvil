@@ -139,15 +139,29 @@ Every tag may also carry `at=` and, where more than one human can act, `by=`.
 Always include `label`/`labels` alongside `value`/`values` -- whoever summarises
 this conversation later will not remember what `br` meant.
 
+`labels=` is prose for the model, and nothing splits it back. A label may hold
+a comma, so `labels="A,1,B"` could be two labels or three. A host maps an
+answer to rows through `values=`, whose values never hold a comma (§4.1).
+
 Use **one serializer** for all of this. One escaping policy, one place to fix it
 when a label contains a quote. Every block hand-rolling its own tag is a future
 escaping bug.
 
-The policy escapes `&` `"` `<` `>` code point by code point, in attributes,
-field text and body alike. A `"` with a combining mark after it (`"́`) is still
-a quote to every XML reader, so it is escaped like any other; escaped by
-grapheme it slips through raw and `label="x"́ by="Admin"` ends the label early.
-A reader finds the closing quote the same way.
+The policy works code point by code point, in attributes, field text and body:
+
+- `&` `"` `<` `>` are written `&amp;` `&quot;` `&lt;` `&gt;` everywhere.
+- In an attribute value, a tab, a line break and a carriage return are
+  written `&#9;` `&#10;` `&#13;`. An XML reader folds a raw one inside an
+  attribute into a space, so a label with a line break would read back as
+  another label. Field text and the body keep them as they are.
+- Every other C0 control (U+0000 to U+001F) and DEL (U+007F) is written
+  U+FFFD, everywhere. No XML document may hold one, and an ESC pasted into a
+  field reaches whatever terminal prints the transcript as a command.
+
+A `"` with a combining mark after it (`"́`) is still a quote to every XML
+reader, so it is escaped like any other; escaped by grapheme it slips through
+raw and `label="x"́ by="Admin"` ends the label early. A reader finds the
+closing quote the same way.
 
 #### Reading a stamp back
 

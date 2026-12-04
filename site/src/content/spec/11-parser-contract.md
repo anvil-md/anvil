@@ -21,7 +21,7 @@ takes down far more than the block.
 | a `@choice`/`@gallery` row whose value holds a comma (§4.1) | dropped before the repeat check, one warning per value: `option "a,b" is not drawn: a comma in a value reads as two picks`; returned by a `query=` function, `a row valued "a,b" was skipped: a comma in a value reads as two picks` |
 | `-` option rows on a block that draws none (`@note`, `@input`, `@scale`, `@message`) | parsed, not drawn, warn once per block |
 | `_` field rows on a block other than `@input`, `%` dial rows on a block other than `@scale` | parsed, not drawn, never checked for repeats, warn once per block: `_ rows are not drawn on @card`, `% rows are not drawn on @choice` |
-| missing `id` | derive from content (see below) |
+| missing `id`, a bare `id`, `id=`, or an id that is empty once trimmed (`id=" "`, trimmed as JavaScript's `trim()` trims) | derive from content (see below). The block is stamped, and lint judges it, as one with no id |
 | unknown field type | fall back to `text`, warn |
 | unclosed `~~~` | close at end of fence |
 | unclosed fence (streaming) | render what parsed, mark `partial`, suppress interaction |

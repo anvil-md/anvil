@@ -114,22 +114,28 @@ public struct AnvilStamp: Identifiable, Sendable, Hashable {
         var lines = ["<stamp" + Self.write([Attribute("block", block), Attribute("kind", kind)] + attributes) + ">"]
         for child in children {
             let head = "  <\(child.name)" + Self.write(child.attributes)
-            lines.append(child.text.map { "\(head)>\(Self.escape($0))</\(child.name)>" } ?? "\(head)/>")
+            lines.append(child.text.map { "\(head)>\(Self.escape($0, inAttribute: false))</\(child.name)>" } ?? "\(head)/>")
         }
-        if !body.isEmpty { lines.append(Self.escape(body)) }
+        if !body.isEmpty { lines.append(Self.escape(body, inAttribute: false)) }
         lines.append("</stamp>")
         return lines.joined(separator: "\n")
     }
 
     private static func write(_ attributes: [Attribute]) -> String {
-        attributes.map { " \($0.key)=\"\(escape($0.value))\"" }.joined()
+        attributes.map { " \($0.key)=\"\(escape($0.value, inAttribute: true))\"" }.joined()
     }
 
-    /// The one escaping policy. Text and attribute values both go through it.
+    /// The one escaping policy (SPEC 6.2). `&` `"` `<` `>` everywhere. In an
+    /// attribute value also a tab, a line break and a carriage return, as
+    /// `&#9;` `&#10;` `&#13;`: an XML reader folds a raw one there into a
+    /// space. Every other C0 control, and DEL, is written U+FFFD everywhere:
+    /// no XML document may hold one, and an ESC pasted into a field reaches a
+    /// terminal as a command.
+    ///
     /// Scalar by scalar, as the reference escapes: matched as Characters, a
     /// `"` with a combining mark on it was not a quote, went out raw, and a
     /// label closed its attribute and forged the next one (SPEC 8.1).
-    static func escape(_ s: String) -> String {
+    static func escape(_ s: String, inAttribute: Bool) -> String {
         var out = ""
         for scalar in s.unicodeScalars {
             switch scalar {
@@ -137,6 +143,11 @@ public struct AnvilStamp: Identifiable, Sendable, Hashable {
             case "\"": out += "&quot;"
             case "<": out += "&lt;"
             case ">": out += "&gt;"
+            case "\t" where inAttribute: out += "&#9;"
+            case "\n" where inAttribute: out += "&#10;"
+            case "\r" where inAttribute: out += "&#13;"
+            case "\t", "\n", "\r": out.unicodeScalars.append(scalar)
+            case "\u{0}" ... "\u{1F}", "\u{7F}": out.unicodeScalars.append("\u{FFFD}")
             default: out.unicodeScalars.append(scalar)
             }
         }

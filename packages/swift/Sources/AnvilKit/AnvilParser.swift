@@ -476,7 +476,7 @@ public enum AnvilParser {
             // SPEC 4.14: layout has no identity, because layout cannot be
             // answered. The id is refused rather than honoured, and said when
             // it named something: `id=""` names nothing.
-            if resolvedKind?.isContainer == true, let id = attributes.removeValue(forKey: "id"), id.text?.isEmpty != true {
+            if resolvedKind?.isContainer == true, let id = attributes.removeValue(forKey: "id"), id == .bare || AnvilParser.authoredID(id) != nil {
                 headerWarnings.append(AnvilWarning(
                     "layout has no id: a @grid or @stack is never stamped, voided or targeted", line: line
                 ))
@@ -968,8 +968,9 @@ public enum AnvilParser {
             // A container has no identity at all -- not a derived one either,
             // because there is nothing to answer.
             let container = resolvedKind?.isContainer == true
-            // Authored only as non-empty text: a bare `id` and `id=` name none.
-            let authored = attributes["id"]?.text.flatMap { $0.isEmpty ? nil : $0 }
+            // Authored only as text left once trimmed (SPEC 11): a bare `id`,
+            // `id=` and `id=" "` name none.
+            let authored = AnvilParser.authoredID(attributes["id"])
             return AnvilDocument.Parsed(
                 id: container || anonymous ? "" : authored ?? AnvilParser.deriveID(kind: kind, body: body),
                 derivedId: !container && authored == nil,
@@ -1132,6 +1133,13 @@ public enum AnvilParser {
         guard inside.utf16.count <= 1 else { return nil }
         let rest = String(afterBracket[afterBracket.index(after: close)...]).jsTrimmed
         return (AnvilDocument.Task.State(known: inside.first), inside, rest)
+    }
+
+    /// The id an author wrote, or nil for none (SPEC 11). `id=`, a bare `id`
+    /// and an id that is empty once trimmed (`id=" "`) name nothing:
+    /// `block=" "` was a stamp no reader could tell from one with no id.
+    static func authoredID(_ attribute: AnvilAttribute?) -> String? {
+        attribute?.text.flatMap { $0.jsTrimmed.isEmpty ? nil : $0 }
     }
 
     /// A whole number as SPEC 11 reads one, the reference's `wholeNumber`: an
