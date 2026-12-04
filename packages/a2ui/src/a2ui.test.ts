@@ -38,7 +38,7 @@ describe('@choice select=one: the click is the signature', () => {
     expect(reply.ok).toBe(true)
     if (!reply.ok) return
     expect(reply.stamp).toBe(
-      '<stamp block="project-kind" kind="choice" value="product" label="Product UI" at="2026-11-12T14:02:00Z" by="Ana">\nI picked Product UI.\n</stamp>',
+      '<stamp block="project-kind" kind="choice" value="product" label="Product UI" at="2026-11-12T14:02:00.000Z" by="Ana">\nI picked Product UI.\n</stamp>',
     )
     r.apply(reply.messages)
     expect(onScreen(r, 'Button')).toEqual([])
@@ -152,7 +152,7 @@ describe('select=many, @input and @scale submit once', () => {
     r.set('/b0/picked', ['br', 'ed'])
     const reply = bridge.receive(r.press('b0_submit', AT))
     expect(reply.ok && reply.stamp.split('\n')[0]).toBe(
-      '<stamp block="mood" kind="gallery" values="ed,br" labels="Editorial,Brutal" at="2026-11-12T14:02:00Z">',
+      '<stamp block="mood" kind="gallery" values="ed,br" labels="Editorial,Brutal" at="2026-11-12T14:02:00.000Z">',
     )
     r.apply(reply.messages)
     expect(onScreen(r, 'Button')).toEqual([])
@@ -192,7 +192,7 @@ _ token  | secret | API key`
     const many = open('@choice id=alerts select=many default=email,push\n? Alerts?\n- email | Email\n- push | Push\n- sms | SMS')
     const reply = many.bridge.receive(many.r.press('b0_submit', AT))
     expect(reply.ok && reply.stamp.split('\n')[0]).toBe(
-      '<stamp block="alerts" kind="choice" values="email,push" labels="Email,Push" default="accepted" at="2026-11-12T14:02:00Z">',
+      '<stamp block="alerts" kind="choice" values="email,push" labels="Email,Push" default="accepted" at="2026-11-12T14:02:00.000Z">',
     )
 
     const prefs = open('@input id=prefs default=digest\n? Notifications\n_ digest | bool | Weekly digest\n_ promo | bool | Product news')
@@ -355,6 +355,25 @@ describe('the envelope is judged before the answer', () => {
     expect(two.receive({ version: '1.0', action: { ...r.press('b0_r0', AT).action, timestamp: 'yesterday' } }).ok).toBe(false)
     expect(two.receive('<stamp block="project-kind"/>').ok).toBe(false)
   })
+
+  // at= was the renderer's raw string, so anything Date.parse took was
+  // stamped as written: "Nov 12 2026", a date with no time, a local time
+  // with no zone, and February 30th rolled into March.
+  test('the timestamp is stamped as the UTC instant it names', () => {
+    const { bridge, r } = open(KIND)
+    const reply = bridge.receive(r.press('b0_r0', '2026-11-12T16:02:00.5+02:00'))
+    expect(reply.ok && reply.stamp).toContain('at="2026-11-12T14:02:00.500Z"')
+  })
+
+  test.each(['Nov 12 2026 14:02', '2026-11-12', '2026-11-12T14:02:00', '2026-02-30T10:00:00Z', '2026-11-12T24:00:00Z', ' 2026-11-12T14:02:00Z'])(
+    'a timestamp that is no ISO 8601 instant is refused: %p',
+    at => {
+      const { bridge, r } = open(KIND)
+      const reply = bridge.receive(r.press('b0_r0', at))
+      expect(!reply.ok && reply.code).toBe('badAction')
+      expect(bridge.isStamped('project-kind')).toBe(false)
+    },
+  )
 
   test('a stamp the server already held survives a restart', () => {
     const { bridge, r } = open(KIND)

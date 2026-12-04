@@ -128,9 +128,30 @@ function readAction(message: unknown): ReadAction | string {
   if (a.name !== STAMP_EVENT) return `"${String(a.name)}" is not an ${STAMP_EVENT} action`
   const context = record(a.context)
   if (typeof a.surfaceId !== 'string' || !context || typeof context.block !== 'string') return 'the action names no block'
-  const timestamp = typeof a.timestamp === 'string' && !Number.isNaN(Date.parse(a.timestamp)) ? a.timestamp : ''
-  if (!timestamp) return 'the action carries no timestamp'
+  if (typeof a.timestamp !== 'string') return 'the action carries no timestamp'
+  const timestamp = isoInstant(a.timestamp)
+  if (!timestamp) return `the action's timestamp "${a.timestamp}" is not an ISO 8601 date and time with a zone`
   return { surfaceId: a.surfaceId, block: context.block, timestamp, context }
+}
+
+const ISO = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:\d{2})$/
+
+/**
+ * A2UI's timestamp, as the UTC instant `at=` is written in, or null for
+ * anything that is not an ISO 8601 date and time with a zone. Date.parse
+ * alone took "Nov 12 2026", a bare date, a local time with no zone, and
+ * February 30th, which it rolled into March.
+ */
+function isoInstant(s: string): string | null {
+  const m = ISO.exec(s)
+  if (!m) return null
+  const [, y = '', mo = '', d = '', h = '', mi = '', sec = '00', frac = '', zone = ''] = m
+  const days = new Date(Date.UTC(Number(y), Number(mo), 0)).getUTCDate()
+  if (+mo < 1 || +mo > 12 || +d < 1 || +d > days || +h > 23 || +mi > 59 || +sec > 59) return null
+  // The ECMAScript date-time format, which every engine must parse: seconds
+  // and milliseconds always written, a longer fraction cut to milliseconds.
+  const t = Date.parse(`${y}-${mo}-${d}T${h}:${mi}:${sec}.${frac.padEnd(3, '0').slice(0, 3)}${zone}`)
+  return Number.isNaN(t) ? null : new Date(t).toISOString()
 }
 
 /** The context, as the answer its block takes. */
