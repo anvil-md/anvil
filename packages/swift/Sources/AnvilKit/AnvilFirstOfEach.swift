@@ -29,7 +29,7 @@ public struct AnvilKey: Hashable, Sendable, ExpressibleByStringLiteral, CustomSt
     }
 
     public func hash(into hasher: inout Hasher) {
-        for scalar in string.unicodeScalars { hasher.combine(scalar) }
+        string.hashScalars(into: &hasher)
     }
 }
 
@@ -37,6 +37,17 @@ extension String {
     /// `==` as the reference means it: the same scalars, in the same order.
     func isExactly(_ other: String) -> Bool {
         unicodeScalars.elementsEqual(other.unicodeScalars)
+    }
+
+    /// The hash that goes with `isExactly`: every scalar, then how many, so
+    /// two strings hashed in a row (`ab`, `c` and `a`, `bc`) differ.
+    func hashScalars(into hasher: inout Hasher) {
+        var count = 0
+        for scalar in unicodeScalars {
+            hasher.combine(scalar)
+            count += 1
+        }
+        hasher.combine(count)
     }
 }
 

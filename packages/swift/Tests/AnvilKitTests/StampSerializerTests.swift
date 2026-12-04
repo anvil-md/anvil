@@ -317,6 +317,33 @@ struct StampSerializerTests {
         }
     }
 
+    /// SPEC 3.2: two spellings are two strings. Compared as Strings, `é` and
+    /// `e` + U+0301 were one, so two stamps that write different bytes were
+    /// equal, and a Set kept one of them.
+    @Test("SPEC 3.2: stamps, attributes and children are equal scalar for scalar, never canonically")
+    func stampsCompareScalars() {
+        let (nfc, nfd) = ("\u{e9}", "e\u{301}")
+        let stamps = [
+            (AnvilStamp(block: nfc, kind: "choice"), AnvilStamp(block: nfd, kind: "choice")),
+            (AnvilStamp(block: "b", kind: nfc), AnvilStamp(block: "b", kind: nfd)),
+            (AnvilStamp(block: "b", kind: "k", body: nfc), AnvilStamp(block: "b", kind: "k", body: nfd)),
+            (AnvilStamp(block: "b", kind: "k", attributes: [.init("label", nfc)]), AnvilStamp(block: "b", kind: "k", attributes: [.init("label", nfd)])),
+            (AnvilStamp(block: "b", kind: "k", children: [.init("field", text: nfc)]), AnvilStamp(block: "b", kind: "k", children: [.init("field", text: nfd)])),
+        ]
+        for (a, b) in stamps {
+            #expect(!a.xml.isExactly(b.xml))
+            #expect(a != b, "\(a.xml)")
+            #expect(Set([a, b]).count == 2, "\(a.xml)")
+        }
+        #expect(AnvilStamp.Attribute(nfc, "v") != AnvilStamp.Attribute(nfd, "v"))
+        #expect(Set([AnvilStamp.Attribute("k", nfc), AnvilStamp.Attribute("k", nfd)]).count == 2)
+        #expect(AnvilStamp.Child(nfc) != AnvilStamp.Child(nfd))
+        #expect(Set([AnvilStamp.Child("f", text: nfc), AnvilStamp.Child("f", text: nfd)]).count == 2)
+        // The same scalars are still one stamp, whatever its local id.
+        #expect(AnvilStamp(block: nfc, kind: "k") == AnvilStamp(block: nfc, kind: "k"))
+        #expect(Set([AnvilStamp(block: nfd, kind: "k"), AnvilStamp(block: nfd, kind: "k")]).count == 1)
+    }
+
     /// SPEC 6.5. The block decides the stamp's shape and its words: AnvilKit
     /// wrote `.choice` as value= on a select=many block and stamped whatever
     /// title the answer carried, which the reference never does.

@@ -18,6 +18,10 @@ import Foundation
 /// with a real HTML element that a renderer or a model could plausibly confuse.
 public struct AnvilStamp: Identifiable, Sendable, Hashable {
     /// One `key="value"`. Ordered, because the wire form is read by people too.
+    ///
+    /// Equal scalar for scalar (SPEC 3.2), as the stamp and its children are:
+    /// compared as Strings, `é` and `e` + U+0301 were one attribute, though
+    /// they write different bytes.
     public struct Attribute: Sendable, Hashable {
         public let key: String
         public let value: String
@@ -25,6 +29,15 @@ public struct AnvilStamp: Identifiable, Sendable, Hashable {
         public init(_ key: String, _ value: String) {
             self.key = key
             self.value = value
+        }
+
+        public static func == (a: Attribute, b: Attribute) -> Bool {
+            a.key.isExactly(b.key) && a.value.isExactly(b.value)
+        }
+
+        public func hash(into hasher: inout Hasher) {
+            key.hashScalars(into: &hasher)
+            value.hashScalars(into: &hasher)
         }
     }
 
@@ -44,6 +57,22 @@ public struct AnvilStamp: Identifiable, Sendable, Hashable {
 
         public func attribute(_ key: String) -> String? {
             attributes.first { $0.key == key }?.value
+        }
+
+        public static func == (a: Child, b: Child) -> Bool {
+            guard a.name.isExactly(b.name), a.attributes == b.attributes else { return false }
+            switch (a.text, b.text) {
+            case (nil, nil): return true
+            case let (x?, y?): return x.isExactly(y)
+            default: return false
+            }
+        }
+
+        public func hash(into hasher: inout Hasher) {
+            name.hashScalars(into: &hasher)
+            hasher.combine(attributes)
+            hasher.combine(text != nil)
+            text?.hashScalars(into: &hasher)
         }
     }
 
@@ -74,16 +103,16 @@ public struct AnvilStamp: Identifiable, Sendable, Hashable {
     }
 
     public static func == (a: AnvilStamp, b: AnvilStamp) -> Bool {
-        a.block == b.block && a.kind == b.kind && a.attributes == b.attributes
-            && a.children == b.children && a.body == b.body
+        a.block.isExactly(b.block) && a.kind.isExactly(b.kind) && a.attributes == b.attributes
+            && a.children == b.children && a.body.isExactly(b.body)
     }
 
     public func hash(into hasher: inout Hasher) {
-        hasher.combine(block)
-        hasher.combine(kind)
+        block.hashScalars(into: &hasher)
+        kind.hashScalars(into: &hasher)
         hasher.combine(attributes)
         hasher.combine(children)
-        hasher.combine(body)
+        body.hashScalars(into: &hasher)
     }
 
     public func attribute(_ key: String) -> String? {
