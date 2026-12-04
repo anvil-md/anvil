@@ -3,7 +3,7 @@
 Every release of the `anvil-md` crate. It follows Semantic Versioning, and a
 release is tagged `rust-v<version>`.
 
-## 0.1.1 - unreleased
+## 0.1.1 - 2026-12-05
 
 ### Fixed
 
