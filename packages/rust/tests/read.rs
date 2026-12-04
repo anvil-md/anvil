@@ -194,3 +194,23 @@ fn the_body_is_trimmed_of_xml_white_space_only() {
     );
     assert_eq!(body(&stamp("\n&#13;x&#13;\n")).as_deref(), Some("\rx\r"));
 }
+
+/// What the stamp writes with a return in field text and body reads back
+/// with the return where it was.
+#[test]
+fn a_return_in_text_and_body_reads_back() {
+    let doc = parse("@input id=f\n_ note | longtext | Note", Fence::Complete);
+    let answer = Answer::Input(BTreeMap::from([("note".to_owned(), "a\r\nb\r".to_owned())]));
+    let options = StampOptions::new().body("one\rtwo\r");
+    let xml = doc.blocks[0]
+        .stamp(&answer, &options)
+        .map(|s| s.to_xml())
+        .unwrap_or_default();
+    assert!(
+        xml.contains("<field name=\"note\">a&#13;\nb&#13;</field>"),
+        "{xml}"
+    );
+    let tag = one(&xml);
+    assert_eq!(tag.children()[0].text(), Some("a\r\nb\r"));
+    assert_eq!(tag.body(), "one\rtwo\r");
+}

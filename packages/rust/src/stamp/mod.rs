@@ -183,9 +183,10 @@ impl Stamp {
 
     /// The wire form, exactly as §6.1 specifies it, with one escaping policy
     /// (§6.2): `&`, `"`, `<` and `>` in every attribute value and text, and
-    /// a line break or a tab in an attribute value as `&#10;`, `&#13;` or
-    /// `&#9;`, which an XML reader would otherwise fold into a space. Every
-    /// other C0 control character, and DEL, is written U+FFFD everywhere.
+    /// a line feed or a tab in an attribute value as `&#10;` or `&#9;`, which
+    /// an XML reader would otherwise fold into a space, and a return as
+    /// `&#13;` everywhere, which it would read as a line feed. Every other C0
+    /// control character, and DEL, is written U+FFFD everywhere.
     /// [`read_stamps`](crate::read_stamps) undoes the entities; a replaced
     /// control character stays U+FFFD.
     #[must_use]
@@ -232,8 +233,8 @@ fn write_attrs<'a>(out: &mut String, attrs: impl Iterator<Item = (&'a str, &'a s
     }
 }
 
-/// Where escaped text lands: an attribute value also escapes the characters
-/// an XML reader normalizes to a space there.
+/// Where escaped text lands: an attribute value also escapes the tab and
+/// line feed an XML reader normalizes to a space there.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Within {
     Attr,
@@ -241,7 +242,9 @@ enum Within {
 }
 
 /// The one escaping policy (§6.2), per character: a delimiter under a
-/// combining mark is still a delimiter to an XML reader. Every other C0
+/// combining mark is still a delimiter to an XML reader. A return is
+/// `&#13;` everywhere, as XML reads a raw one as a line feed; a tab and a
+/// line feed are escaped in an attribute value only. Every other C0
 /// control, and DEL, is written U+FFFD everywhere: no XML document may hold
 /// one, and an ESC pasted into a field reaches a terminal as a command.
 fn escape(out: &mut String, s: &str, within: Within) {
@@ -251,10 +254,10 @@ fn escape(out: &mut String, s: &str, within: Within) {
             '"' => out.push_str("&quot;"),
             '<' => out.push_str("&lt;"),
             '>' => out.push_str("&gt;"),
+            '\r' => out.push_str("&#13;"),
             '\n' if within == Within::Attr => out.push_str("&#10;"),
-            '\r' if within == Within::Attr => out.push_str("&#13;"),
             '\t' if within == Within::Attr => out.push_str("&#9;"),
-            '\n' | '\r' | '\t' => out.push(c),
+            '\n' | '\t' => out.push(c),
             '\0'..='\u{1f}' | '\u{7f}' => out.push(char::REPLACEMENT_CHARACTER),
             c => out.push(c),
         }
@@ -275,7 +278,8 @@ mod tests {
     fn escaping_covers_the_four_characters_and_attribute_breaks() {
         assert_eq!(escaped("a&\"<>'", Within::Text), "a&amp;&quot;&lt;&gt;'");
         assert_eq!(escaped("a\nb\rc\td", Within::Attr), "a&#10;b&#13;c&#9;d");
-        assert_eq!(escaped("a\nb\rc\td", Within::Text), "a\nb\rc\td");
+        // In text a return is escaped too, a tab and a line feed are not.
+        assert_eq!(escaped("a\nb\rc\td", Within::Text), "a\nb&#13;c\td");
         // Per character: a combining mark rides on the escape, not inside it.
         assert_eq!(escaped("\"\u{301}", Within::Attr), "&quot;\u{301}");
     }
@@ -291,6 +295,6 @@ mod tests {
                 "a\u{fffd}b\u{fffd}c\u{fffd}[31md\u{fffd}e\u{fffd}f\u{85}"
             );
         }
-        assert_eq!(escaped("\t\n\r", Within::Text), "\t\n\r");
+        assert_eq!(escaped("\t\n\r", Within::Text), "\t\n&#13;");
     }
 }

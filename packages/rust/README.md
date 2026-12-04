@@ -56,12 +56,14 @@ cargo test --test corpus -- --nocapture
 | Clean parse: `warnings` exactly | 98 / 98 |
 | Required warnings: `warningsContain` | 53 / 53 |
 | Derived ids: `sameDerivedIdAs` | 1 / 1 |
-| Stamps: `stamp`, byte for byte, or the refusal's §6.5 code | 67 / 67 |
+| Stamps: `stamp`, byte for byte, or the refusal's §6.5 code | 66 / 67 |
 | Reading stamps: `read`, every tag in a turn, in order | 14 / 14 |
 | HTML: `htmlContains`, `htmlExcludes`, `htmlCount` | not run (55 cases) |
 
-`ANVIL_CORPUS=<path to corpus.json>` runs the same suites against another
-checkout's corpus.
+The one stamp case that fails, `stamp-replaces-control-characters-in-a-typed-field`,
+pins a raw return in field text, which this crate writes `&#13;` (under
+"Ahead of the reference"). `ANVIL_CORPUS=<path to corpus.json>` runs the
+same suites against another checkout's corpus.
 
 Every key the reference runner reads is asserted, the task, progress, flow
 and domain keys included. A stamp case answers the first block: its XML is
@@ -80,7 +82,7 @@ surrogate pair, so here a prefix is cut on every character boundary.
 | Suite | What it pins | Runs |
 |---|---|---|
 | `tests/stamp/` | Every test in the reference's `stamp.test.ts`: SPEC 6.2's literals, `default=` verdicts, offered rows, refusals and their codes; and what this crate refuses beyond it | 35 tests, `cargo test` |
-| `tests/read.rs` | `read_stamps`: every stamp the corpus pins and a hostile one read back as written; every shape that is not a stamp skipped without hiding the next; a `block=` or `kind=` of white space refused; the body trimmed of XML's white space only; turns built to make a reader rescan | 8 tests, `cargo test` |
+| `tests/read.rs` | `read_stamps`: every stamp the corpus pins and a hostile one read back as written; every shape that is not a stamp skipped without hiding the next; a `block=` or `kind=` of white space refused; the body trimmed of XML's white space only; a return in field text and body read back; turns built to make a reader rescan | 9 tests, `cargo test` |
 | `tests/totality.rs` | The reference's `FIXTURES`, `HOSTILE` and `HUGE` inputs, every prefix; a 200k-row chart, a 20k-edge flow, 10k nested grids, each shape that was once quadratic, a 40k-name answer | 8 tests, `cargo test` |
 | `tests/api.rs` | What a block id's equality means, how a doc is walked, and that what the crate returns as `impl Trait` is `Send`, `Sync`, `UnwindSafe` and `RefUnwindSafe` | 3 tests, `cargo test` |
 | `tests/scaling.rs` | That what a renderer reads per row stays one lookup however long the header: the same work at n and 4n, compared as a ratio | 1 test, `cargo test` |
@@ -106,7 +108,10 @@ U+FEFF, U+0085, the Kelvin sign, an astral emoji, a lone `\r`) and the ones
 a stamp may not write raw (ESC, DEL).
 
 The default run compares 28,888 sources, and a deeper one
-(`ANVIL_DIFF_MUTANTS=300 ANVIL_DIFF_SEED=424242`) 137,632; none differ.
+(`ANVIL_DIFF_MUTANTS=300 ANVIL_DIFF_SEED=424242`) 137,632. None differ
+beyond the return escaped in text under "Ahead of the reference", which the
+test folds out of both records before it compares them again: 443 sources
+in the default run and 5,398 in the deeper one differ by that alone.
 `ANVIL_PARSER=<path to parser/src/index.ts>` replays another checkout's
 reference instead of this one's, and `ANVIL_CORPUS` swaps the corpus.
 
@@ -124,10 +129,15 @@ them.
 
 ### Ahead of the reference
 
-One rule here that SPEC and the corpus have not written down yet: the
-stamp reader refuses a `block=` or `kind=` that is empty once trimmed, as it
-refuses an empty one. It names nothing, as an `id=` that is empty once
-trimmed is no id. The reference writes stamps and reads none.
+Two rules here that SPEC and the corpus have not written down yet:
+
+- The stamp writes a return as `&#13;` in field text and the body too, as
+  it does in an attribute value: XML reads a raw one as a line feed. A tab
+  and a line feed stay raw there.
+- The stamp reader refuses a `block=` or `kind=` that is empty once
+  trimmed, as it refuses an empty one. It names nothing, as an `id=` that
+  is empty once trimmed is no id. The reference writes stamps and reads
+  none.
 
 `RefusalCode` lists all thirteen SPEC §6.5 codes, `badShape` among them,
 which only a port that reads its answers from JSON refuses with: this

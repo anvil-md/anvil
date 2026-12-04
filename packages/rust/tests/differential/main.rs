@@ -122,26 +122,56 @@ fn the_rust_parser_answers_what_the_reference_answers() {
     let recorded = recorded.as_array().expect("record.ts writes a list");
     assert_eq!(recorded.len(), inputs.len());
 
-    let mut differ = 0;
+    let (mut differ, mut known) = (0, 0);
     for ((source, fence), want) in inputs.iter().zip(recorded) {
         let doc = parse(source, *fence);
-        let got = json!({
+        let mut got = json!({
             "partial": *fence == Fence::Partial,
             "blocks": doc.blocks.iter().map(record).collect::<Vec<_>>(),
         });
         let Some(path) = first_difference(&got, want, String::new()) else {
             continue;
         };
+        let mut want = want.clone();
+        fold_returns(&mut got);
+        fold_returns(&mut want);
+        if first_difference(&got, &want, String::new()).is_none() {
+            known += 1;
+            continue;
+        }
         differ += 1;
         if differ <= 25 {
             println!("DIFF {source:?}\n  at {path}");
         }
     }
     println!(
-        "{} sources: {differ} differ from the reference",
+        "{} sources: {differ} differ from the reference, {known} only by a return escaped in text, which it has not landed yet",
         inputs.len()
     );
     assert_eq!(differ, 0);
+}
+
+/// The one rule this crate has and the reference has not landed yet, folded
+/// out of both records so that nothing else hides behind it (README, "Ahead
+/// of the reference"): a return in a stamp's field text or body is written
+/// `&#13;`, where the reference writes it raw. Both sides already escape one
+/// in an attribute value, so every `&#13;` reads as a raw return on both.
+/// Delete it, and the `known` count, once the reference escapes it too.
+fn fold_returns(v: &mut Value) {
+    match v {
+        Value::Object(map) => {
+            if let Some(Value::Array(stamps)) = map.get_mut("stamps") {
+                for stamp in stamps.iter_mut() {
+                    if let Some(xml) = stamp.as_str() {
+                        *stamp = Value::from(xml.replace("&#13;", "\r"));
+                    }
+                }
+            }
+            map.values_mut().for_each(fold_returns);
+        }
+        Value::Array(items) => items.iter_mut().for_each(fold_returns),
+        _ => {}
+    }
 }
 
 /// Every corpus source and parse.test.ts input, each of its prefixes, and
