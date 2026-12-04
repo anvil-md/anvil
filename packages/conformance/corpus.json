@@ -1996,6 +1996,22 @@
       }
     },
     {
+      "id": "pick-bounds-that-are-no-whole-number-are-not-used",
+      "spec": "11",
+      "title": "a min= or max= that is no whole number is not used, and says so: min is 1, max is every row",
+      "source": "@choice id=c select=many min=2.5 max=x\n? Q\n- a | A\n- b | B\n- c | C",
+      "expect": {
+        "warnings": [
+          "min=\"2.5\" is not a whole number, using 1",
+          "max=\"x\" is not a whole number, using every row"
+        ],
+        "stamp": {
+          "answer": { "picks": ["a", "b", "c"] },
+          "xml": "<stamp block=\"c\" kind=\"choice\" values=\"a,b,c\" labels=\"A,B,C\">\nI picked A, B and C.\n</stamp>"
+        }
+      }
+    },
+    {
       "id": "stamp-refuses-a-notch-past-every-integer-type",
       "spec": "6.5",
       "title": "a notch of 1e300, a whole number no machine integer holds: notANotch, never a crash",

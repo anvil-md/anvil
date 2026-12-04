@@ -238,6 +238,20 @@ function readSteps(block: AnvilBlock): number {
   return steps
 }
 
+/**
+ * `min=` and `max=` on a @choice or @gallery (§11). The stamp and the default=
+ * check read them as whole numbers, so one that is not is not used, and that
+ * is said, as `steps=` says it.
+ */
+function readBounds(block: AnvilBlock): void {
+  for (const [key, using] of [['min', '1'], ['max', 'every row']] as const) {
+    const said = block.attrs[key]
+    if (typeof said === 'string' && wholeNumber(said) === null) {
+      block.warnings.push(`${key}="${said}" is not a whole number, using ${using}`)
+    }
+  }
+}
+
 function unknownBlock(line: string, what: string): AnvilBlock {
   const block = blank('note')
   block.attrs.tone = 'warn'
@@ -252,6 +266,7 @@ function openBlock(line: string): Cursor {
   const known = KIND_SET.has(rawKind)
   const block = known ? blank(rawKind as AnvilKind) : unknownBlock(line, `unknown block "@${rawKind || '?'}"`)
   if (known) block.attrs = parseAttrs(m?.[2] ?? '')
+  if (PICK_KINDS.has(block.kind)) readBounds(block)
   // steps= is a @scale's (§4.8): read, clamped and warned about there only.
   return { block, steps: block.kind === 'scale' ? readSteps(block) : DEFAULT_STEPS, fields: new Set(), dials: new Set(), attached: false }
 }

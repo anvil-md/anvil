@@ -189,6 +189,14 @@ describe('warnings', () => {
     expect(rules('@choice id=c select=many min=5\n? Q\n- a | A\n- b | B')).toContain('multi-select-bounds')
   })
 
+  // Read with parseInt, min=2.5 was a bound of 2 the stamp never applies (it
+  // reads 1); the parse warning says the attribute is not used instead.
+  test('a min= that is no whole number is read as the stamp reads it (§11)', () => {
+    const src = '@choice id=c select=many min=2.5\n? Q\n- a | A'
+    expect(rules(src)).not.toContain('multi-select-bounds')
+    expect(messageFor(src, 'parse-warning')).toBe('min="2.5" is not a whole number, using 1')
+  })
+
   test('an unknown channel is flagged with the list of known ones', () => {
     expect(messageFor('@message channel=pigeon to=a@x\n> hi', 'message-channel-is-known')).toContain('whatsapp')
   })

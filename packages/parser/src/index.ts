@@ -65,6 +65,7 @@ export {
   scaleSteps,
   statusConflict,
   taskProgress,
+  wholeNumber,
   withUnit,
 } from './types'
 export type {

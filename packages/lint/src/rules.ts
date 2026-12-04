@@ -27,6 +27,7 @@ import {
   recipients,
   STAMP_KINDS,
   taskProgress,
+  wholeNumber,
 } from '@anvil-md/parser'
 
 export type Severity = 'error' | 'warn' | 'info'
@@ -375,8 +376,10 @@ export const RULES: Rule[] = [
       for (const b of blocks) {
         if (!isMulti(b)) continue
         const n = b.options.length
-        const min = Number.parseInt(attrString(b, 'min'), 10)
-        if (Number.isFinite(min) && min > n) {
+        // As the stamp reads it: min=2.5 is no bound at all, and the parse
+        // warning says so. parseInt read it as 2.
+        const min = wholeNumber(attrString(b, 'min'))
+        if (min !== null && min > n) {
           report(b, `min=${min} with ${n} options: the submit button can never arm`)
         }
       }

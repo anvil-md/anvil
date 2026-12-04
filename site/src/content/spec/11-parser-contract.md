@@ -29,6 +29,7 @@ takes down far more than the block.
 | `> 12` options on a `@choice` or `@gallery` | render all of them plus a warning. **Never truncate.** |
 | `steps=` a whole number outside 2-11 | clamp to the nearer bound (`steps=20` is 11; `steps=1`, `0` and `-3` are 2), write the resolved value back onto the attribute, and warn quoting what was written: `steps="20" is out of range 2..11, using 11` |
 | `steps=` not a whole number (`2.5`, `lots`, a bare `steps`) | 5, written back, warn: `steps="2.5" is not a whole number, using 5` (a bare `steps` reads as `"true"`) |
+| `min=` or `max=` on a `@choice` or `@gallery` that is not a whole number (`2.5`, `lots`) | not used: the least is 1 and the most is every row shown. Warn: `min="2.5" is not a whole number, using 1`, `max="x" is not a whole number, using every row`. A whole number is an optional sign and ASCII digits, as `steps=` reads one |
 | a dial default that is a whole number outside 1..steps | clamp to the nearer bound, warn naming the dial and both numbers: `dial "a" default 9 is out of range 1..5, using 5` |
 | a dial default that is not a whole number | the middle notch, `ceil(steps / 2)`, warn: `dial "a" default "3.5" is not a whole number, using 3`. A dial with no default starts at the middle notch without a warning |
 | non-string input | coerce, never throw |

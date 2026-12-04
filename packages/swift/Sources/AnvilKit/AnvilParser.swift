@@ -462,6 +462,17 @@ public enum AnvilParser {
                 attributes["steps"] = .text(String(steps))
             }
 
+            // SPEC 11: `min=` and `max=` on a pick block are read as whole
+            // numbers by the stamp and the default= check, so one that is not
+            // is not used, and that is said, as `steps=` says it.
+            if resolvedKind?.hasPickRows == true {
+                for (key, using) in [("min", "1"), ("max", "every row")] {
+                    if let raw = attributes[key]?.text, AnvilParser.wholeNumber(raw) == nil {
+                        headerWarnings.append(AnvilWarning("\(key)=\"\(raw)\" is not a whole number, using \(using)", line: line))
+                    }
+                }
+            }
+
             // SPEC 4.14: layout has no identity, because layout cannot be
             // answered. The id is refused rather than honoured, and said when
             // it named something: `id=""` names nothing.
