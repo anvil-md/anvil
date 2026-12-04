@@ -6,7 +6,7 @@ use super::child::{ACCEPTED, dial_child, field_child, list, offered_child, verdi
 use super::{Answer, Child, Offered, Pairs, Refusal, Stamp, StampOptions};
 use crate::first::first_of_each;
 use crate::model::{Block, Kind, count};
-use crate::row::{FieldType, OptionRow, pickable_value};
+use crate::row::{Field, FieldType, OptionRow, pickable_value};
 
 /// What a kind of answer writes: the payload attributes, the children, and
 /// the default sentence.
@@ -70,17 +70,7 @@ impl Block {
         if !self.kind.picks() {
             return Err(Refusal::NoRows { kind: self.kind });
         }
-        // The stamp records `query=` as the rows' source: only the function
-        // the agent asked for can have offered them.
-        if let Some(offered) = offered
-            && self
-                .live_source()
-                .is_none_or(|source| source.function != offered.function)
-        {
-            return Err(Refusal::NotQueried {
-                function: offered.function.clone(),
-            });
-        }
+        self.check_offered(offered)?;
         // One row per value, the first winning, as the parse holds written
         // rows to: offered rows come from the host and are untrusted (§8.1),
         // and two rows answering to `a` stamped values="a,a".
@@ -90,19 +80,13 @@ impl Block {
         let picked = self.picked(values, &rows, &shown)?;
         let labels: Vec<&str> = picked.iter().map(|r| r.label.as_str()).collect();
         let values: Vec<&str> = picked.iter().map(|r| r.value.as_str()).collect();
-        let mut attrs: Pairs = if self.is_multi() {
-            vec![("values", values.join(",")), ("labels", labels.join(","))]
+        let keys = if self.is_multi() {
+            ("values", "labels")
         } else {
-            vec![("value", values.join(",")), ("label", labels.join(","))]
+            ("value", "label")
         };
-        // Only the defaults the human was SHOWN count: a live block whose rows
-        // did not hold a defaulted value arrived with nothing checked.
-        let preset: Vec<&str> = self
-            .defaulted()
-            .into_iter()
-            .filter(|v| shown.contains(v))
-            .collect();
-        let verdict = (!preset.is_empty()).then(|| verdict(&preset, &values));
+        let mut attrs: Pairs = vec![(keys.0, values.join(",")), (keys.1, labels.join(","))];
+        let verdict = self.pick_verdict(&shown, &values);
         if let Some(verdict) = verdict {
             attrs.push(("default", verdict.to_owned()));
         }
@@ -111,18 +95,40 @@ impl Block {
             attrs.push(("query", offered.function.clone()));
             children.extend(rows.iter().copied().map(offered_child));
         }
-        // The sentence must not say "I picked" over an answer the human only
-        // accepted: that is the record claiming a choice nobody made.
-        let body = if verdict == Some(ACCEPTED) {
-            format!("I kept the defaults: {}.", list(&labels))
-        } else {
-            format!("I picked {}.", list(&labels))
-        };
         Ok(Made {
             attrs,
             children,
-            body,
+            body: pick_sentence(verdict, &labels),
         })
+    }
+
+    /// The stamp records `query=` as offered rows' source, so only the
+    /// function the agent asked for can have offered them.
+    fn check_offered(&self, offered: Option<&Offered>) -> Result<(), Refusal> {
+        match offered {
+            Some(offered)
+                if self
+                    .live_source()
+                    .is_none_or(|source| source.function != offered.function) =>
+            {
+                Err(Refusal::NotQueried {
+                    function: offered.function.clone(),
+                })
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// The pick's `default=` verdict; `None` when nothing arrived checked.
+    /// Only the defaults the human was SHOWN count: a live block whose rows
+    /// did not hold a defaulted value arrived with nothing checked.
+    fn pick_verdict(&self, shown: &HashSet<&str>, values: &[&str]) -> Option<&'static str> {
+        let preset: HashSet<&str> = self
+            .defaulted()
+            .into_iter()
+            .filter(|v| shown.contains(v))
+            .collect();
+        (!preset.is_empty()).then(|| verdict(&preset, values))
     }
 
     /// The rows picked, in row order rather than click order so the same
@@ -174,24 +180,14 @@ impl Block {
         if self.kind != Kind::Input {
             return Err(Refusal::NoFields { kind: self.kind });
         }
-        let names: HashSet<&str> = self.fields.iter().map(|f| f.name.as_str()).collect();
-        if let Some(stray) = fields.keys().find(|name| !names.contains(name.as_str())) {
-            return Err(Refusal::NotAField {
-                name: stray.clone(),
-            });
+        if let Some(stray) = stray(fields, self.fields.iter().map(|f| f.name.as_str())) {
+            return Err(Refusal::NotAField { name: stray });
         }
-        let preset = self.preset_switches();
-        let switched: HashSet<&str> = preset.iter().copied().collect();
+        let preset: HashSet<&str> = self.defaulted().into_iter().collect();
         let mut children = Vec::new();
         let mut on = Vec::new();
         for field in &self.fields {
-            let value = match fields.get(&field.name) {
-                Some(value) => value.as_str(),
-                // A pre-set switch left out keeps its default, as a dial left
-                // alone keeps its notch: the client did not move it.
-                None if switched.contains(field.name.as_str()) => "true",
-                None => "",
-            };
+            let value = filled(field, fields, &preset);
             field.check(value).map_err(|source| Refusal::Field {
                 name: field.name.clone(),
                 source,
@@ -218,25 +214,12 @@ impl Block {
         })
     }
 
-    /// The switches `default=` turns on, each name once, as the reference's
-    /// Set holds them: two fields sharing a name are two switches in `on`, so
-    /// they compare as changed.
-    fn preset_switches(&self) -> Vec<&str> {
-        let mut preset = self.defaulted();
-        let mut seen = HashSet::new();
-        preset.retain(|name| seen.insert(*name));
-        preset
-    }
-
     fn scale(&self, notches: &BTreeMap<String, i64>) -> Result<Made, Refusal> {
         if self.kind != Kind::Scale {
             return Err(Refusal::NoDials { kind: self.kind });
         }
-        let names: HashSet<&str> = self.dials.iter().map(|d| d.name.as_str()).collect();
-        if let Some(stray) = notches.keys().find(|name| !names.contains(name.as_str())) {
-            return Err(Refusal::NotADial {
-                name: stray.clone(),
-            });
+        if let Some(stray) = stray(notches, self.dials.iter().map(|d| d.name.as_str())) {
+            return Err(Refusal::NotADial { name: stray });
         }
         let steps = self.steps();
         let mut children = Vec::new();
@@ -264,5 +247,42 @@ impl Block {
             children,
             body: format!("I set {}.", list(&said)),
         })
+    }
+}
+
+/// The first name an answer gives that is none of `names`.
+fn stray<'n, V>(
+    given: &BTreeMap<String, V>,
+    names: impl Iterator<Item = &'n str>,
+) -> Option<String> {
+    let names: HashSet<&str> = names.collect();
+    given
+        .keys()
+        .find(|name| !names.contains(name.as_str()))
+        .cloned()
+}
+
+/// The value a field stamps: the one given; else, for a pre-set switch left
+/// out, `true`, as a dial left alone keeps its notch (the client did not move
+/// it); else nothing.
+fn filled<'v>(
+    field: &Field,
+    given: &'v BTreeMap<String, String>,
+    preset: &HashSet<&str>,
+) -> &'v str {
+    match given.get(&field.name) {
+        Some(value) => value,
+        None if preset.contains(field.name.as_str()) => "true",
+        None => "",
+    }
+}
+
+/// The sentence must not say "I picked" over an answer the human only
+/// accepted: that is the record claiming a choice nobody made.
+fn pick_sentence(verdict: Option<&str>, labels: &[&str]) -> String {
+    if verdict == Some(ACCEPTED) {
+        format!("I kept the defaults: {}.", list(labels))
+    } else {
+        format!("I picked {}.", list(labels))
     }
 }

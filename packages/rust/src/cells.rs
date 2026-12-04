@@ -6,7 +6,7 @@ use std::collections::HashSet;
 
 use crate::check::{self, Checks, PatternRoom, RawChecks};
 use crate::js::{self, whole_number};
-use crate::model::{Block, Kind};
+use crate::model::{Block, Kind, clamp_whole};
 use crate::row::{Dial, Field, FieldType, OptionRow};
 
 /// Split on unescaped pipes, then trim each cell. `\|` is a literal pipe and
@@ -151,39 +151,41 @@ pub(crate) fn field_row(
     } else {
         &mut unsaid
     };
-    // Check cells are unordered, like an option row's img=, and the positional
-    // cells are whatever is left, so `| min=3 | Label` still reads.
-    let mut positional = Vec::new();
-    let mut raw = RawChecks::default();
-    for cell in parts {
-        match key_cell(&cell, &check::KEYS) {
-            Some((key, value)) => raw.set(key, unquote(value)),
-            None => positional.push(cell),
-        }
-    }
-    let mut positional = positional.into_iter();
+    let (raw, mut positional) = check_cells(parts);
     let raw_type = positional.next().unwrap_or_default();
-    let label = positional.next().unwrap_or_default();
+    let label = positional.next().filter(|l| !l.is_empty());
     let placeholder = positional.next().filter(|p| !p.is_empty());
-
-    let known = raw_type.to_lowercase().parse::<FieldType>().ok();
-    if !raw_type.is_empty() && known.is_none() {
-        says.push(format!("unknown field type \"{raw_type}\", using text"));
-    }
+    let kind = raw_type.to_lowercase().parse().unwrap_or_else(|_| {
+        if !raw_type.is_empty() {
+            says.push(format!("unknown field type \"{raw_type}\", using text"));
+        }
+        FieldType::Text
+    });
     let mut field = Field {
         name: name.to_owned(),
-        kind: known.unwrap_or(FieldType::Text),
-        label: if label.is_empty() {
-            title_case(name)
-        } else {
-            label
-        },
+        kind,
+        label: label.unwrap_or_else(|| title_case(name)),
         placeholder,
         required,
         checks: Checks::none(),
     };
     check::settle(&mut field, &raw, says, room);
     block.fields.push(field);
+}
+
+/// A field row's cells after its name: the `key=` checks, unordered like an
+/// option row's `img=`, and the positional cells, which are whatever is left,
+/// so `| min=3 | Label` still reads.
+fn check_cells(cells: impl Iterator<Item = String>) -> (RawChecks, std::vec::IntoIter<String>) {
+    let mut positional = Vec::new();
+    let mut raw = RawChecks::default();
+    for cell in cells {
+        match key_cell(&cell, &check::KEYS) {
+            Some((key, value)) => raw.set(key, unquote(value)),
+            None => positional.push(cell),
+        }
+    }
+    (raw, positional.into_iter())
 }
 
 /// `legal_name` -> `Legal name`. The reference upper-cases one UTF-16 unit, so
@@ -231,7 +233,7 @@ pub(crate) fn dial_row(rest: &str, block: &mut Block, steps: u32, seen: &mut Has
     } else {
         whole_number(&default)
     };
-    let value = n.map_or(middle, |n| clamp_notch(n, steps));
+    let value = n.map_or(middle, |n| clamp_whole(n, 1, steps));
     if row_says(block.kind == Kind::Scale, seen, &name) {
         match n {
             None => block.warnings.push(format!(
@@ -249,13 +251,6 @@ pub(crate) fn dial_row(rest: &str, block: &mut Block, steps: u32, seen: &mut Has
         right: right.unwrap_or_else(|| "More".to_owned()),
         value,
     });
-}
-
-/// A whole notch clamped onto a track of `steps`, the nearer end winning.
-fn clamp_notch(n: i64, steps: u32) -> u32 {
-    let n = n.clamp(1, i64::from(steps));
-    // Clamped into 1..=steps above, so the conversion cannot fail.
-    u32::try_from(n).unwrap_or(1)
 }
 
 /// `+ 5 pts | high | Sprint 24`: one line, one row of cells.

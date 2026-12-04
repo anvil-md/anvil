@@ -10,11 +10,15 @@ pub(super) const ACCEPTED: &str = "accepted";
 
 /// `accepted` when the human submitted exactly what arrived checked, `changed`
 /// otherwise (§4.1.3). Derived from the answer and the block, so no renderer
-/// can claim the human accepted something they edited.
-pub(super) fn verdict(preset: &[&str], submitted: &[&str]) -> &'static str {
-    let submitted_set: HashSet<&str> = submitted.iter().copied().collect();
-    let same = preset.len() == submitted.len() && preset.iter().all(|v| submitted_set.contains(v));
-    if same { ACCEPTED } else { "changed" }
+/// can claim the human accepted something they edited. Compared as sets, as
+/// the reference compares them: both sides say which values are checked.
+pub(super) fn verdict(preset: &HashSet<&str>, submitted: &[&str]) -> &'static str {
+    let submitted: HashSet<&str> = submitted.iter().copied().collect();
+    if *preset == submitted {
+        ACCEPTED
+    } else {
+        "changed"
+    }
 }
 
 /// What a row looked like when offered, beyond its words, in a fixed order.

@@ -109,6 +109,31 @@ fn settle_rows<'b>(block: &'b Block, names: &[&'b str]) -> Settled<'b> {
     if names.is_empty() {
         return Settled::refused("default= names no option; nothing is pre-checked".to_owned());
     }
+    let (mut kept, mut problems) = standing_rows(block, names);
+    if !kept.is_empty()
+        && let Some(bound) = outside_bounds(block, kept.len())
+    {
+        let rows = if kept.len() == 1 { "row" } else { "rows" };
+        problems.push(format!(
+            "default= checks {} {rows} and {bound} refuses that; defaults the submit button would refuse cannot be accepted, so nothing is pre-checked",
+            kept.len()
+        ));
+        kept.clear();
+    }
+    // Row order, not the order written: the stamp's values= is in row order
+    // too, and "accepted" compares the two.
+    let kept = block
+        .options
+        .iter()
+        .filter(|o| kept.contains(o.value.as_str()))
+        .map(|o| o.value.as_str())
+        .collect();
+    Settled { kept, problems }
+}
+
+/// The names `default=` gives that a box may arrive checked on, and one
+/// problem per name that names no row or a destructive one.
+fn standing_rows<'b>(block: &'b Block, names: &[&'b str]) -> (HashSet<&'b str>, Vec<String>) {
     let rows = first_by(&block.options, |o| o.value.as_str());
     let mut kept = HashSet::new();
     let mut problems = Vec::new();
@@ -125,32 +150,7 @@ fn settle_rows<'b>(block: &'b Block, names: &[&'b str]) -> Settled<'b> {
             }
         }
     }
-    if kept.is_empty() {
-        return Settled {
-            kept: Vec::new(),
-            problems,
-        };
-    }
-    if let Some(bound) = outside_bounds(block, kept.len()) {
-        let rows = if kept.len() == 1 { "row" } else { "rows" };
-        problems.push(format!(
-            "default= checks {} {rows} and {bound} refuses that; defaults the submit button would refuse cannot be accepted, so nothing is pre-checked",
-            kept.len()
-        ));
-        return Settled {
-            kept: Vec::new(),
-            problems,
-        };
-    }
-    // Row order, not the order written: the stamp's values= is in row order
-    // too, and "accepted" compares the two.
-    let kept = block
-        .options
-        .iter()
-        .filter(|o| kept.contains(o.value.as_str()))
-        .map(|o| o.value.as_str())
-        .collect();
-    Settled { kept, problems }
+    (kept, problems)
 }
 
 /// The `min=`/`max=` a set of `checked` rows breaks, as written in the

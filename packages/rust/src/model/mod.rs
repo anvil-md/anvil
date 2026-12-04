@@ -204,7 +204,7 @@ impl Block {
     pub fn steps(&self) -> u32 {
         self.attr("steps")
             .and_then(whole_number)
-            .map_or(DEFAULT_STEPS, clamp_steps)
+            .map_or(DEFAULT_STEPS, |n| clamp_whole(n, MIN_STEPS, MAX_STEPS))
     }
 
     /// How many rows a select=many pick must hold, as [`Block::stamp`] counts
@@ -248,9 +248,10 @@ pub(crate) const DEFAULT_STEPS: u32 = 5;
 pub(crate) const MIN_STEPS: u32 = 2;
 pub(crate) const MAX_STEPS: u32 = 11;
 
-/// A whole `steps=` clamped into 2..=11, the nearer end winning (§11).
-pub(crate) fn clamp_steps(n: i64) -> u32 {
-    let n = n.clamp(i64::from(MIN_STEPS), i64::from(MAX_STEPS));
-    // Clamped into 2..=11 above, so the conversion cannot fail.
-    u32::try_from(n).unwrap_or(DEFAULT_STEPS)
+/// A whole number clamped into `low..=high`, the nearer end winning (§11):
+/// a `steps=` into 2..=11, a dial's default onto its track.
+pub(crate) fn clamp_whole(n: i64, low: u32, high: u32) -> u32 {
+    let n = n.max(i64::from(low)).min(i64::from(high));
+    // Between two u32s after the clamp, so the conversion cannot fail.
+    u32::try_from(n).unwrap_or(low)
 }

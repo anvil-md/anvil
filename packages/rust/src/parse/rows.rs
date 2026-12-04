@@ -7,7 +7,7 @@ use crate::check::PatternRoom;
 use crate::flow::Spill;
 use crate::header::{self, key_at};
 use crate::js::whole_number;
-use crate::model::{Attr, Block, DEFAULT_STEPS, Kind, MAX_STEPS, MIN_STEPS, clamp_steps};
+use crate::model::{Attr, Block, DEFAULT_STEPS, Kind, MAX_STEPS, MIN_STEPS, clamp_whole};
 use crate::row::TaskState;
 use crate::{chart, flow, js, task};
 
@@ -49,7 +49,7 @@ fn read_steps(block: &mut Block) -> u32 {
         Some(Attr::Value(raw)) => raw.as_str(),
     };
     let n = whole_number(said);
-    let steps = n.map_or(DEFAULT_STEPS, clamp_steps);
+    let steps = n.map_or(DEFAULT_STEPS, |n| clamp_whole(n, MIN_STEPS, MAX_STEPS));
     let warning = match n {
         None => Some(format!(
             "steps=\"{said}\" is not a whole number, using {steps}"
