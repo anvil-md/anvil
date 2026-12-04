@@ -1,6 +1,6 @@
 [package]
 name = "anvil-md"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.95"
 description = "ANVIL, the fenced-block UI language an agent writes mid-answer: a total parser and the stamp a host sends back. Zero dependencies."

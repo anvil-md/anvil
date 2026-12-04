@@ -3,7 +3,21 @@
 Every release of the `anvil-md` crate. It follows Semantic Versioning, and a
 release is tagged `rust-v<version>`.
 
-## 0.1.0 - unreleased
+## 0.1.1 - unreleased
+
+### Fixed
+
+- An `id=` that holds a C0 control character (U+0000 to U+001F, a tab
+  included) or DEL is no id: the block derives its id, as it does for
+  `id=" "` (SPEC §11). Kept, it was the block's id while `Stamp::to_xml`
+  wrote the character U+FFFD (§6.2), so `parse("@choice id=a\u{1}b\n- x | X",
+  Fence::Complete)` gave the id `"a\u{1}b"` and `read_turn` read its stamp
+  back as `block="a\u{fffd}b"`. A host that matches stamps to blocks by id
+  found no answer and asked the block again after a resume or a compaction.
+  A tab did round-trip (`&#9;`), so a stamp 0.1.0 wrote for an id holding a
+  tab no longer names its block; every other such id never matched.
+
+## 0.1.0 - 2026-12-04
 
 The first release: the ANVIL parser and the stamp, a port of the reference
 `@anvil-md/parser`, held to the conformance corpus.
