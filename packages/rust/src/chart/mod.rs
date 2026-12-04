@@ -181,8 +181,9 @@ pub(crate) fn finish(block: &mut Block) {
         series(block, &values);
     }
     let stat = is_stat(block);
-    if !stat && let Some(clip) = clip(block) {
-        block.warnings.push(clip);
+    if !stat {
+        let clipped = clip(block);
+        block.warnings.extend(clipped);
     }
     // Parsed and then not drawn is the silent drop §11 forbids, both ways: a
     // stat has no range for min/max/goal to move, and every other mode has
@@ -255,18 +256,20 @@ fn extent(values: impl Iterator<Item = f64>) -> (f64, f64) {
     if any { (lowest, highest) } else { (0.0, 0.0) }
 }
 
-/// An authored bound that would clip a row, as the warning that says so. The
-/// data wins, as the rows win over a card's `status=`.
-fn clip(block: &Block) -> Option<String> {
+/// Every authored bound that would clip a row, max first, as the warnings
+/// that say so. The data wins, as the rows win over a card's `status=`; a
+/// min= overruled beside a wrong max= is said too, never dropped in silence.
+fn clip(block: &Block) -> Vec<String> {
+    let mut said = Vec::new();
     if block.data.is_empty() {
-        return None;
+        return said;
     }
     let (lowest, highest) = extent(block.data.iter().map(|d| d.value));
     if let Some(raw) = block.attr("max")
         && chart_number(raw).is_some_and(|max| max < highest)
     {
         let h = js::number(highest);
-        return Some(format!(
+        said.push(format!(
             "max=\"{raw}\" is below the largest value ({h}); using {h} so nothing is clipped"
         ));
     }
@@ -274,11 +277,11 @@ fn clip(block: &Block) -> Option<String> {
         && chart_number(raw).is_some_and(|min| min > lowest)
     {
         let l = js::number(lowest);
-        return Some(format!(
+        said.push(format!(
             "min=\"{raw}\" is above the smallest value ({l}); using {l} so nothing is clipped"
         ));
     }
-    None
+    said
 }
 
 #[cfg(test)]
@@ -302,6 +305,22 @@ mod tests {
         assert_eq!(
             chart_number(&format!("{}b", "9".repeat(300))),
             Some(f64::INFINITY)
+        );
+    }
+
+    /// The corpus's `chart-both-bounds-overruled-are-both-said`.
+    #[test]
+    fn both_overruled_bounds_are_said_max_first() {
+        let doc = crate::parse(
+            "@chart id=c min=50 max=1\n? C\n- a | 10\n- b | 20",
+            crate::Fence::Complete,
+        );
+        assert_eq!(
+            doc.blocks[0].warnings,
+            [
+                "max=\"1\" is below the largest value (20); using 20 so nothing is clipped",
+                "min=\"50\" is above the smallest value (10); using 10 so nothing is clipped",
+            ]
         );
     }
 }
