@@ -89,7 +89,7 @@ struct LinearCostTests {
         let rows = Self.names.map { "_ \($0) | bool | V" }.joined(separator: "\n")
         let preset = try #require(AnvilParser.parse("@input id=i default=\(Self.names.joined(separator: ","))\n\(rows)").blocks.first)
         let plain = try #require(AnvilParser.parse("@input id=i\n\(rows)").blocks.first)
-        let typed = AnvilAnswer.input(fields: Dictionary(uniqueKeysWithValues: Self.names.map { ($0, "true") }))
+        let typed = AnvilAnswer.input(fields: .init(Self.names.map { ($0, "true") }))
         #expect(try AnvilAnswer.input(fields: [:]).stamp(for: preset).attribute("default") == "accepted")
         let ratio = try Cost.ratio(
             hostile: { _ = try AnvilAnswer.input(fields: [:]).stamp(for: preset) },

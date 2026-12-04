@@ -211,6 +211,42 @@ enum Corpus {
         return (try? JSONDecoder().decode(File.self, from: data))?.cases ?? []
     }()
 
+    /// A stamp case's `fields` or `dials`, every name as written. Decoded by
+    /// JSONDecoder they land in a Swift dictionary, whose String keys are
+    /// compared canonically, so `é` and `e` + U+0301 came out as one name.
+    /// JSONSerialization's NSDictionary keeps both. In scalar order, so a run
+    /// does not depend on a hash.
+    static func answered(_ testCase: Case, _ key: String) -> [Answered] {
+        rawAnswers[testCase.id]?[key] ?? []
+    }
+
+    /// One `fields` or `dials` entry: a text for a field, a number for a dial.
+    struct Answered: Sendable {
+        let name: String
+        let text: String?
+        let number: Double?
+    }
+
+    private static let rawAnswers: [String: [String: [Answered]]] = {
+        let url = repositoryRoot.appendingPathComponent("packages/conformance/corpus.json")
+        guard let data = try? Data(contentsOf: url),
+              let file = try? JSONSerialization.jsonObject(with: data) as? NSDictionary,
+              let cases = file["cases"] as? [NSDictionary]
+        else { return [:] }
+        var out: [String: [String: [Answered]]] = [:]
+        for raw in cases {
+            let stamp = (raw["expect"] as? NSDictionary)?["stamp"] as? NSDictionary
+            guard let id = raw["id"] as? String, let answer = stamp?["answer"] as? NSDictionary else { continue }
+            for key in ["fields", "dials"] {
+                guard let pairs = answer[key] as? NSDictionary else { continue }
+                out[id, default: [:]][key] = pairs
+                    .map { Answered(name: $0.key as? String ?? "", text: $0.value as? String, number: ($0.value as? NSNumber)?.doubleValue) }
+                    .sorted { $0.name.unicodeScalars.lexicographicallyPrecedes($1.name.unicodeScalars) }
+            }
+        }
+        return out
+    }()
+
     /// The cases that pin the block model. The rest pin `warnings`, layout or
     /// renderer output and are asserted elsewhere or not at all.
     static let casesWithBlocks: [Case] = cases.filter { $0.expect.blocks != nil }

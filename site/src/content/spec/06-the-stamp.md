@@ -213,7 +213,7 @@ matched by its **code**; the sentence beside it is for people and may change.
 |---|---|
 | `streaming` | the block is from a fence still arriving (§5) |
 | `noId` | the block has no id: a `@grid` or `@stack`, or the note a stray `@end` becomes |
-| `badShape` | the answer, or what came with it, is not shaped as one: not an object, no kind of answer, picks that are not a list of strings, fields that do not map names to strings, dials that are not a map, `at`/`by`/body that is not a string, offered rows without a string value and label. Refused, never thrown |
+| `badShape` | the answer, or what came with it, is not shaped as one: not an object, no kind of answer, picks that are not a list of strings, fields that do not map names to strings, dials that are not a map, a field or dial name given twice where an answer is a list of pairs rather than an object, `at`/`by`/body that is not a string, offered rows without a string value and label. Refused, never thrown |
 | `wrongKind` | the answer is for another kind of block: rows picked on a block with none (only `@choice` and `@gallery` have them), fields on anything but an `@input`, dials on anything but a `@scale` |
 | `notQueried` | rows were offered by a function other than the block's `query=`, or the block has no `query=` (§4.1.2) |
 | `pickedTwice` | the same row was picked twice |

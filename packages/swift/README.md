@@ -64,7 +64,7 @@ A stamp is refused, as the reference refuses it, with an `AnvilRefusal`. Its
 |---|---|
 | `.streaming` | the block is from a fence still arriving (SPEC 5) |
 | `.noId` | the block has no id: a `@grid`, a `@stack`, the note a stray `@end` becomes |
-| `.badShape` | the answer is not shaped as one: here, a `.connect` state other than `connected`, `partial` or `declined` |
+| `.badShape` | the answer is not shaped as one: here, a `.connect` state other than `connected`, `partial` or `declined`, or a field or dial name given twice |
 | `.wrongKind` | picks on a block with no rows, fields on anything but `@input`, dials on anything but `@scale` |
 | `.notQueried` | offered rows came from a function other than the block's `query=`, or the block has none |
 | `.pickedTwice` | the same row picked twice |

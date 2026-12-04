@@ -2097,6 +2097,32 @@
       }
     },
     {
+      "id": "stamp-fields-spelled-apart-are-answered-apart",
+      "spec": "6.5",
+      "title": "an answer naming both of two fields spelled apart fills both, each with its own value",
+      "source": "@input id=f\n? Two names\n_ \u00e9 | text | Composed\n_ e\u0301 | text | Decomposed",
+      "expect": {
+        "warnings": [],
+        "stamp": {
+          "answer": { "fields": { "\u00e9": "one", "e\u0301": "two" } },
+          "xml": "<stamp block=\"f\" kind=\"input\">\n  <field name=\"\u00e9\">one</field>\n  <field name=\"e\u0301\">two</field>\nI filled it in.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "stamp-dials-spelled-apart-are-set-apart",
+      "spec": "6.5",
+      "title": "an answer naming both of two dials spelled apart sets both, each to its own notch",
+      "source": "@scale id=s steps=5\n? Two dials\n% \u00e9 | Low | High | 2\n% e\u0301 | Low | High | 2",
+      "expect": {
+        "warnings": [],
+        "stamp": {
+          "answer": { "dials": { "\u00e9": 1, "e\u0301": 5 } },
+          "xml": "<stamp block=\"s\" kind=\"scale\" steps=\"5\">\n  <dial name=\"\u00e9\" value=\"1\" norm=\"0\" poles=\"Low|High\"/>\n  <dial name=\"e\u0301\" value=\"5\" norm=\"1\" poles=\"Low|High\"/>\nI set \u00e9 to 1 of 5 and e\u0301 to 5 of 5.\n</stamp>"
+        }
+      }
+    },
+    {
       "id": "stamp-refuses-offer-naming-no-function",
       "spec": "6.5",
       "title": "rows offered with no function named, to a block with no query=: notQueried, never a stamp with no query= source",

@@ -19,10 +19,10 @@ public enum AnvilAnswer: Sendable, Equatable {
     /// `@choice` / `@gallery`, `select=many`.
     case choices([AnvilOption])
     /// `@scale`: a notch (1-based) per dial name.
-    case scale(values: [String: Int])
+    case scale(values: Named<Int>)
     /// `@input`: a value per field name. Secrets are masked by the stamp,
     /// not by the caller.
-    case input(fields: [String: String])
+    case input(fields: Named<String>)
     /// `@connect`. The grant, not the click: written when the provider's
     /// consent screen answers (SPEC 4.18.3). `granted` are scope ids.
     case connect(state: String, granted: [String], account: String?)
@@ -33,9 +33,49 @@ public enum AnvilAnswer: Sendable, Equatable {
         switch self {
         case let .choice(option): [AnvilKey(option.id)]
         case let .choices(options): Set(options.map { AnvilKey($0.id) })
-        case let .scale(values): Set(values.values.map { AnvilKey(String($0)) })
+        case let .scale(values): Set(values.entries.map { AnvilKey(String($0.value)) })
         case .input: []
         case let .connect(_, granted, _): Set(granted.map { AnvilKey($0) })
+        }
+    }
+}
+
+public extension AnvilAnswer {
+    /// Values by name, in the order given, each name exactly as written.
+    ///
+    /// Not a `[String: Value]`: Swift compares String keys canonically, so a
+    /// dictionary, and JSONDecoder, which builds one, kept one of `é` and `e`
+    /// plus U+0301 where the reference answers two fields. A dictionary
+    /// literal still reads as one (`["legal": "Acme"]`), and a host decoding
+    /// JSON hands over pairs (JSONSerialization keeps both names).
+    struct Named<Value: Sendable & Hashable>: Sendable, Hashable, ExpressibleByDictionaryLiteral {
+        public struct Entry: Sendable, Hashable {
+            public let name: String
+            public let value: Value
+
+            public init(_ name: String, _ value: Value) {
+                self.name = name
+                self.value = value
+            }
+
+            public static func == (a: Entry, b: Entry) -> Bool {
+                a.name.isExactly(b.name) && a.value == b.value
+            }
+
+            public func hash(into hasher: inout Hasher) {
+                hasher.combine(AnvilKey(name))
+                hasher.combine(value)
+            }
+        }
+
+        public let entries: [Entry]
+
+        public init(_ pairs: some Sequence<(String, Value)>) {
+            entries = pairs.map { Entry($0.0, $0.1) }
+        }
+
+        public init(dictionaryLiteral elements: (String, Value)...) {
+            self.init(elements)
         }
     }
 }

@@ -47,28 +47,32 @@ public extension AnvilAnswer {
         )
     }
 
-    /// SPEC 8.1, the reference's order and words: a name the block has no
-    /// dial for first, then each dial's notch in row order. Several strays
-    /// name the first in sorted order, so the refusal does not depend on a
-    /// dictionary's iteration order.
-    private static func checkDials(_ values: [String: Int], of block: AnvilDocument.Parsed) throws(AnvilRefusal) {
+    /// Every dial with the notch it is set to, in row order, checked as the
+    /// reference checks and in its words (SPEC 6.5, 8.1): a name the block has
+    /// no dial for first, the first in the order given, then each dial's notch.
+    private static func dials(
+        _ values: Named<Int>, _ given: [AnvilKey: Int], of block: AnvilDocument.Parsed
+    ) throws(AnvilRefusal) -> [(dial: AnvilDocument.Scale, notch: Int)] {
         let names = Set(block.scales.map { AnvilKey($0.name) })
-        if let stray = values.keys.filter({ !names.contains(AnvilKey($0)) }).min() { throw .notADial(name: stray) }
+        if let stray = values.entries.first(where: { !names.contains(AnvilKey($0.name)) }) { throw .notADial(name: stray.name) }
         let steps = steps(of: block)
-        let given = exactly(values)
-        for dial in block.scales {
+        return try block.scales.map { dial throws(AnvilRefusal) in
             let notch = given[AnvilKey(dial.name)] ?? dial.value
-            if !(1 ... steps).contains(notch) {
-                throw .notANotch(dial: dial.name, value: notch, steps: steps)
-            }
+            guard (1 ... steps).contains(notch) else { throw .notANotch(dial: dial.name, value: notch, steps: steps) }
+            return (dial, notch)
         }
     }
 
     /// A host's answer keyed as the reference keys it, scalar for scalar
     /// (`AnvilKey`): looked up by String, a field named `é` took the value
-    /// sent for `e` + U+0301.
-    private static func exactly<Value>(_ values: [String: Value]) -> [AnvilKey: Value] {
-        Dictionary(values.map { (AnvilKey($0.key), $0.value) }, uniquingKeysWith: { first, _ in first })
+    /// sent for `e` + U+0301. A name given twice is badShape (SPEC 6.5): the
+    /// reference's answer is an object, which cannot hold one name twice.
+    private static func once<Value>(_ values: Named<Value>) throws(AnvilRefusal) -> [AnvilKey: Value] {
+        var given: [AnvilKey: Value] = [:]
+        for entry in values.entries where given.updateValue(entry.value, forKey: AnvilKey(entry.name)) != nil {
+            throw .badShape(reason: "\"\(entry.name)\" is answered twice")
+        }
+        return given
     }
 
     /// SPEC 7.6: "replaced by `••••••` in the stamp record, the rendered
@@ -92,12 +96,10 @@ public extension AnvilAnswer {
             return try Self.fill(values, on: block)
 
         case let .scale(values):
+            let given = try Self.once(values)
             guard block.kind == AnvilKind.scale.rawValue else { throw .wrongKind(kind: block.kind, lacks: "dials") }
-            try Self.checkDials(values, of: block)
             let steps = Self.steps(of: block)
-            let given = Self.exactly(values)
-            // Every notch is on the track: `checkDials` refused the rest.
-            let dials = block.scales.map { dial in (dial, given[AnvilKey(dial.name)] ?? dial.value) }
+            let dials = try Self.dials(values, given, of: block)
             let children = dials.map { dial, notch in
                 AnvilStamp.Child("dial", [
                     .init("name", dial.name),
@@ -106,7 +108,7 @@ public extension AnvilAnswer {
                     .init("poles", "\(dial.low)|\(dial.high)"),
                 ])
             }
-            let said = dials.map { "\($0.0.name) to \($0.1) of \(steps)" }
+            let said = dials.map { "\($0.dial.name) to \($0.notch) of \(steps)" }
             return ([.init("steps", "\(steps)")], children, "I set \(Self.list(said)).")
 
         case let .connect(state, granted, account):
@@ -205,14 +207,14 @@ public extension AnvilAnswer {
     /// so a caller that passes the raw secret still cannot put it in the
     /// transcript. SPEC 4.1.3: a pre-set switch the answer leaves out keeps its
     /// default, the way a dial left alone keeps its notch.
-    private static func fill(_ values: [String: String], on block: AnvilDocument.Parsed) throws(AnvilRefusal) -> Payload {
+    private static func fill(_ values: Named<String>, on block: AnvilDocument.Parsed) throws(AnvilRefusal) -> Payload {
+        let given = try once(values)
         guard block.kind == AnvilKind.input.rawValue else { throw .wrongKind(kind: block.kind, lacks: "fields") }
         let names = Set(block.fields.map { AnvilKey($0.name) })
-        // The first stray in sorted order, so the refusal does not depend on
-        // a dictionary's iteration order.
-        if let stray = values.keys.filter({ !names.contains(AnvilKey($0)) }).min() { throw .notAField(name: stray) }
+        // The first stray in the order given, as the reference names the
+        // first key of its object.
+        if let stray = values.entries.first(where: { !names.contains(AnvilKey($0.name)) }) { throw .notAField(name: stray.name) }
         let preset = Set(block.defaulted.map { AnvilKey($0) })
-        let given = exactly(values)
         var children: [AnvilStamp.Child] = []
         var on: [String] = []
         for field in block.fields {

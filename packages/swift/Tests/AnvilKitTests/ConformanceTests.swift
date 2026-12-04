@@ -21,7 +21,7 @@ import Testing
 struct ConformanceTests {
     @Test("the corpus loaded, so a zero-case pass is impossible")
     func corpusIsPresent() {
-        #expect(Corpus.cases.count == 247, "found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
+        #expect(Corpus.cases.count == 249, "found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
     }
 
     /// Prints the score. A conformance suite that can be filtered without
@@ -335,17 +335,17 @@ struct ConformanceTests {
             // answer's, so a title here would prove nothing.
             let options = picks.map { AnvilOption(id: $0, title: $0) }
             answer = picks.count == 1 && !block.selectMany ? .choice(options[0]) : .choices(options)
-        } else if let fields = want.answer.fields {
-            answer = .input(fields: fields)
+        } else if want.answer.fields != nil {
+            answer = .input(fields: .init(Corpus.answered(testCase, "fields").map { ($0.name, $0.text ?? "") }))
         } else {
-            let dials = want.answer.dials ?? [:]
+            let dials = Corpus.answered(testCase, "dials").map { ($0.name, $0.number ?? .nan) }
             // `.scale` holds whole notches, so a fractional one cannot be
             // handed over at all: the type refuses it before the stamp can.
-            guard dials.values.allSatisfy({ $0 == $0.rounded() }) else {
+            guard dials.allSatisfy({ $0.1 == $0.1.rounded() }) else {
                 #expect(want.refused == "notANotch", "\(where_): a fractional notch is notANotch")
                 return
             }
-            answer = .scale(values: dials.mapValues { Int($0) })
+            answer = .scale(values: .init(dials.map { ($0.0, Int($0.1)) }))
         }
 
         do {

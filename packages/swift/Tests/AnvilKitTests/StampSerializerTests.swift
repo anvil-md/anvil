@@ -281,7 +281,7 @@ struct StampSerializerTests {
     @Test("SPEC 8.1: a notch off the track and a dial the block lacks are refused")
     func scaleAnswerIsRefused() throws {
         let block = try Self.block("@scale id=s steps=5\n% x | Lo | Hi | 2\n% y | Lo | Hi | 3")
-        for (values, said) in [
+        for (values, said): (AnvilAnswer.Named<Int>, String) in [
             (["x": 9], "x: 9 is not a notch from 1 to 5"),
             (["y": 0], "y: 0 is not a notch from 1 to 5"),
             (["x": 2, "z": 3], "\"z\" is not a dial of this block"),
@@ -290,6 +290,31 @@ struct StampSerializerTests {
             #expect(refusal?.description == said, "\(values)")
         }
         #expect(try AnvilAnswer.scale(values: ["x": 5, "y": 1]).stamp(for: block).body == "I set x to 5 of 5 and y to 1 of 5.")
+    }
+
+    /// Names are pairs, so `é` and `e` + U+0301 are two (the corpus pins
+    /// what each stamps); as a `[String: String]` literal the two were one
+    /// key and the literal trapped. One name given twice is no answer the
+    /// reference could be handed, an object holding each key once: badShape,
+    /// before the kind is looked at.
+    @Test("SPEC 6.5: a name answered twice is badShape; two spellings are two names")
+    func namedTwice() throws {
+        let input = try Self.block("@input id=i\n_ a | text")
+        let scale = try Self.block("@scale id=s\n% a | Lo | Hi | 2")
+        let spelled = AnvilAnswer.input(fields: ["\u{e9}": "1", "e\u{301}": "2"])
+        if case let .input(fields) = spelled { #expect(fields.entries.count == 2) }
+        for (answer, block) in [
+            (AnvilAnswer.input(fields: ["a": "x", "a": "y"]), input),
+            (.input(fields: ["a": "x", "a": "y"]), scale),
+            (.scale(values: ["a": 1, "a": 2]), scale),
+        ] {
+            do throws(AnvilRefusal) {
+                _ = try answer.stamp(for: block)
+                Issue.record("stamped \(answer)")
+            } catch {
+                #expect(error.code == "badShape", "\(error)")
+            }
+        }
     }
 
     /// SPEC 6.5. The block decides the stamp's shape and its words: AnvilKit
