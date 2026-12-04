@@ -3303,6 +3303,24 @@
       }
     },
     {
+      "id": "read-refuses-a-blank-block-or-kind",
+      "spec": "6.2",
+      "title": "a block= or kind= that is empty once trimmed as JavaScript trims, written raw or as a character reference, is no stamp; an id with white space around it is read as written",
+      "source": "",
+      "expect": {
+        "read": [
+          {
+            "text": "<stamp block=\" \" kind=\"choice\">x</stamp><stamp block=\"a\" kind=\"&#9;\">x</stamp><stamp block=\"&#10;&#13;\" kind=\"choice\">x</stamp><stamp block=\"\u00a0\ufeff\" kind=\"choice\">x</stamp>",
+            "tags": []
+          },
+          {
+            "text": "<stamp block=\" a \" kind=\"choice\">x</stamp>",
+            "tags": [{ "block": " a ", "kind": "choice", "attrs": [], "children": [], "body": "x" }]
+          }
+        ]
+      }
+    },
+    {
       "id": "read-refuses-a-self-closing-stamp-and-unspaced-attributes",
       "spec": "6.2",
       "title": "`<stamp …/>`, two attributes with no white space between them, and `<stamps>` are not stamps",

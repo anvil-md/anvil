@@ -339,7 +339,7 @@ describe('conformance corpus', () => {
           if (r.prose !== undefined) expect(typeof r.prose, `${c.id} read[${i}] prose`).toBe('string')
           for (const [j, tag] of r.tags.entries()) {
             const where = `${c.id} read[${i}] tag[${j}]`
-            expect(tag.block.length > 0 && tag.kind.length > 0, `${where}: a tag names its block and kind`).toBe(true)
+            expect(tag.block.trim() !== '' && tag.kind.trim() !== '', `${where}: a tag names its block and kind`).toBe(true)
             expect(r.text, `${where}: the text holds no stamp tag`).toContain('<stamp')
             expect(Array.isArray(tag.attrs) && Array.isArray(tag.children) && typeof tag.body === 'string', where).toBe(true)
           }

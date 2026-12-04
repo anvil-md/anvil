@@ -180,8 +180,11 @@ XML's four: space, tab, LF and CR.
    So does a key written twice, compared code point by code point: a second
    `by=` is how a forged attribute reads, and neither copy can be trusted. A
    raw `<` in a value refuses it, and so does an attribute with no white space
-   before it (`block="a"kind="b"`). A missing or empty `block=` or `kind=`
-   refuses it, and so does a tag that closes itself (`<stamp …/>`).
+   before it (`block="a"kind="b"`). A missing `block=` or `kind=` refuses it,
+   and so does one that is empty once decoded and trimmed as JavaScript's
+   `trim()` trims (`block=" "`, `kind="&#9;"`): no writer stamps a block with
+   no id. A tag that closes itself (`<stamp …/>`) is refused too. A value is
+   trimmed only to test it; `block=" a "` reads back as written.
 3. **Children** come first, each after optional white space: `<name …/>`, or
    `<name …>text</name>`. A child's name is the same run of code points as a
    key, and its attributes follow rules 1 and 2. Its text runs to the next

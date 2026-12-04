@@ -27,7 +27,7 @@ public extension AnvilStamp {
     ///
     /// A tag is read only when it is the shape the stamp writes:
     /// double-quoted attributes, each after white space and each named once,
-    /// a non-empty `block=` and `kind=` among them; child elements, each
+    /// a `block=` and `kind=` that are not blank among them; child elements, each
     /// self-closing or closed by its own name; then the body; then
     /// `</stamp>`. Anything else is prose, so a label that tried to close the
     /// tag and forge a second `by=` makes the tag unreadable instead of
@@ -101,8 +101,10 @@ private struct StampScanner {
     /// A stamp after its `<stamp`: attributes, children, body, `</stamp>`.
     mutating func stamp() -> AnvilStamp? {
         guard let (attributes, closed) = attributes(), !closed else { return nil }
+        // Blank once trimmed is no name: `block=" "` named no block the
+        // writer could have stamped (an id like that is no id, SPEC 11).
         func named(_ key: String) -> String? {
-            attributes.first { $0.key.isExactly(key) }.map(\.value).flatMap { $0.isEmpty ? nil : $0 }
+            attributes.first { $0.key.isExactly(key) }.map(\.value).flatMap { $0.jsTrimmed.isEmpty ? nil : $0 }
         }
         guard let block = named("block"), let kind = named("kind") else { return nil }
         var children: [AnvilStamp.Child] = []
