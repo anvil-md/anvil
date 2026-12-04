@@ -50,14 +50,18 @@ cargo test --test corpus -- --nocapture
 
 | What the corpus checks | Passed |
 |---|---|
-| Totality: no panic on any prefix of any source, partial and complete | 227 / 227 |
-| Block model: every `blocks` key | 142 / 142 |
+| Totality: no panic on any prefix of any source, partial and complete | 271 / 271 |
+| Block model: every `blocks` key | 149 / 149 |
 | Layout: `tree`, `topLevelKinds`, `maxDepth` | 9 / 9 |
-| Clean parse: `warnings` exactly | 82 / 82 |
+| Clean parse: `warnings` exactly | 98 / 98 |
 | Required warnings: `warningsContain` | 53 / 53 |
 | Derived ids: `sameDerivedIdAs` | 1 / 1 |
-| Stamps: `stamp`, byte for byte, or the refusal's §6.5 code | 44 / 44 |
+| Stamps: `stamp`, byte for byte, or the refusal's §6.5 code | 67 / 67 |
+| Reading stamps: `read`, every tag in a turn, in order | 14 / 14 |
 | HTML: `htmlContains`, `htmlExcludes`, `htmlCount` | not run (55 cases) |
+
+`ANVIL_CORPUS=<path to corpus.json>` runs the same suites against another
+checkout's corpus.
 
 Every key the reference runner reads is asserted, the task, progress, flow
 and domain keys included. A stamp case answers the first block: its XML is
@@ -76,7 +80,7 @@ surrogate pair, so here a prefix is cut on every character boundary.
 | Suite | What it pins | Runs |
 |---|---|---|
 | `tests/stamp/` | Every test in the reference's `stamp.test.ts`: SPEC 6.2's literals, `default=` verdicts, offered rows, refusals and their codes; and what this crate refuses beyond it | 35 tests, `cargo test` |
-| `tests/read.rs` | `read_stamps`: every stamp the corpus pins and a hostile one read back as written; every shape that is not a stamp skipped without hiding the next; turns built to make a reader rescan | 6 tests, `cargo test` |
+| `tests/read.rs` | `read_stamps`: every stamp the corpus pins and a hostile one read back as written; every shape that is not a stamp skipped without hiding the next; a `block=` or `kind=` of white space refused; the body trimmed of XML's white space only; turns built to make a reader rescan | 8 tests, `cargo test` |
 | `tests/totality.rs` | The reference's `FIXTURES`, `HOSTILE` and `HUGE` inputs, every prefix; a 200k-row chart, a 20k-edge flow, 10k nested grids, each shape that was once quadratic, a 40k-name answer | 8 tests, `cargo test` |
 | `tests/api.rs` | What a block id's equality means, how a doc is walked, and that what the crate returns as `impl Trait` is `Send`, `Sync`, `UnwindSafe` and `RefUnwindSafe` | 3 tests, `cargo test` |
 | `tests/scaling.rs` | That what a renderer reads per row stays one lookup however long the header: the same work at n and 4n, compared as a ratio | 1 test, `cargo test` |
@@ -92,17 +96,19 @@ cargo test --test differential -- --ignored --nocapture
 sources and writes every field of every block, every derived value
 (progress, domain, deltas, flow layout, a11y, live source, recommended,
 defaults), each field's verdict on sixteen probe values, the three
-allowlists on every text a row carries, and thirteen stamp attempts per
-block, a refusal recorded by its code. The Rust test builds the same record
+allowlists on every text a row carries, and fourteen stamp attempts per
+block, one of them with every control character a stamp writes specially in
+each field, a refusal recorded by its code. The Rust test builds the same record
 from this crate and compares the two. The sources: every corpus case, every input in the
 reference's `parse.test.ts`, every prefix of each, and seeded mutations that
 splice in the characters JavaScript and Rust read differently (U+2028,
-U+FEFF, U+0085, the Kelvin sign, an astral emoji, a lone `\r`).
+U+FEFF, U+0085, the Kelvin sign, an astral emoji, a lone `\r`) and the ones
+a stamp may not write raw (ESC, DEL).
 
-The default run compares 25,892 sources. A deeper run
-(`ANVIL_DIFF_MUTANTS=1000 ANVIL_DIFF_SEED=987654321`) compared 367,492, 193 of
-which differ only by the attribute escaping under "Ahead of the reference"
-below, which it undoes; nothing else differs.
+The default run compares 28,888 sources, and a deeper one
+(`ANVIL_DIFF_MUTANTS=300 ANVIL_DIFF_SEED=424242`) 137,632; none differ.
+`ANVIL_PARSER=<path to parser/src/index.ts>` replays another checkout's
+reference instead of this one's, and `ANVIL_CORPUS` swaps the corpus.
 
 ### Where this crate is deliberately not the reference
 
@@ -118,12 +124,14 @@ them.
 
 ### Ahead of the reference
 
-One rule this crate has that SPEC, the reference and the corpus have not
-written down yet, and which may change with them: a line break or a tab in a
-stamp's attribute value is written `&#10;`, `&#13;` or `&#9;`. Written raw,
-an XML reader folds it into a space and the record reads back as something
-nobody wrote. Text content keeps its line breaks. `read_stamps` undoes
-exactly this escaping.
+One rule here that SPEC and the corpus have not written down yet: the
+stamp reader refuses a `block=` or `kind=` that is empty once trimmed, as it
+refuses an empty one. It names nothing, as an `id=` that is empty once
+trimmed is no id. The reference writes stamps and reads none.
+
+`RefusalCode` lists all thirteen SPEC §6.5 codes, `badShape` among them,
+which only a port that reads its answers from JSON refuses with: this
+crate's `Answer` is typed and never earns it.
 
 The model also says some things in Rust's terms rather than JavaScript's: a
 block with no id (a layout container, a stray `@end`) has `id: None` rather
