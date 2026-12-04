@@ -155,55 +155,80 @@ class Build {
     return ids
   }
 
-  /** @choice and @gallery. Returns [controls, tail]. */
+  /** @choice and @gallery: the rows shown, then a button each or a picker. Returns [controls, tail]. */
   private pick(b: AnvilBlock, s: string, head: string[]): [string[], string[]] {
-    const source = liveSource(b)
-    // An OWN key only: the id is the agent's, and `offered.constructor` is
-    // Object itself, which skipped the warning below and threw in the stamp.
-    const offers = this.opts.offered
-    const given = source && offers && Object.hasOwn(offers, b.id) ? offers[b.id] : undefined
-    // Only query='s own function can offer rows: the stamp refuses any other's,
-    // so drawing them would be buttons no press could ever stamp.
-    const offer = given && given.fn === source?.fn ? given : undefined
-    if (given && !offer) this.warn(b, `rows were offered by ${given.fn}, not query=${source?.fn}; the written rows are offered`)
-    else if (source && !offer) this.warn(b, `query=${source.fn} was not resolved; the written rows are offered`)
-    // One row per value, the first winning, as the parser holds written rows
-    // and the stamp holds offered ones: drawn raw, a second `a` was a button
-    // whose press stamped the first one's label.
-    const { kept: rows, repeated } = firstOfEach(offer?.rows ?? b.options, r => r.value)
-    for (const value of repeated) this.warn(b, onlyTheFirst('row', value))
-    const mark = recommended(b)
-    const marked = mark && rows.some(r => r.value === mark) ? mark : undefined
+    const offer = this.offer(b)
+    const rows = this.rows(b, offer)
     const slot: Slot = { block: b, scope: s, rows, bodyId: `${s}_body`, head, controls: [] }
     if (offer) slot.offer = { fn: offer.fn, rows }
     this.slots.push(slot)
     const images = b.kind === 'gallery' && galleryRender(b) === 'image'
     if (b.kind === 'gallery' && !images) this.warn(b, `render=${galleryRender(b)} is drawn as labels; the basic catalog has no swatch or type specimen`)
-
     if (!isMulti(b)) {
-      const buttons = rows.map((row, i) => {
-        const id = `${s}_r${i}`
-        const parts: string[] = []
-        const url = images && row.img ? safeUrl(row.img) : null
-        if (url) parts.push(this.add({ id: `${id}_img`, component: 'Image', url, description: optionAlt(row) }))
-        parts.push(this.text(`${id}_l`, md(row.label)))
-        if (row.hint) parts.push(this.text(`${id}_h`, md(row.hint), 'caption'))
-        if (row.value === marked) parts.push(this.text(`${id}_rec`, 'recommended', 'caption'))
-        this.add({ id: `${id}_c`, component: 'Column', children: parts })
-        const button: Component = {
-          id,
-          component: 'Button',
-          child: `${id}_c`,
-          action: { event: { name: STAMP_EVENT, context: { block: b.id, value: row.value } } },
-        }
-        if (row.alt) button['@accessibility'] = { label: row.alt }
-        return this.add(button)
-      })
-      slot.controls = [this.add({ id: `${s}_rows`, component: 'Column', children: buttons })]
+      slot.controls = [this.buttons(b, s, rows, images)]
       return [slot.controls, []]
     }
-
     if (images && rows.some(r => r.img)) this.warn(b, 'select=many shows labels only; the ChoicePicker draws no images')
+    const [picker, submit] = this.picker(b, s, rows)
+    slot.controls = [picker]
+    return [slot.controls, [submit]]
+  }
+
+  /**
+   * The host's rows for `b`, or none, said: then the written rows are drawn.
+   * Only query='s own function can offer rows: the stamp refuses any other's,
+   * so drawing them would be buttons no press could ever stamp.
+   */
+  private offer(b: AnvilBlock): Offer | undefined {
+    const source = liveSource(b)
+    // An OWN key only: the id is the agent's, and `offered.constructor` is
+    // Object itself, which skipped the warning below and threw in the stamp.
+    const offers = this.opts.offered
+    const given = source && offers && Object.hasOwn(offers, b.id) ? offers[b.id] : undefined
+    const offer = given && given.fn === source?.fn ? given : undefined
+    if (given && !offer) this.warn(b, `rows were offered by ${given.fn}, not query=${source?.fn}; the written rows are offered`)
+    else if (source && !offer) this.warn(b, `query=${source.fn} was not resolved; the written rows are offered`)
+    return offer
+  }
+
+  /**
+   * One row per value, the first winning, as the parser holds written rows and
+   * the stamp holds offered ones: drawn raw, a second `a` was a button whose
+   * press stamped the first one's label.
+   */
+  private rows(b: AnvilBlock, offer: Offer | undefined): AnvilOption[] {
+    const { kept, repeated } = firstOfEach(offer?.rows ?? b.options, r => r.value)
+    for (const value of repeated) this.warn(b, onlyTheFirst('row', value))
+    return kept
+  }
+
+  /** select=one: a button per row, whose press is the stamp. Returns the column's id. */
+  private buttons(b: AnvilBlock, s: string, rows: AnvilOption[], images: boolean): string {
+    const mark = recommended(b)
+    const marked = mark && rows.some(r => r.value === mark) ? mark : undefined
+    const buttons = rows.map((row, i) => {
+      const id = `${s}_r${i}`
+      const parts: string[] = []
+      const url = images && row.img ? safeUrl(row.img) : null
+      if (url) parts.push(this.add({ id: `${id}_img`, component: 'Image', url, description: optionAlt(row) }))
+      parts.push(this.text(`${id}_l`, md(row.label)))
+      if (row.hint) parts.push(this.text(`${id}_h`, md(row.hint), 'caption'))
+      if (row.value === marked) parts.push(this.text(`${id}_rec`, 'recommended', 'caption'))
+      this.add({ id: `${id}_c`, component: 'Column', children: parts })
+      const button: Component = {
+        id,
+        component: 'Button',
+        child: `${id}_c`,
+        action: { event: { name: STAMP_EVENT, context: { block: b.id, value: row.value } } },
+      }
+      if (row.alt) button['@accessibility'] = { label: row.alt }
+      return this.add(button)
+    })
+    return this.add({ id: `${s}_rows`, component: 'Column', children: buttons })
+  }
+
+  /** select=many: a picker and its submit. Returns [picker, submit]. */
+  private picker(b: AnvilBlock, s: string, rows: AnvilOption[]): [string, string] {
     const path = `/${s}/picked`
     // §4.1.3: the picker starts from what arrived checked, matched against the
     // rows actually offered, exactly as the stamp will compare them. One index,
@@ -217,9 +242,8 @@ class Build {
       options: rows.map(r => ({ label: r.hint ? `${r.label} · ${r.hint}` : r.label, value: r.value })),
       value: { '@path': path },
     })
-    slot.controls = [picker]
     const submit = this.submit(b, s, { values: { '@path': path } }, [{ condition: { '@call': 'required', args: { value: { '@path': path } } } }])
-    return [slot.controls, [submit]]
+    return [picker, submit]
   }
 
   private input(b: AnvilBlock, s: string, head: string[]): [string[], string[]] {

@@ -14,7 +14,7 @@
  * notch off the end of the track. It never throws.
  */
 import { checkField } from './checks'
-import { firstOfEach } from './first'
+import { type FirstOfEach, firstOfEach } from './first'
 import { liveSource } from './live'
 import type { AnvilBlock, AnvilOption } from './types'
 import { attrNumber, DIAL_KINDS, defaulted, FIELD_KINDS, isMulti, PICK_KINDS, pickableValue, scaleSteps } from './types'
@@ -132,28 +132,36 @@ const allText = (list: unknown[]): boolean => list.every(isText)
  */
 function shapeProblem(answer: unknown, opts: unknown): string | null {
   if (!isRecord(answer)) return 'the answer is not an object'
-  if (answer.kind === 'pick') {
-    if (!Array.isArray(answer.values) || !allText(answer.values)) return "a pick's values must be a list of strings"
-  } else if (answer.kind === 'input') {
-    if (!isRecord(answer.fields) || !allText(Object.values(answer.fields))) return "an input's fields must map names to strings"
-  } else if (answer.kind === 'scale') {
-    if (!isRecord(answer.values)) return "a scale's values must map dial names to notches"
-  } else {
-    return `"${typeof answer.kind === 'string' ? answer.kind : typeof answer.kind}" is not a kind of answer`
+  return answerShapeProblem(answer) ?? optionsShapeProblem(opts)
+}
+
+/** The answer's own keys, as its kind needs them. */
+function answerShapeProblem(answer: Record<string, unknown>): string | null {
+  switch (answer.kind) {
+    case 'pick':
+      return Array.isArray(answer.values) && allText(answer.values) ? null : "a pick's values must be a list of strings"
+    case 'input':
+      return isRecord(answer.fields) && allText(Object.values(answer.fields)) ? null : "an input's fields must map names to strings"
+    case 'scale':
+      return isRecord(answer.values) ? null : "a scale's values must map dial names to notches"
+    default:
+      return `"${typeof answer.kind === 'string' ? answer.kind : typeof answer.kind}" is not a kind of answer`
   }
+}
+
+/** `at`, `by` and `body` strings, and `offered` as a host hands it over. */
+function optionsShapeProblem(opts: unknown): string | null {
   if (!isRecord(opts)) return 'the options are not an object'
-  for (const key of ['at', 'by', 'body'] as const) {
-    if (opts[key] !== undefined && !isText(opts[key])) return `${key} must be a string`
-  }
-  const offered = opts.offered
-  if (offered !== undefined) {
-    // An absent fn is a host that named no function: notQueried, below.
-    const fnOk = isRecord(offered) && (offered.fn === undefined || isText(offered.fn))
-    if (!fnOk || !Array.isArray(offered.rows) || !offered.rows.every(offeredRowOk)) {
-      return 'offered must list rows with a string value and label, and name its function with a string'
-    }
-  }
-  return null
+  const loose = (['at', 'by', 'body'] as const).find(key => opts[key] !== undefined && !isText(opts[key]))
+  if (loose) return `${loose} must be a string`
+  if (opts.offered === undefined || offeredOk(opts.offered)) return null
+  return 'offered must list rows with a string value and label, and name its function with a string'
+}
+
+/** An absent fn is a host that named no function: notQueried, later. */
+function offeredOk(offered: unknown): boolean {
+  if (!isRecord(offered) || (offered.fn !== undefined && !isText(offered.fn))) return false
+  return Array.isArray(offered.rows) && offered.rows.every(offeredRowOk)
 }
 
 /** A row as `offeredChild` writes it: every face it carries a string, a swatch a list of them. */
@@ -167,41 +175,65 @@ function offeredRowOk(r: unknown): boolean {
   return true
 }
 
+/** A pick, in §6.5's order: where the rows came from, which were picked, then the stamp. */
 function pick(block: AnvilBlock, values: string[], opts: StampOptions): Made {
+  const unasked = pickSourceRefusal(block, opts)
+  if (unasked) return unasked
+  // One row per value, the first winning, as the parser holds written rows to:
+  // offered rows come from the host and are untrusted (§8.1), and two rows
+  // answering to `a` stamped values="a,a" with two <offered value="a">.
+  const shown = firstOfEach(opts.offered ? opts.offered.rows : block.options, r => r.value)
+  const picked = pickedRows(block, values, shown)
+  return 'refused' in picked ? picked : pickPayload(block, picked.rows, shown, opts)
+}
+
+/**
+ * wrongKind, notQueried. The stamp writes query= as the rows' source: only the
+ * function the agent asked for can have offered them, and a block with no
+ * query= was offered none. Both halves said apart: an untyped host that names
+ * no function matched a block that calls none (undefined === undefined) and
+ * stamped.
+ */
+function pickSourceRefusal(block: AnvilBlock, opts: StampOptions): Refused | null {
   if (!PICK_KINDS.has(block.kind)) return refuse('wrongKind', `@${block.kind} has no rows to pick`)
-  // The stamp writes query= as the rows' source: only the function the agent
-  // asked for can have offered them, and a block with no query= was offered
-  // none. Both halves said apart: an untyped host that names no function
-  // matched a block that calls none (undefined === undefined) and stamped.
   const source = liveSource(block)
   if (opts.offered && (!source || source.fn !== opts.offered.fn)) {
     return refuse('notQueried', `"${opts.offered.fn}" is not this block's query=`)
   }
-  // One row per value, the first winning, as the parser holds written rows to:
-  // offered rows come from the host and are untrusted (§8.1), and two rows
-  // answering to `a` stamped values="a,a" with two <offered value="a">.
-  // `offered` is the index firstOfEach already built, not a `some` over the
-  // rows per value: the answer is untrusted, and twenty thousand picks took 1.1 s.
-  const { kept: rows, byKey: offered } = firstOfEach(opts.offered ? opts.offered.rows : block.options, r => r.value)
+  return null
+}
+
+/**
+ * pickedTwice, notOffered, then the count; else the picked rows, in row order,
+ * not click order: the same answer is the same stamp. Each value is looked up
+ * in the index firstOfEach already built, not a `some` over the rows: the
+ * answer is untrusted, and twenty thousand picks took 1.1 s.
+ */
+function pickedRows(block: AnvilBlock, values: string[], shown: FirstOfEach<AnvilOption>): { rows: AnvilOption[] } | Refused {
   const chosen = new Set(values)
   if (chosen.size !== values.length) return refuse('pickedTwice', 'the same row was picked twice')
   // §4.1: a value holding a comma is offered for nothing, even by a host that
   // skipped liveRows: values="a,b" for one row reads back as two.
-  const unknown = values.find(v => !pickableValue(v) || !offered.has(v))
+  const unknown = values.find(v => !pickableValue(v) || !shown.byKey.has(v))
   if (unknown !== undefined) return refuse('notOffered', `"${unknown}" was not one of the rows offered`)
-  // Row order, not click order: the same answer is the same stamp.
-  const picked = rows.filter(r => chosen.has(r.value))
-  const many = isMulti(block)
-  if (!many && picked.length !== 1) return refuse('wrongCount', 'select=one takes exactly one row')
-  if (many) {
-    const min = attrNumber(block, 'min', 1)
-    const max = attrNumber(block, 'max', rows.length)
-    if (picked.length < min) return refuse('outOfRange', `at least ${min} rows must be picked`)
-    if (picked.length > max) return refuse('outOfRange', `at most ${max} rows can be picked`)
-  }
+  const rows = shown.kept.filter(r => chosen.has(r.value))
+  return countRefusal(block, rows.length, shown.kept.length) ?? { rows }
+}
 
+/** wrongCount on a select=one, outOfRange against min= and max= on a select=many. */
+function countRefusal(block: AnvilBlock, picked: number, offered: number): Refused | null {
+  if (!isMulti(block)) return picked === 1 ? null : refuse('wrongCount', 'select=one takes exactly one row')
+  const min = attrNumber(block, 'min', 1)
+  const max = attrNumber(block, 'max', offered)
+  if (picked < min) return refuse('outOfRange', `at least ${min} rows must be picked`)
+  if (picked > max) return refuse('outOfRange', `at most ${max} rows can be picked`)
+  return null
+}
+
+/** The stamp for picks the block took: the rows, the default verdict, the offer. */
+function pickPayload(block: AnvilBlock, picked: AnvilOption[], shown: FirstOfEach<AnvilOption>, opts: StampOptions): Made {
   const labels = picked.map(r => r.label)
-  const attrs: StampAttr[] = many
+  const attrs: StampAttr[] = isMulti(block)
     ? [
         ['values', picked.map(r => r.value).join(',')],
         ['labels', labels.join(',')],
@@ -213,13 +245,13 @@ function pick(block: AnvilBlock, values: string[], opts: StampOptions): Made {
   // §4.1.3: only the defaults the human was actually SHOWN count, so a live
   // block whose function did not return a defaulted row arrived with nothing
   // checked and carries no marker.
-  const preset = defaulted(block).filter(v => offered.has(v))
+  const preset = defaulted(block).filter(v => shown.byKey.has(v))
   const verdict = preset.length ? defaultVerdict(preset, picked.map(r => r.value)) : null
   if (verdict) attrs.push(['default', verdict])
   const children: StampChild[] = []
   if (opts.offered) {
     attrs.push(['query', opts.offered.fn])
-    children.push(...rows.map(offeredChild))
+    children.push(...shown.kept.map(offeredChild))
   }
   // The courtesy line must not say "I picked" over an answer the human only
   // accepted: that is the record claiming a choice nobody made (§4.1.1).
