@@ -185,7 +185,11 @@ fn stamps(b: &Block) -> Vec<String> {
 }
 
 /// The answers record.ts tries, in its order, each with whether it is signed.
-fn answers(b: &Block) -> [(Answer, bool); 13] {
+/// Field text with every character the stamp writes specially: CR, LF, TAB,
+/// ESC, DEL.
+const CONTROLS: &str = "a\r\nb\tc\u{1b}d\u{7f}";
+
+fn answers(b: &Block) -> [(Answer, bool); 14] {
     let values: Vec<String> = b.options.iter().map(|o| o.value.clone()).collect();
     let first: Vec<String> = values.iter().take(1).cloned().collect();
     let fields = |v: &str| {
@@ -217,6 +221,7 @@ fn answers(b: &Block) -> [(Answer, bool); 13] {
         (Answer::Input(Default::default()), false),
         (Answer::Input(fields("x")), false),
         (Answer::Input(fields("true")), true),
+        (Answer::Input(fields(CONTROLS)), false),
         (
             Answer::Input([("nope".to_owned(), "1".to_owned())].into()),
             false,

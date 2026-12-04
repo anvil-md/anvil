@@ -6,7 +6,8 @@
 //! the reference does, on inputs nobody wrote a case for: every prefix of
 //! every corpus source, and seeded mutations of each that splice in the
 //! characters where JavaScript and Rust disagree (U+2028, U+FEFF, U+0085,
-//! the Kelvin sign, an astral emoji, a lone `\r`).
+//! the Kelvin sign, an astral emoji, a lone `\r`) and the ones a stamp may
+//! not write raw (ESC, DEL).
 //!
 //! Needs `bun` and the repository's `packages/parser`, so it is ignored by
 //! default: `cargo test --test differential -- --ignored --nocapture`.
@@ -40,6 +41,8 @@ const SPICE: &[&str] = &[
     "\u{a0}",
     "\u{feff}",
     "\u{85}",
+    "\u{1b}",
+    "\u{7f}",
     "\u{212a}",
     "😀",
     "İ",
@@ -119,56 +122,26 @@ fn the_rust_parser_answers_what_the_reference_answers() {
     let recorded = recorded.as_array().expect("record.ts writes a list");
     assert_eq!(recorded.len(), inputs.len());
 
-    let (mut differ, mut known) = (0, 0);
+    let mut differ = 0;
     for ((source, fence), want) in inputs.iter().zip(recorded) {
         let doc = parse(source, *fence);
-        let mut got = json!({
+        let got = json!({
             "partial": *fence == Fence::Partial,
             "blocks": doc.blocks.iter().map(record).collect::<Vec<_>>(),
         });
         let Some(path) = first_difference(&got, want, String::new()) else {
             continue;
         };
-        as_the_reference_writes_it(&mut got);
-        if first_difference(&got, want, String::new()).is_none() {
-            known += 1;
-            continue;
-        }
         differ += 1;
         if differ <= 25 {
             println!("DIFF {source:?}\n  at {path}");
         }
     }
     println!(
-        "{} sources: {differ} differ from the reference, {known} only by the attribute escaping it has not landed yet",
+        "{} sources: {differ} differ from the reference",
         inputs.len()
     );
     assert_eq!(differ, 0);
-}
-
-/// The one rule this crate has and the reference has not landed yet, undone
-/// so that nothing else hides behind it (README, "Ahead of the reference"):
-/// a line break or tab in a stamp's attribute value is written `&#10;`,
-/// `&#13;`, `&#9;`, where the reference writes it raw.
-fn as_the_reference_writes_it(v: &mut Value) {
-    match v {
-        Value::Object(map) => {
-            if let Some(Value::Array(stamps)) = map.get_mut("stamps") {
-                for stamp in stamps.iter_mut() {
-                    if let Some(xml) = stamp.as_str() {
-                        let raw = xml
-                            .replace("&#10;", "\n")
-                            .replace("&#13;", "\r")
-                            .replace("&#9;", "\t");
-                        *stamp = Value::from(raw);
-                    }
-                }
-            }
-            map.values_mut().for_each(as_the_reference_writes_it);
-        }
-        Value::Array(items) => items.iter_mut().for_each(as_the_reference_writes_it),
-        _ => {}
-    }
 }
 
 /// Every corpus source and parse.test.ts input, each of its prefixes, and

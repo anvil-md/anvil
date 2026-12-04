@@ -44,6 +44,9 @@ const PROBES = ['', 'x', 'abc', '12', '-3.5', '1e3', '2026-02-30', '2026-01-15',
 
 const text = (s: string | undefined): string | null => (s ? s : null)
 
+/** Field text with every character the stamp writes specially: CR, LF, TAB, ESC, DEL. */
+const CONTROLS = 'a\r\nb\tc\u001bd\u007f'
+
 function answers(b: AnvilBlock): [AnvilAnswer, boolean][] {
   const values = b.options.map(o => o.value)
   const fields = b.fields.map(f => f.name)
@@ -58,6 +61,7 @@ function answers(b: AnvilBlock): [AnvilAnswer, boolean][] {
     [{ kind: 'input', fields: {} }, false],
     [{ kind: 'input', fields: Object.fromEntries(fields.map(f => [f, 'x'])) }, false],
     [{ kind: 'input', fields: Object.fromEntries(fields.map(f => [f, 'true'])) }, true],
+    [{ kind: 'input', fields: Object.fromEntries(fields.map(f => [f, CONTROLS])) }, false],
     [{ kind: 'input', fields: { nope: '1' } }, false],
     [{ kind: 'scale', values: {} }, false],
     [{ kind: 'scale', values: Object.fromEntries(dials.slice(0, 1).map(d => [d, 2])) }, true],
