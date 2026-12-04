@@ -2450,6 +2450,12 @@ body. This must be **stable across re-renders and reloads**, so it can only
 depend on content -- **never on array position**, in a list that streaming might
 reorder. A positional id lands the stamp on the wrong block.
 
+So two blocks with the same kind and body derive the same id. For two notes
+that costs nothing. For two blocks that take an answer (`@choice`, `@gallery`,
+`@input`, `@scale`) the second loses its answer, as it would to a repeated
+authored id (§7.3), so `anvil-lint` reports it as `no-duplicate-id`. The fix
+is an `id=` on each.
+
 ---
 
 ## 12. Failure modes, ranked by how much they hurt

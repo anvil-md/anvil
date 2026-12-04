@@ -62,9 +62,30 @@ describe('the rule set itself', () => {
 describe('errors', () => {
   test('two blocks cannot share an id', () => {
     expect(rules('@choice id=x\n? A\n- a | A\n@choice id=x\n? B\n- b | B')).toContain('no-duplicate-id')
-    // A derived id is content-addressed, so two identical blocks legitimately
-    // collide and that is not the author's mistake.
+    // A derived id is content-addressed, so two identical notes collide; no
+    // one answers a note, so nothing is lost and it is not the author's mistake.
     expect(rules('@note\n> a\n@note\n> a')).not.toContain('no-duplicate-id')
+  })
+
+  test('two identical blocks that take an answer share a derived id, and the second cannot be answered', () => {
+    // a2ui and render-html give an id one answer slot (§11): the second block
+    // drew as text, and the author, who wrote no id, was never told.
+    for (const src of [
+      '@choice\n? Pick\n- a | A\n@choice\n? Pick\n- a | A',
+      '@gallery\n- a | A\n@gallery\n- a | A',
+      '@input\n_ n | text\n@input\n_ n | text',
+      '@scale\n% a | Lo | Hi\n@scale\n% a | Lo | Hi',
+    ]) {
+      expect(rules(src), src).toContain('no-duplicate-id')
+      expect(lint(src).diagnostics.filter(d => d.rule === 'no-duplicate-id'), src).toHaveLength(1)
+    }
+    expect(messageFor('@choice\n? Pick\n- a | A\n@choice\n? Pick\n- a | A', 'no-duplicate-id')).toBe(
+      'this @choice is the same as the one above, so both get the derived id "afd225b21" and only the first can be answered; give each an id=',
+    )
+    // Inside a container too: the rule sees every block.
+    expect(rules('@grid\n@choice\n? Pick\n- a | A\n@end\n@choice\n? Pick\n- a | A')).toContain('no-duplicate-id')
+    // Different content, different ids.
+    expect(rules('@choice\n? Pick\n- a | A\n@choice\n? Pick\n- b | B')).not.toContain('no-duplicate-id')
   })
 
   test('a phantom progress attribute is an error, not a shrug', () => {

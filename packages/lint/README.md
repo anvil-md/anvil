@@ -52,7 +52,10 @@ Nineteen, each pinned to the section of [SPEC.md](../../SPEC.md) it enforces.
   reaching for one has misunderstood the block, and that is worth an error
   rather than a shrug.
 - **`no-duplicate-id`** -- stamps are idempotent on `(blockId, nonce)`, so two
-  blocks sharing an id means one of them is unanswerable.
+  blocks sharing an id means one of them is unanswerable. That includes two
+  identical blocks that take an answer and carry no `id=`: their derived ids
+  are the same (§11). Two identical notes are not reported, since nobody
+  answers a note.
 - **`message-sent-is-not-a-question`** -- `sent=` and `ask=` together offer a
   human the chance to approve something that already happened.
 - **`no-question-in-a-grid`** -- a grid holds records. Two ASK blocks side by

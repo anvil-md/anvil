@@ -102,16 +102,24 @@ export const RULES: Rule[] = [
     run(blocks, report) {
       const seen = new Map<string, AnvilBlock>()
       for (const b of blocks) {
-        if (!b.id || b.derivedId) continue
+        // A derived id is content-addressed (§11), so two identical blocks
+        // share one. Two notes lose nothing; a block that takes an answer
+        // loses its slot, as an authored repeat does.
+        if (!b.id || (b.derivedId && !STAMP_KINDS.has(b.kind))) continue
         const first = seen.get(b.id)
-        if (first) {
-          // Stamps are idempotent on (blockId, nonce), so a shared id means the
-          // second block's answer lands on the first one -- or is rejected as a
-          // replay. Either way one of them is unanswerable.
-          report(b, `id "${b.id}" is already used by the @${first.kind} above; a stamp cannot tell them apart`)
-        } else {
+        if (!first) {
           seen.set(b.id, b)
+          continue
         }
+        // Stamps are idempotent on (blockId, nonce), so a shared id means the
+        // second block's answer lands on the first one -- or is rejected as a
+        // replay. Either way one of them is unanswerable.
+        report(
+          b,
+          b.derivedId && first.derivedId
+            ? `this @${b.kind} is the same as the one above, so both get the derived id "${b.id}" and only the first can be answered; give each an id=`
+            : `id "${b.id}" is already used by the @${first.kind} above; a stamp cannot tell them apart`,
+        )
       }
     },
   },
