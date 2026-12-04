@@ -11,9 +11,10 @@
  *   where a scan per item reads four times as often. Exact, and no clock.
  * - A scan over primitives (`names.includes(v)` over strings). A string has no
  *   getter to count, so `countScans` counts the array instead: while the run
- *   lasts, every `includes`, `find`, `filter`, `map`, `for...of`... adds the
- *   length of the array, or string, it was called on. Same doubling, same
- *   exactness. Timing the
+ *   lasts, every `includes`, `find`, `filter`, `map`, `join`, `for...of`...
+ *   adds the length of the array, or string, it was called on, and
+ *   `countIndexes` counts an indexed `for`, which calls no builtin. Same
+ *   doubling, same exactness. `cost.test.ts` holds every shape to it. Timing the
  *   doubling was tried first and measured a linear pass at up to 7x in the
  *   full suite, past a quadratic one's 4.5x in isolation.
  * - The platform's regex backtracking, which no JS code can count. There the
@@ -43,6 +44,20 @@ export function countReads<T extends object>(obj: T, key: keyof T, tick: () => v
 }
 
 /**
+ * `items` behind a proxy that calls `tick` on every read by index. An indexed
+ * `for` calls no builtin, so `countScans` never saw one per item; a string has
+ * no getter for `countReads`. The array is the thing to count.
+ */
+export function countIndexes<T>(items: T[], tick: () => void): T[] {
+  return new Proxy(items, {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && /^\d+$/.test(key)) tick()
+      return Reflect.get(target, key, receiver)
+    },
+  })
+}
+
+/**
  * Every builtin that walks the array or string it is called on. A pass is a
  * pass whether it searches (`includes`), copies (`filter`, `map`) or only
  * visits (`forEach`, a `for...of`, a spread): one per item is quadratic all
@@ -65,6 +80,9 @@ const ARRAY_SCANS: readonly PropertyKey[] = [
   'forEach',
   'reduce',
   'reduceRight',
+  // A join or a concat per item walks the whole array each time.
+  'join',
+  'concat',
   // for...of, spread, destructuring, `new Set(array)`.
   Symbol.iterator,
 ]

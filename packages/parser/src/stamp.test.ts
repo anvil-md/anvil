@@ -4,7 +4,7 @@
  * same bytes. The body is passed where the SPEC's sentence is prose.
  */
 import { describe, expect, test } from 'bun:test'
-import { countReads, countScans, growth, LINEAR_GROWTH } from '../../../test/cost'
+import { countIndexes, countReads, countScans, growth, LINEAR_GROWTH } from '../../../test/cost'
 import { liveRows } from './live'
 import { parseAnvil } from './parse'
 import { type AnvilAnswer, STAMP_REFUSALS, type StampOptions, stampAnswer, stampXml } from './stamp'
@@ -298,13 +298,15 @@ describe('an answer the block could not have produced is refused', () => {
       return [block(fence), answer]
     }
     const reads = (shape: 'pick' | 'input' | 'scale') => (n: number): number => {
-      const [b, answer] = answered(shape, n)
+      const [b, given] = answered(shape, n)
       let count = 0
       const tick = () => count++
       b.options = b.options.map(o => countReads(o, 'value', tick))
       b.fields = b.fields.map(f => countReads(f, 'name', tick))
       b.dials = b.dials.map(d => countReads(d, 'name', tick))
-      // A scan over the submitted values themselves reads no row: the arrays are counted too.
+      // A scan over the submitted values themselves reads no row: the arrays
+      // are counted too, and the picks by index, for an indexed for per row.
+      const answer = given.kind === 'pick' ? { ...given, values: countIndexes(given.values, tick) } : given
       expect(countScans(() => stampAnswer(b, answer), k => (count += k)).ok).toBe(true)
       return count
     }
