@@ -39,6 +39,7 @@ mod header;
 mod js;
 mod live;
 mod model;
+mod name;
 mod parse;
 mod pattern;
 mod pick;
@@ -52,7 +53,8 @@ pub use chart::{Delta, Direction, Domain, Tone};
 pub use check::{Bound, Checks, FieldError, Reason};
 pub use flow::{FlowEdge, FlowLayout};
 pub use live::{Json, LiveRows, LiveSource};
-pub use model::{Attr, Attrs, Block, BlockId, Doc, Fence, Kind, UnknownKind};
+pub use model::{Attr, Attrs, Block, BlockId, Doc, Fence, Kind};
+pub use name::UnknownName;
 pub use parse::parse;
 pub use row::{
     Better, Datum, Dial, Edge, Field, FieldType, Node, OptionRow, Rollup, Shape, Task, TaskState,

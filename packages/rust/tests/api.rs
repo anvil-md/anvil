@@ -1,8 +1,9 @@
 //! The public surface's promises no corpus case pins: what a block id's
 //! equality means, how a doc is walked, and the auto traits of what the
-//! crate returns as `impl Trait` (RS-TEST-4).
+//! crate returns as `impl Trait` (RS-TEST-4, RS-PUB-6).
 
 use std::collections::HashSet;
+use std::panic::{RefUnwindSafe, UnwindSafe};
 
 use anvil_md::{Answer, Block, BlockId, Doc, Fence, StampOptions, parse, read_stamps};
 
@@ -37,20 +38,22 @@ fn a_walk_visits_each_container_before_what_it_holds() {
     assert_eq!(doc.block("c").map(|b| b.kind.as_str()), Some("choice"));
 }
 
-fn is_send_sync<T: Send + Sync>(_: &T) {}
+/// `cargo semver-checks` sees a named type's auto traits, never an
+/// `impl Trait`'s: this compiles only while every one holds.
+fn auto_traits<T: Send + Sync + UnwindSafe + RefUnwindSafe>(_: &T) {}
 
 #[test]
-fn what_the_crate_returns_as_impl_trait_is_send_and_sync() {
+fn what_the_crate_returns_as_impl_trait_is_send_sync_and_unwind_safe() {
     let doc: Doc = parse("@choice id=a k=v\n- x", Fence::Complete);
     let block: &Block = &doc.blocks[0];
-    is_send_sync(&block.attrs.iter());
-    is_send_sync(&doc.walk());
+    auto_traits(&block.attrs.iter());
+    auto_traits(&doc.walk());
     let options = StampOptions::new().offered("x.y", Vec::new());
     let stamp = block.stamp(&Answer::Pick(vec!["x".to_owned()]), &StampOptions::new());
     let xml = stamp.map(|s| s.to_xml()).unwrap_or_default();
     let tags = read_stamps(&xml);
-    is_send_sync(&tags[0].attrs());
-    is_send_sync(&options);
+    auto_traits(&tags[0].attrs());
+    auto_traits(&options);
     let child = "<stamp block=\"a\" kind=\"scale\">\n  <dial name=\"d\"/>\n</stamp>";
-    is_send_sync(&read_stamps(child)[0].children()[0].attrs());
+    auto_traits(&read_stamps(child)[0].children()[0].attrs());
 }

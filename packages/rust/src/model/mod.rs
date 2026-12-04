@@ -2,13 +2,11 @@
 
 mod attrs;
 mod id;
-
-use std::error::Error;
-use std::fmt;
-use std::str::FromStr;
+mod kind;
 
 pub use self::attrs::{Attr, Attrs};
 pub use self::id::BlockId;
+pub use self::kind::Kind;
 use crate::js::whole_number;
 use crate::row::{Datum, Dial, Edge, Field, Node, OptionRow, Task};
 
@@ -69,125 +67,6 @@ impl Doc {
             .find(|b| b.id.as_ref().is_some_and(|own| own.as_str() == id))
     }
 }
-
-/// What a block is. The set is closed on purpose (SPEC §2); a header naming
-/// anything else parses as a warned [`Kind::Note`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum Kind {
-    /// `@choice`: one-of-N or many-of-N text rows.
-    Choice,
-    /// `@gallery`: the same rows, drawn as images, swatches, typefaces or cards.
-    Gallery,
-    /// `@input`: typed fields.
-    Input,
-    /// `@scale`: sliders between two named poles.
-    Scale,
-    /// `@note`: prose. Also what an unknown kind or a stray `@end` becomes.
-    Note,
-    /// `@card`: one work item with counted progress; a question once `ask=` is set.
-    Card,
-    /// `@board`: task rows in lanes.
-    Board,
-    /// `@message`: a message an agent proposes to send.
-    Message,
-    /// `@chart`: one series of numbers.
-    Chart,
-    /// `@flow`: steps and arrows.
-    Flow,
-    /// `@grid`: a layout container, up to N columns.
-    Grid,
-    /// `@stack`: a layout container, one column.
-    Stack,
-}
-
-impl Kind {
-    const ALL: [Self; 12] = [
-        Self::Choice,
-        Self::Gallery,
-        Self::Input,
-        Self::Scale,
-        Self::Note,
-        Self::Card,
-        Self::Board,
-        Self::Message,
-        Self::Chart,
-        Self::Flow,
-        Self::Grid,
-        Self::Stack,
-    ];
-
-    /// The name as written after `@`, and as a stamp's `kind=` carries it.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Choice => "choice",
-            Self::Gallery => "gallery",
-            Self::Input => "input",
-            Self::Scale => "scale",
-            Self::Note => "note",
-            Self::Card => "card",
-            Self::Board => "board",
-            Self::Message => "message",
-            Self::Chart => "chart",
-            Self::Flow => "flow",
-            Self::Grid => "grid",
-            Self::Stack => "stack",
-        }
-    }
-
-    /// A layout container: holds blocks, has no id, can never be answered (§4.14).
-    #[must_use]
-    pub const fn is_container(self) -> bool {
-        matches!(self, Self::Grid | Self::Stack)
-    }
-
-    /// The kinds whose rows a human picks: the only ones a pick stamps, a
-    /// `query=` fills (§4.1.2) and `default=` pre-checks (§4.1.3).
-    pub(crate) const fn picks(self) -> bool {
-        matches!(self, Self::Choice | Self::Gallery)
-    }
-
-    pub(crate) fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|kind| kind.as_str() == name)
-    }
-}
-
-/// Reads a kind's name as [`Kind::as_str`] writes it, the `kind=` a stamp
-/// carries: lowercase, no `@`.
-///
-/// ```
-/// use anvil_md::Kind;
-///
-/// assert_eq!("scale".parse::<Kind>(), Ok(Kind::Scale));
-/// assert!("@scale".parse::<Kind>().is_err());
-/// assert!("Scale".parse::<Kind>().is_err());
-/// ```
-impl FromStr for Kind {
-    type Err = UnknownKind;
-
-    fn from_str(name: &str) -> Result<Self, Self::Err> {
-        Self::from_name(name).ok_or_else(|| UnknownKind {
-            name: name.to_owned(),
-        })
-    }
-}
-
-/// A name that is none of the twelve kinds, from [`Kind`]'s `FromStr`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct UnknownKind {
-    /// The name as given.
-    pub name: String,
-}
-
-impl fmt::Display for UnknownKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "\"{}\" is not a block kind", self.name)
-    }
-}
-
-impl Error for UnknownKind {}
 
 /// One block: a header line and the rows under it.
 ///
@@ -278,8 +157,20 @@ impl Block {
         self.streaming
     }
 
-    /// The attribute's written value, if it has one: the reference's `attrString`.
-    pub(crate) fn attr(&self, key: &str) -> Option<&str> {
+    /// The header attribute `key`'s written value, if it has one: `None` when
+    /// the header does not mention `key` or writes it bare (`danger`). What
+    /// [`Block::attrs`] holds, read the way a renderer reads `label=` or `unit=`.
+    ///
+    /// ```
+    /// use anvil_md::{Fence, parse};
+    ///
+    /// let doc = parse("@note id=n tone=warn danger\n> careful", Fence::Complete);
+    /// assert_eq!(doc.blocks[0].attr("tone"), Some("warn"));
+    /// assert_eq!(doc.blocks[0].attr("danger"), None);
+    /// assert_eq!(doc.blocks[0].attr("unit"), None);
+    /// ```
+    #[must_use]
+    pub fn attr(&self, key: &str) -> Option<&str> {
         self.attrs.get(key).and_then(Attr::as_str)
     }
 

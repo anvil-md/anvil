@@ -115,9 +115,9 @@ pub(crate) fn flow_row(
             continue;
         };
         let want = js::trim(want).to_lowercase();
-        match Shape::from_name(&want) {
-            Some(known) => shape = known,
-            None => block.warnings.push(format!(
+        match want.parse() {
+            Ok(known) => shape = known,
+            Err(_) => block.warnings.push(format!(
                 "unknown shape \"{want}\", drawn as a box. Known: box, round, diamond"
             )),
         }

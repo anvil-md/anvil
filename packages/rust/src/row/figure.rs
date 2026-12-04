@@ -1,9 +1,13 @@
 //! The rows a @chart or a @flow draws.
 
+use std::str::FromStr;
+
 use super::TaskState;
+use crate::name::{self, UnknownName};
 
 /// Which way a number has to move to be good news (§4.16.5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Better {
     /// Higher is better.
     Up,
@@ -12,6 +16,8 @@ pub enum Better {
 }
 
 impl Better {
+    pub(crate) const ALL: [Self; 2] = [Self::Up, Self::Down];
+
     /// The direction's name, as written in `better=`.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -21,13 +27,19 @@ impl Better {
         }
     }
 
-    /// `better=up|down`, read loosely; anything else is nobody saying.
+    /// `better=up|down` as a header writes it: trimmed, any case. Anything
+    /// else is nobody saying.
     pub(crate) fn read(raw: &str) -> Option<Self> {
-        match crate::js::trim(raw).to_lowercase().as_str() {
-            "up" => Some(Self::Up),
-            "down" => Some(Self::Down),
-            _ => None,
-        }
+        crate::js::trim(raw).to_lowercase().parse().ok()
+    }
+}
+
+/// Reads the name [`Better::as_str`] writes, exactly: `"Up"` is not one.
+impl FromStr for Better {
+    type Err = UnknownName;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        name::read(&Self::ALL, Self::as_str, s, "direction")
     }
 }
 
@@ -73,7 +85,7 @@ pub enum Shape {
 }
 
 impl Shape {
-    const ALL: [Self; 3] = [Self::Box, Self::Round, Self::Diamond];
+    pub(crate) const ALL: [Self; 3] = [Self::Box, Self::Round, Self::Diamond];
 
     /// The name as written in `shape=`.
     #[must_use]
@@ -84,9 +96,14 @@ impl Shape {
             Self::Diamond => "diamond",
         }
     }
+}
 
-    pub(crate) fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|s| s.as_str() == name)
+/// Reads the name [`Shape::as_str`] writes, exactly: `"Box"` is not one.
+impl FromStr for Shape {
+    type Err = UnknownName;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        name::read(&Self::ALL, Self::as_str, s, "flow shape")
     }
 }
 

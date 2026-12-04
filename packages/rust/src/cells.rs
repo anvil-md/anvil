@@ -64,7 +64,7 @@ pub(crate) fn option_row(rest: &str, block: &mut Block) {
         block.warnings.push("option row with no value".to_owned());
         return;
     }
-    let mut row = OptionRow::new(value.to_owned());
+    let mut row = OptionRow::new(value);
     row.danger = danger;
     let mut positional = Vec::new();
     for cell in parts {
@@ -166,7 +166,7 @@ pub(crate) fn field_row(
     let label = positional.next().unwrap_or_default();
     let placeholder = positional.next().filter(|p| !p.is_empty());
 
-    let known = FieldType::from_name(&raw_type.to_lowercase());
+    let known = raw_type.to_lowercase().parse::<FieldType>().ok();
     if !raw_type.is_empty() && known.is_none() {
         says.push(format!("unknown field type \"{raw_type}\", using text"));
     }

@@ -102,7 +102,7 @@ impl<'s> Parser<'s> {
         self.close();
         if name
             .as_deref()
-            .and_then(Kind::from_name)
+            .and_then(|name| name.parse().ok())
             .is_some_and(Kind::is_container)
         {
             self.open_container(line);

@@ -17,13 +17,13 @@ pub(super) fn open_block(line: &str) -> (Block, Cursor) {
     let name = head
         .map(|(kind, _)| kind.to_ascii_lowercase())
         .unwrap_or_default();
-    let mut block = match Kind::from_name(&name) {
-        Some(kind) => {
+    let mut block = match name.parse() {
+        Ok(kind) => {
             let mut block = Block::blank(kind);
             block.attrs = header::attrs(head.map_or("", |(_, rest)| rest));
             block
         }
-        None => {
+        Err(_) => {
             let name = if name.is_empty() { "?" } else { &name };
             unknown_block(line, format!("unknown block \"@{name}\""))
         }

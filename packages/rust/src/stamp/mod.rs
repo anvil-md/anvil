@@ -172,7 +172,10 @@ impl Stamp {
         &self.block
     }
 
-    /// The kind of the block answered.
+    /// The kind of the block answered. A [`Kind`], where
+    /// [`StampTag::kind`] is a `&str`: a stamp written here answers a block
+    /// this crate parsed, so its kind is one of the twelve, while a stamp read
+    /// back may carry a kind no block here has (§6.2's `upload`, `link`).
     #[must_use]
     pub const fn kind(&self) -> Kind {
         self.kind

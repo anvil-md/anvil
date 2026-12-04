@@ -2,9 +2,11 @@
 
 use std::error::Error;
 use std::fmt;
+use std::str::FromStr;
 
 use crate::check::FieldError;
 use crate::model::Kind;
+use crate::name::{self, UnknownName};
 
 /// Why a block refuses an answer: it is one the block could never have produced.
 ///
@@ -12,13 +14,17 @@ use crate::model::Kind;
 /// the same in every port, and the sentence is for people and may change.
 ///
 /// ```
-/// use anvil_md::{Answer, Fence, RefusalCode, StampOptions, parse};
+/// use anvil_md::{Answer, Block, Fence, Refusal, RefusalCode, StampOptions, parse};
+///
+/// fn reply(block: &Block, answer: &Answer) -> Result<String, Refusal> {
+///     Ok(block.stamp(answer, &StampOptions::new())?.to_xml())
+/// }
 ///
 /// let doc = parse("@choice id=env\n- prod\n- stage", Fence::Complete);
 /// let both = Answer::Pick(vec!["prod".to_owned(), "stage".to_owned()]);
-/// let refusal = doc.blocks[0].stamp(&both, &StampOptions::new()).unwrap_err();
-/// assert_eq!(refusal.code(), RefusalCode::WrongCount);
-/// assert_eq!(refusal.code().as_str(), "wrongCount");
+/// let refused = reply(&doc.blocks[0], &both).map_err(|refusal| refusal.code());
+/// assert_eq!(refused, Err(RefusalCode::WrongCount));
+/// assert_eq!(RefusalCode::WrongCount.as_str(), "wrongCount");
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -187,6 +193,21 @@ pub enum RefusalCode {
 }
 
 impl RefusalCode {
+    pub(crate) const ALL: [Self; 12] = [
+        Self::Streaming,
+        Self::NoId,
+        Self::WrongKind,
+        Self::NotQueried,
+        Self::PickedTwice,
+        Self::NotOffered,
+        Self::WrongCount,
+        Self::OutOfRange,
+        Self::NotAField,
+        Self::FailsCheck,
+        Self::NotADial,
+        Self::NotANotch,
+    ];
+
     /// The code as SPEC §6.5 and every port write it: `wrongCount`.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -204,6 +225,23 @@ impl RefusalCode {
             Self::NotADial => "notADial",
             Self::NotANotch => "notANotch",
         }
+    }
+}
+
+/// Reads a code as [`RefusalCode::as_str`] writes it, the way another
+/// port reports one: `"wrongCount"`.
+///
+/// ```
+/// use anvil_md::RefusalCode;
+///
+/// assert_eq!("wrongCount".parse::<RefusalCode>(), Ok(RefusalCode::WrongCount));
+/// assert!("WrongCount".parse::<RefusalCode>().is_err());
+/// ```
+impl FromStr for RefusalCode {
+    type Err = UnknownName;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        name::read(&Self::ALL, Self::as_str, s, "refusal code")
     }
 }
 

@@ -6,8 +6,11 @@
 //! description; `alt=`, `desc=`, `live=` and `decorative` exist for the cases
 //! where that is not enough, and an authored value always wins.
 
+use std::str::FromStr;
+
 use crate::js;
 use crate::model::{Block, Kind};
+use crate::name::{self, UnknownName};
 
 /// Whether a block announces itself when it arrives (ARIA `aria-live`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -21,6 +24,8 @@ pub enum Live {
 }
 
 impl Live {
+    pub(crate) const ALL: [Self; 3] = [Self::Off, Self::Polite, Self::Assertive];
+
     /// The mode's name, as written in `live=` and in ARIA.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -31,13 +36,18 @@ impl Live {
         }
     }
 
+    /// `live=` as a header writes it: any case.
     fn read(raw: &str) -> Option<Self> {
-        match raw.to_lowercase().as_str() {
-            "off" => Some(Self::Off),
-            "polite" => Some(Self::Polite),
-            "assertive" => Some(Self::Assertive),
-            _ => None,
-        }
+        raw.to_lowercase().parse().ok()
+    }
+}
+
+/// Reads the name [`Live::as_str`] writes, exactly: `"Polite"` is not one.
+impl FromStr for Live {
+    type Err = UnknownName;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        name::read(&Self::ALL, Self::as_str, s, "live mode")
     }
 }
 

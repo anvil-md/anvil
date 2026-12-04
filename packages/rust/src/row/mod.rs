@@ -3,8 +3,11 @@
 
 mod figure;
 
+use std::str::FromStr;
+
 pub use self::figure::{Better, Datum, Edge, Node, Shape, Was};
 use crate::check::Checks;
+use crate::name::{self, UnknownName};
 
 /// A `-` row on a @choice or @gallery: one thing a human can pick.
 ///
@@ -44,7 +47,21 @@ pub struct OptionRow {
 }
 
 impl OptionRow {
-    pub(crate) fn new(value: String) -> Self {
+    /// A row with only a value, labeled with it, as `- value` parses; set
+    /// the other fields on the result. How a host builds the rows it hands
+    /// [`StampOptions::offered`](crate::StampOptions::offered) when it did not
+    /// read them with [`LiveRows`](crate::LiveRows).
+    ///
+    /// ```
+    /// use anvil_md::OptionRow;
+    ///
+    /// let mut row = OptionRow::new("prod");
+    /// row.label = "Production".to_owned();
+    /// assert_eq!((row.value.as_str(), row.accessible_name()), ("prod", "Production"));
+    /// ```
+    #[must_use]
+    pub fn new(value: impl Into<String>) -> Self {
+        let value = value.into();
         Self {
             label: value.clone(),
             value,
@@ -93,7 +110,7 @@ pub enum FieldType {
 }
 
 impl FieldType {
-    const ALL: [Self; 9] = [
+    pub(crate) const ALL: [Self; 9] = [
         Self::Text,
         Self::LongText,
         Self::Number,
@@ -120,9 +137,15 @@ impl FieldType {
             Self::Email => "email",
         }
     }
+}
 
-    pub(crate) fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|t| t.as_str() == name)
+/// Reads the name [`FieldType::as_str`] writes, exactly: `"Text"` is not
+/// one. A field row reads its type in any case.
+impl FromStr for FieldType {
+    type Err = UnknownName;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        name::read(&Self::ALL, Self::as_str, s, "field type")
     }
 }
 
@@ -173,6 +196,8 @@ pub enum TaskState {
 }
 
 impl TaskState {
+    pub(crate) const ALL: [Self; 4] = [Self::Todo, Self::Flight, Self::Done, Self::Blocked];
+
     /// The state's name, as the reference spells it.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -203,6 +228,16 @@ impl TaskState {
             "!" => Some(Self::Blocked),
             _ => None,
         }
+    }
+}
+
+/// Reads the name [`TaskState::as_str`] writes (`"flight"`), never a box
+/// character (`"~"`).
+impl FromStr for TaskState {
+    type Err = UnknownName;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        name::read(&Self::ALL, Self::as_str, s, "task state")
     }
 }
 

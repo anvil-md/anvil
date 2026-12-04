@@ -70,9 +70,10 @@ impl StampTag {
         self.attr("block").unwrap_or_default()
     }
 
-    /// `kind=`, as written. A kind this crate parses reads back with
-    /// `kind().parse::<Kind>()`; a stamp may also carry one it does not
-    /// (§6.2 lists `upload`, `link`, `order`, `connect`).
+    /// `kind=`, as written: a `&str`, where [`Stamp::kind`](crate::Stamp::kind)
+    /// is a [`Kind`](crate::Kind), because a stamp read back may carry a kind
+    /// no block here has (§6.2 lists `upload`, `link`, `order`, `connect`).
+    /// One this crate parses reads back with `kind().parse::<Kind>()`.
     #[must_use]
     pub fn kind(&self) -> &str {
         self.attr("kind").unwrap_or_default()
