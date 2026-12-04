@@ -15,7 +15,7 @@ mod refusal;
 use std::collections::BTreeMap;
 use std::fmt;
 
-pub use self::read::{StampElement, StampTag, read_stamps};
+pub use self::read::{StampElement, StampTag, Turn, read_stamps, read_turn};
 pub use self::refusal::{Refusal, RefusalCode};
 use crate::model::Kind;
 use crate::row::OptionRow;

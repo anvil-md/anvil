@@ -33,7 +33,7 @@ const CATEGORIES: [&str; 8] = [
     "Required warnings: `warningsContain`",
     "Derived ids: `sameDerivedIdAs`",
     "Stamps: `stamp`, byte for byte, or the refusal's §6.5 code",
-    "Reading stamps: `read`, every tag in a turn, in order",
+    "Reading stamps: `read`, every tag in a turn, in order, and its `prose`",
 ];
 const TOTALITY: usize = 0;
 const BLOCKS: usize = 1;

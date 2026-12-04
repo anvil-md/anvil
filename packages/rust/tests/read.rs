@@ -1,9 +1,12 @@
-//! `read_stamps`: the stamp read back exactly as `Stamp::to_xml` wrote it,
-//! and nothing read that is not a stamp.
+//! `read_stamps` and `read_turn`: the stamp read back exactly as
+//! `Stamp::to_xml` wrote it, nothing read that is not a stamp, and the prose
+//! left around it.
 
 use std::collections::BTreeMap;
 
-use anvil_md::{Answer, Fence, Json, Kind, LiveRows, StampOptions, StampTag, parse, read_stamps};
+use anvil_md::{
+    Answer, Fence, Json, Kind, LiveRows, StampOptions, StampTag, parse, read_stamps, read_turn,
+};
 
 #[path = "common/corpus.rs"]
 mod common;
@@ -213,4 +216,60 @@ fn a_return_in_text_and_body_reads_back() {
     let tag = one(&xml);
     assert_eq!(tag.children()[0].text(), Some("a\r\nb\r"));
     assert_eq!(tag.body(), "one\rtwo\r");
+}
+
+const STAMP: &str =
+    "<stamp block=\"a\" kind=\"choice\" value=\"x\" label=\"X\">\u{a0}I picked X.\u{a0}</stamp>";
+
+/// The prose is every stretch of the turn between its stamps, joined, then
+/// trimmed as JavaScript trims (SPEC 6.2), which is not the body's trim.
+#[test]
+fn the_prose_is_the_turn_without_its_stamps_trimmed_as_javascript_trims() {
+    let turn = read_turn(&format!(
+        "\u{feff} Done.\n{STAMP}\nthen{STAMP}.\u{a0}\u{3000}"
+    ));
+    assert_eq!(turn.stamps().len(), 2);
+    assert_eq!(turn.prose(), "Done.\n\nthen.");
+    // The body around the same no-break spaces keeps them: XML's four only.
+    assert_eq!(turn.stamps()[0].body(), "\u{a0}I picked X.\u{a0}");
+    // U+0085 is a letter to JavaScript: a turn holding one says something.
+    let turn = read_turn(&format!("{STAMP}\u{85}"));
+    assert_eq!(turn.prose(), "\u{85}");
+    assert!(!turn.is_only_stamps());
+}
+
+/// Only stamps takes a stamp and nothing else around it; a turn with no
+/// stamp is prose, however empty (SPEC 6.3).
+#[test]
+fn a_turn_is_only_stamps_when_it_holds_one_and_nothing_else() {
+    assert!(read_turn(STAMP).is_only_stamps());
+    assert!(read_turn(&format!("\u{a0}\u{feff}\n{STAMP}\t{STAMP}\r\n\u{2028}")).is_only_stamps());
+    for not in ["", " \n", "hi", "<stamp block=\"a\" kind=\"choice\"/>"] {
+        let turn = read_turn(not);
+        assert!(!turn.is_only_stamps(), "{not:?}");
+        assert_eq!(turn.prose(), not.trim(), "{not:?}");
+    }
+}
+
+/// A tag the reader refuses is prose, as written, and does not hide a stamp
+/// after it or inside it.
+#[test]
+fn a_refused_tag_stays_in_the_prose() {
+    let forged = "<stamp block=\"a\" kind=\"choice\" by=\"x\" by=\"y\">\n</stamp>";
+    let turn = read_turn(&format!("{forged}{STAMP}"));
+    assert_eq!(turn.stamps().len(), 1);
+    assert_eq!(turn.prose(), forged);
+    let nested = "<stamp block=\"o\" kind=\"choice\">\n  <stamp block=\"b\" kind=\"choice\">x</stamp>\n</stamp>";
+    let turn = read_turn(nested);
+    assert_eq!(
+        turn.stamps()
+            .iter()
+            .map(StampTag::block)
+            .collect::<Vec<_>>(),
+        ["b"]
+    );
+    assert_eq!(
+        turn.prose(),
+        "<stamp block=\"o\" kind=\"choice\">\n  \n</stamp>"
+    );
 }

@@ -1025,6 +1025,26 @@ impl core::marker::Unpin for anvil_md::Task
 impl core::marker::UnsafeUnpin for anvil_md::Task
 impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Task
 impl core::panic::unwind_safe::UnwindSafe for anvil_md::Task
+pub struct anvil_md::Turn
+impl anvil_md::Turn
+pub fn anvil_md::Turn::is_only_stamps(&self) -> bool
+pub fn anvil_md::Turn::prose(&self) -> &str
+pub fn anvil_md::Turn::stamps(&self) -> &[anvil_md::StampTag]
+impl core::clone::Clone for anvil_md::Turn
+pub fn anvil_md::Turn::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Turn
+impl core::cmp::PartialEq for anvil_md::Turn
+pub fn anvil_md::Turn::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Turn
+pub fn anvil_md::Turn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::Turn
+impl core::marker::Freeze for anvil_md::Turn
+impl core::marker::Send for anvil_md::Turn
+impl core::marker::Sync for anvil_md::Turn
+impl core::marker::Unpin for anvil_md::Turn
+impl core::marker::UnsafeUnpin for anvil_md::Turn
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Turn
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Turn
 #[non_exhaustive] pub struct anvil_md::UnknownName
 pub anvil_md::UnknownName::name: alloc::string::String
 impl core::clone::Clone for anvil_md::UnknownName
@@ -1065,6 +1085,7 @@ impl core::panic::unwind_safe::UnwindSafe for anvil_md::Was
 pub const anvil_md::STAMP_MASK: &str
 pub fn anvil_md::parse(&str, anvil_md::Fence) -> anvil_md::Doc
 pub fn anvil_md::read_stamps(&str) -> alloc::vec::Vec<anvil_md::StampTag>
+pub fn anvil_md::read_turn(&str) -> anvil_md::Turn
 pub fn anvil_md::safe_color(&str) -> core::option::Option<&str>
 pub fn anvil_md::safe_font(&str) -> core::option::Option<&str>
 pub fn anvil_md::safe_url(&str) -> core::option::Option<&str>

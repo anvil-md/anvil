@@ -3,7 +3,7 @@
 ANVIL in Rust: the parser and the stamp. Zero dependencies, no `unsafe`, MSRV 1.95.
 
 ```rust
-use anvil_md::{Answer, Fence, Kind, Refusal, StampOptions, parse, read_stamps};
+use anvil_md::{Answer, Fence, Kind, Refusal, StampOptions, parse, read_turn};
 
 fn main() -> Result<(), Refusal> {
     let fence_body = "@choice id=env\n? Deploy where?\n- prod | Production\n- stage | Staging";
@@ -21,10 +21,11 @@ fn main() -> Result<(), Refusal> {
     let stamp = doc.blocks[0].stamp(&Answer::Pick(vec!["prod".into()]), &StampOptions::new())?;
     let user_turn = stamp.to_xml(); // the one serializer (SPEC 6.2)
 
-    // And its one reader, on the agent's side.
-    let tags = read_stamps(&user_turn);
-    assert_eq!(tags[0].block(), "env");
-    assert_eq!(tags[0].kind().parse::<Kind>(), Ok(Kind::Choice));
+    // And its one reader: the turn's stamps, and the prose around them.
+    let turn = read_turn(&user_turn);
+    assert!(turn.is_only_stamps()); // so it draws as the block it answered
+    assert_eq!(turn.stamps()[0].block(), "env");
+    assert_eq!(turn.stamps()[0].kind().parse::<Kind>(), Ok(Kind::Choice));
     Ok(())
 }
 ```
@@ -50,20 +51,18 @@ cargo test --test corpus -- --nocapture
 
 | What the corpus checks | Passed |
 |---|---|
-| Totality: no panic on any prefix of any source, partial and complete | 271 / 271 |
+| Totality: no panic on any prefix of any source, partial and complete | 275 / 275 |
 | Block model: every `blocks` key | 149 / 149 |
 | Layout: `tree`, `topLevelKinds`, `maxDepth` | 9 / 9 |
 | Clean parse: `warnings` exactly | 98 / 98 |
 | Required warnings: `warningsContain` | 53 / 53 |
 | Derived ids: `sameDerivedIdAs` | 1 / 1 |
-| Stamps: `stamp`, byte for byte, or the refusal's §6.5 code | 66 / 67 |
-| Reading stamps: `read`, every tag in a turn, in order | 14 / 14 |
+| Stamps: `stamp`, byte for byte, or the refusal's §6.5 code | 69 / 69 |
+| Reading stamps: `read`, every tag in a turn, in order, and its `prose` | 18 / 18 |
 | HTML: `htmlContains`, `htmlExcludes`, `htmlCount` | not run (55 cases) |
 
-The one stamp case that fails, `stamp-replaces-control-characters-in-a-typed-field`,
-pins a raw return in field text, which this crate writes `&#13;` (under
-"Ahead of the reference"). `ANVIL_CORPUS=<path to corpus.json>` runs the
-same suites against another checkout's corpus.
+`ANVIL_CORPUS=<path to corpus.json>` runs the same suites against another
+checkout's corpus.
 
 Every key the reference runner reads is asserted, the task, progress, flow
 and domain keys included. A stamp case answers the first block: its XML is
@@ -82,7 +81,7 @@ surrogate pair, so here a prefix is cut on every character boundary.
 | Suite | What it pins | Runs |
 |---|---|---|
 | `tests/stamp/` | Every test in the reference's `stamp.test.ts`: SPEC 6.2's literals, `default=` verdicts, offered rows, refusals and their codes; and what this crate refuses beyond it | 35 tests, `cargo test` |
-| `tests/read.rs` | `read_stamps`: every stamp the corpus pins and a hostile one read back as written; every shape that is not a stamp skipped without hiding the next; a `block=` or `kind=` of white space refused; the body trimmed of XML's white space only; a return in field text and body read back; turns built to make a reader rescan | 9 tests, `cargo test` |
+| `tests/read.rs` | `read_stamps` and `read_turn`: every stamp the corpus pins and a hostile one read back as written; every shape that is not a stamp skipped without hiding the next; a `block=` or `kind=` of white space refused; the body trimmed of XML's white space only; a return in field text and body read back; turns built to make a reader rescan; the prose joined from between the stamps, refused tags in it, trimmed as JavaScript trims; only stamps | 12 tests, `cargo test` |
 | `tests/totality.rs` | The reference's `FIXTURES`, `HOSTILE` and `HUGE` inputs, every prefix; a 200k-row chart, a 20k-edge flow, 10k nested grids, each shape that was once quadratic, a 40k-name answer | 8 tests, `cargo test` |
 | `tests/api.rs` | What a block id's equality means, how a doc is walked, and that what the crate returns as `impl Trait` is `Send`, `Sync`, `UnwindSafe` and `RefUnwindSafe` | 3 tests, `cargo test` |
 | `tests/scaling.rs` | That what a renderer reads per row stays one lookup however long the header: the same work at n and 4n, compared as a ratio | 1 test, `cargo test` |
@@ -107,11 +106,8 @@ splice in the characters JavaScript and Rust read differently (U+2028,
 U+FEFF, U+0085, the Kelvin sign, an astral emoji, a lone `\r`) and the ones
 a stamp may not write raw (ESC, DEL).
 
-The default run compares 28,888 sources, and a deeper one
-(`ANVIL_DIFF_MUTANTS=300 ANVIL_DIFF_SEED=424242`) 137,632. None differ
-beyond the return escaped in text under "Ahead of the reference", which the
-test folds out of both records before it compares them again: 443 sources
-in the default run and 5,398 in the deeper one differ by that alone.
+The default run compares 29,084 sources, and a deeper one
+(`ANVIL_DIFF_MUTANTS=300 ANVIL_DIFF_SEED=424242`) 138,932. None differ.
 `ANVIL_PARSER=<path to parser/src/index.ts>` replays another checkout's
 reference instead of this one's, and `ANVIL_CORPUS` swaps the corpus.
 
@@ -126,18 +122,6 @@ string; copied into every segment it was an allocation quadratic in the
 line's length (`- 0->1->…->9999 |` a 40 KB label took 400 MB). No input under
 those limits differs, and no source the differential test compares reaches
 them.
-
-### Ahead of the reference
-
-Two rules here that SPEC and the corpus have not written down yet:
-
-- The stamp writes a return as `&#13;` in field text and the body too, as
-  it does in an attribute value: XML reads a raw one as a line feed. A tab
-  and a line feed stay raw there.
-- The stamp reader refuses a `block=` or `kind=` that is empty once
-  trimmed, as it refuses an empty one. It names nothing, as an `id=` that
-  is empty once trimmed is no id. The reference writes stamps and reads
-  none.
 
 `RefusalCode` lists all thirteen SPEC §6.5 codes, `badShape` among them,
 which only a port that reads its answers from JSON refuses with: this

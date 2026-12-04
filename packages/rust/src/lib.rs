@@ -77,8 +77,8 @@ pub use row::{
     Was,
 };
 pub use stamp::{
-    Answer, Refusal, RefusalCode, STAMP_MASK, Stamp, StampElement, StampOptions, StampTag,
-    read_stamps,
+    Answer, Refusal, RefusalCode, STAMP_MASK, Stamp, StampElement, StampOptions, StampTag, Turn,
+    read_stamps, read_turn,
 };
 pub use task::Progress;
 

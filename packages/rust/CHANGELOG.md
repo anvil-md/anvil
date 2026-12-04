@@ -17,6 +17,8 @@ The first release: the ANVIL parser and the stamp, a port of the reference
   `RefusalCode`.
 - `read_stamps`: the stamps in a turn, read back with exactly the escaping
   the stamp writes.
+- `read_turn`: the same stamps and the turn's prose, what is left once they
+  are taken out (SPEC §6.2), and whether the turn was only stamps (§6.3).
 - What a renderer derives from a block: progress, chart domain and deltas,
   flow layout, accessibility, live sources, `recommend=` and `default=`.
 - The SPEC §8.3 allowlists: `safe_color`, `safe_font`, `safe_url`.

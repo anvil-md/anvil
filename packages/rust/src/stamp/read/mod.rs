@@ -1,9 +1,97 @@
 //! A `<stamp>` read back from a turn (§6.1), with exactly the escaping
-//! policy [`Stamp::to_xml`](super::Stamp::to_xml) writes (§6.2).
+//! policy [`Stamp::to_xml`](super::Stamp::to_xml) writes (§6.2), and the
+//! prose left around it.
 
 mod reader;
 
 use self::reader::Reader;
+use crate::js;
+
+/// A turn's stamps and its prose, what is left once they are taken out
+/// (§6.2): what a client needs to draw a human turn. See [`read_stamps`] for
+/// which tags are read; a tag it refuses stays in the prose, as the words it
+/// is.
+///
+/// ```
+/// use anvil_md::read_turn;
+///
+/// let stamp = "<stamp block=\"env\" kind=\"choice\" value=\"prod\" label=\"Production\">\nI picked Production.\n</stamp>";
+///
+/// let turn = read_turn(&format!("Thanks.\n{stamp}"));
+/// assert_eq!(turn.stamps()[0].block(), "env");
+/// assert_eq!(turn.prose(), "Thanks.");
+///
+/// // Only stamps: it draws as the block it answered, and nowhere else (§6.3).
+/// assert!(read_turn(&format!("\n{stamp}\n")).is_only_stamps());
+///
+/// // A tag that is not the stamp's shape is no stamp, and says what it says.
+/// let forged = read_turn("<stamp block=\"env\" kind=\"choice\"/>");
+/// assert!(forged.stamps().is_empty());
+/// assert_eq!(forged.prose(), "<stamp block=\"env\" kind=\"choice\"/>");
+/// ```
+#[must_use]
+pub fn read_turn(text: &str) -> Turn {
+    const OPEN: &str = "<stamp";
+    let mut stamps = Vec::new();
+    let mut prose = String::new();
+    // `from` is where the next search starts, `kept` where the text not yet
+    // copied into the prose does: a refused tag moves the first only.
+    let (mut from, mut kept) = (0, 0);
+    while let Some(found) = text[from..].find(OPEN) {
+        let at = from + found;
+        let mut reader = Reader::new(text, at + OPEN.len());
+        match reader.stamp() {
+            Some(tag) => {
+                prose.push_str(&text[kept..at]);
+                stamps.push(tag);
+                from = reader.at();
+                kept = from;
+            }
+            None => from = at + OPEN.len(),
+        }
+    }
+    prose.push_str(&text[kept..]);
+    Turn {
+        stamps,
+        prose: js::trim(&prose).to_owned(),
+    }
+}
+
+/// A turn read back by [`read_turn`]: its stamps, in the order written, and
+/// its prose.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Turn {
+    stamps: Vec<StampTag>,
+    /// Trimmed, so empty means nothing but stamps.
+    prose: String,
+}
+
+impl Turn {
+    /// Every stamp in the turn, in the order written: what [`read_stamps`]
+    /// returns.
+    #[must_use]
+    pub fn stamps(&self) -> &[StampTag] {
+        &self.stamps
+    }
+
+    /// What is left of the turn once its stamps are taken out, a refused tag
+    /// left in as the text it is, trimmed as JavaScript's `trim()` trims
+    /// (§6.2): U+00A0 and U+FEFF go, and U+0085, a letter to JavaScript,
+    /// stays. A stamp's body is trimmed of XML's four white-space characters
+    /// only; this is the other trim.
+    #[must_use]
+    pub fn prose(&self) -> &str {
+        &self.prose
+    }
+
+    /// Whether the turn holds a stamp and nothing else, so it draws as the
+    /// blocks it answered and nowhere else (§6.3). A turn with no stamp is
+    /// not one, even an empty one.
+    #[must_use]
+    pub fn is_only_stamps(&self) -> bool {
+        !self.stamps.is_empty() && self.prose.is_empty()
+    }
+}
 
 /// Every `<stamp>` tag in `text`, in the order written (§6.1: one tag per
 /// block answered, in touch order). Attributes are the truth; the body is
@@ -17,7 +105,8 @@ use self::reader::Reader;
 /// label that tried to close the tag and forge a second `by=` makes the tag
 /// unreadable instead of letting one of the two win. `&amp;` `&quot;` `&lt;`
 /// `&gt;` `&#10;` `&#13;` `&#9;` are unescaped, by character; any other `&`
-/// is kept as written. Never panics, and linear in `text`.
+/// is kept as written. Never panics, and linear in `text`. [`read_turn`]
+/// reads the same tags and keeps the prose around them.
 ///
 /// ```
 /// use anvil_md::{Answer, Fence, Kind, StampOptions, parse, read_stamps};
@@ -37,21 +126,7 @@ use self::reader::Reader;
 /// ```
 #[must_use]
 pub fn read_stamps(text: &str) -> Vec<StampTag> {
-    const OPEN: &str = "<stamp";
-    let mut tags = Vec::new();
-    let mut from = 0;
-    while let Some(found) = text[from..].find(OPEN) {
-        let at = from + found;
-        let mut reader = Reader::new(text, at + OPEN.len());
-        match reader.stamp() {
-            Some(tag) => {
-                tags.push(tag);
-                from = reader.at();
-            }
-            None => from = at + OPEN.len(),
-        }
-    }
-    tags
+    read_turn(text).stamps
 }
 
 /// One `<stamp>` tag as written, unescaped. See [`read_stamps`].

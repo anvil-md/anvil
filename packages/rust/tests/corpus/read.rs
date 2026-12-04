@@ -1,12 +1,14 @@
 //! `read`: a turn's text read back into stamp tags (§6.2). Each entry's
-//! `tags` is every tag `read_stamps` must take out of its `text`, in order; a
-//! refused tag is simply absent. Strings compare code point by code point.
+//! `tags` is every tag `read_turn` must take out of its `text`, in order; a
+//! refused tag is simply absent. Its `prose`, where stated, is what is left
+//! of the turn. Strings compare code point by code point. `read_stamps` must
+//! read the same tags as `read_turn`.
 
-use anvil_md::{StampElement, StampTag, read_stamps};
+use anvil_md::{StampElement, StampTag, read_stamps, read_turn};
 use serde_json::{Value, json};
 
 /// The keys a `read` entry carries.
-const ENTRY_KEYS: [&str; 2] = ["text", "tags"];
+const ENTRY_KEYS: [&str; 3] = ["text", "tags", "prose"];
 
 pub(crate) fn check_read(want: &Value) -> Vec<String> {
     let mut problems = Vec::new();
@@ -25,12 +27,21 @@ pub(crate) fn check_read(want: &Value) -> Vec<String> {
             .get("text")
             .and_then(Value::as_str)
             .unwrap_or_default();
-        let got: Value = read_stamps(text).iter().map(tag).collect();
+        let turn = read_turn(text);
+        let got: Value = turn.stamps().iter().map(tag).collect();
         if Some(&got) != entry.get("tags") {
             problems.push(format!(
                 "read[{i}]: got {got}, want {}",
                 entry.get("tags").unwrap_or(&Value::Null)
             ));
+        }
+        if read_stamps(text) != turn.stamps() {
+            problems.push(format!("read[{i}]: read_stamps reads other tags"));
+        }
+        if let Some(want) = entry.get("prose")
+            && want.as_str() != Some(turn.prose())
+        {
+            problems.push(format!("read[{i}]: prose {:?}, want {want}", turn.prose()));
         }
     }
     problems

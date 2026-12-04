@@ -152,3 +152,26 @@ fn the_runner_fails_a_wrong_stamp() {
     ));
     assert!(!check_stamp(None, &json!({ "answer": { "picks": ["a"] }, "xml": xml })).is_empty());
 }
+
+#[test]
+fn the_runner_fails_a_wrong_read() {
+    use serde_json::json;
+
+    use crate::read::check_read;
+
+    let text = " Thanks.\n<stamp block=\"o\" kind=\"choice\">I picked A.</stamp>";
+    let tag = json!({ "block": "o", "kind": "choice", "attrs": [], "children": [], "body": "I picked A." });
+    let read = |entry: Value| check_read(&json!([entry])).is_empty();
+    assert!(read(json!({ "text": text, "tags": [tag] })));
+    assert!(read(
+        json!({ "text": text, "tags": [tag], "prose": "Thanks." })
+    ));
+    assert!(!read(json!({ "text": text, "tags": [] })));
+    assert!(!read(
+        json!({ "text": text, "tags": [tag], "prose": " Thanks.\n" })
+    ));
+    assert!(!read(json!({ "text": text, "tags": [tag], "prose": "" })));
+    assert!(!read(
+        json!({ "text": text, "tags": [tag], "onlyStamps": false })
+    ));
+}
