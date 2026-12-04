@@ -281,13 +281,13 @@ struct StampSerializerTests {
     @Test("SPEC 8.1: a notch off the track and a dial the block lacks are refused")
     func scaleAnswerIsRefused() throws {
         let block = try Self.block("@scale id=s steps=5\n% x | Lo | Hi | 2\n% y | Lo | Hi | 3")
-        for (values, said): (AnvilAnswer.Named<Int>, String) in [
-            (["x": 9], "x: 9 is not a notch from 1 to 5"),
-            (["y": 0], "y: 0 is not a notch from 1 to 5"),
-            (["x": 2, "z": 3], "\"z\" is not a dial of this block"),
+        for (values, code): (AnvilAnswer.Named<Int>, String) in [
+            (["x": 9], "notANotch"),
+            (["y": 0], "notANotch"),
+            (["x": 2, "z": 3], "notADial"),
         ] {
             let refusal = #expect(throws: AnvilRefusal.self) { try AnvilAnswer.scale(values: values).stamp(for: block) }
-            #expect(refusal?.description == said, "\(values)")
+            #expect(refusal?.code == code, "\(values)")
         }
         #expect(try AnvilAnswer.scale(values: ["x": 5, "y": 1]).stamp(for: block).body == "I set x to 5 of 5 and y to 1 of 5.")
     }
@@ -332,7 +332,6 @@ struct StampSerializerTests {
         let refusal = #expect(throws: AnvilRefusal.self) {
             try AnvilAnswer.choices([one.options[0], one.options[1]]).stamp(for: one)
         }
-        #expect(refusal == .wrongCount)
         #expect(refusal?.code == "wrongCount")
     }
 

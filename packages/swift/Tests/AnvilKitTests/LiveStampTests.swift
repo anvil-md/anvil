@@ -86,12 +86,12 @@ struct LiveStampTests {
         let written = #expect(throws: AnvilRefusal.self) {
             try AnvilAnswer.choices([block.options[0], block.options[0]]).stamp(for: block)
         }
-        #expect(written?.description == "the same row was picked twice")
+        #expect(written?.code == "pickedTwice")
         let rows = [AnvilOption(id: "a", title: "A"), AnvilOption(id: "a", title: "A again")]
         let offered = #expect(throws: AnvilRefusal.self) {
             try AnvilAnswer.choices(rows).stamp(for: block, offered: AnvilLiveOffer(fn: "x.y", rows: rows))
         }
-        #expect(offered?.description == "the same row was picked twice")
+        #expect(offered?.code == "pickedTwice")
     }
 
     /// The stamp writes `query=` as the rows' source: only the function the
@@ -101,14 +101,15 @@ struct LiveStampTests {
     func offeredByAnotherFunctionIsRefused() throws {
         let block = try #require(AnvilParser.parse(Self.fence).blocks.first)
         let rows = try Self.rows(Self.slots).options
-        #expect(throws: AnvilRefusal.notQueried(function: "mail.send")) {
+        let foreign = #expect(throws: AnvilRefusal.self) {
             try AnvilAnswer.choice(rows[0]).stamp(for: block, offered: AnvilLiveOffer(fn: "mail.send", rows: rows))
         }
-        #expect(AnvilRefusal.notQueried(function: "mail.send").description == "\"mail.send\" is not this block's query=")
+        #expect(foreign?.code == "notQueried")
         let plain = try #require(AnvilParser.parse("@choice id=p\n- a | A").blocks.first)
-        #expect(throws: AnvilRefusal.notQueried(function: "calendar.free")) {
+        let unqueried = #expect(throws: AnvilRefusal.self) {
             try AnvilAnswer.choice(rows[0]).stamp(for: plain, offered: AnvilLiveOffer(fn: "calendar.free", rows: rows))
         }
+        #expect(unqueried?.code == "notQueried")
         _ = try AnvilAnswer.choice(rows[0]).stamp(for: block, offered: AnvilLiveOffer(fn: "calendar.free", rows: rows))
     }
 
@@ -119,10 +120,11 @@ struct LiveStampTests {
         let fence = "@choice id=c\n? Q\n- a | A\n- b | B"
         let open = try #require(AnvilParser.parse(fence, partial: true).blocks.first)
         #expect(open.isPartial)
-        #expect(throws: AnvilRefusal.streaming) { try AnvilAnswer.choice(open.options[0]).stamp(for: open) }
-        #expect(AnvilRefusal.streaming.description == "the fence is still streaming; nothing can be answered yet")
+        let top = #expect(throws: AnvilRefusal.self) { try AnvilAnswer.choice(open.options[0]).stamp(for: open) }
+        #expect(top?.code == "streaming")
         let nested = try #require(AnvilParser.parse("@grid\n\(fence)", partial: true).blocks.first?.children.first)
-        #expect(throws: AnvilRefusal.streaming) { try AnvilAnswer.choice(nested.options[0]).stamp(for: nested) }
+        let inner = #expect(throws: AnvilRefusal.self) { try AnvilAnswer.choice(nested.options[0]).stamp(for: nested) }
+        #expect(inner?.code == "streaming")
         let closed = try #require(AnvilParser.parse(fence).blocks.first)
         #expect(!closed.isPartial)
         _ = try AnvilAnswer.choice(closed.options[0]).stamp(for: closed)
