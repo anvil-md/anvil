@@ -351,16 +351,17 @@ function write(attrs: readonly StampAttr[]): string {
   return attrs.map(([k, v]) => ` ${k}="${escapeXml(v, 'attr')}"`).join('')
 }
 
-const ENTITY: Readonly<Record<string, string>> = { '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }
-const BREAK: Readonly<Record<string, string>> = { '\t': '&#9;', '\n': '&#10;', '\r': '&#13;' }
+const ENTITY: Readonly<Record<string, string>> = { '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;', '\r': '&#13;' }
+const BREAK: Readonly<Record<string, string>> = { '\t': '&#9;', '\n': '&#10;' }
 
 /**
  * The one escaping policy (§6.2), code point by code point. `&` `"` `<` `>`
- * everywhere. In an attribute value also a tab, a line break and a carriage
- * return, as `&#9;` `&#10;` `&#13;`: an XML reader folds a raw one there into
- * a space. Every other C0 control, and DEL, is written U+FFFD everywhere: no
- * XML document may hold one, and an ESC pasted into a field reaches a
- * terminal as a command.
+ * and a carriage return everywhere, the CR as `&#13;`: an XML reader turns a
+ * raw one into a line break, in text as in an attribute. In an attribute value
+ * also a tab and a line break, as `&#9;` `&#10;`: a reader folds a raw one
+ * there into a space. Every other C0 control, and DEL, is written U+FFFD
+ * everywhere: no XML document may hold one, and an ESC pasted into a field
+ * reaches a terminal as a command.
  */
 function escapeXml(s: string, within: 'attr' | 'text'): string {
   return s.replace(/[&"<>\u0000-\u001f\u007f]/g, c => {

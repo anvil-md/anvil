@@ -1952,10 +1952,13 @@ escaping bug.
 The policy works code point by code point, in attributes, field text and body:
 
 - `&` `"` `<` `>` are written `&amp;` `&quot;` `&lt;` `&gt;` everywhere.
-- In an attribute value, a tab, a line break and a carriage return are
-  written `&#9;` `&#10;` `&#13;`. An XML reader folds a raw one inside an
-  attribute into a space, so a label with a line break would read back as
-  another label. Field text and the body keep them as they are.
+- A carriage return is written `&#13;`, everywhere. An XML reader turns a raw
+  one into a line break, in field text and the body as in an attribute, so a
+  typed `\r\n` would read back as `\n`.
+- In an attribute value, a tab and a line break are also written `&#9;`
+  `&#10;`. An XML reader folds a raw one inside an attribute into a space, so
+  a label with a line break would read back as another label. Field text and
+  the body keep them as they are.
 - Every other C0 control (U+0000 to U+001F) and DEL (U+007F) is written
   U+FFFD, everywhere. No XML document may hold one, and an ESC pasted into a
   field reaches whatever terminal prints the transcript as a command.

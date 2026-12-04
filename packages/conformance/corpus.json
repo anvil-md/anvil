@@ -2014,7 +2014,7 @@
     {
       "id": "stamp-attributes-write-tab-newline-and-return-as-character-references",
       "spec": "6.2",
-      "title": "a tab, a line break or a carriage return in an attribute is written &#9;, &#10;, &#13;, which a reader folds into nothing; field text and the body keep them raw",
+      "title": "a tab, a line break or a carriage return in an attribute is written &#9;, &#10;, &#13;, which a reader folds into nothing; the body keeps a line break raw",
       "source": "@choice id=c query=\"menu.items\"\n? Pick one\n- a | A",
       "expect": {
         "stamp": {
@@ -2048,14 +2048,67 @@
       }
     },
     {
+      "id": "stamp-writes-a-carriage-return-in-field-text-as-a-character-reference",
+      "spec": "6.2",
+      "title": "a carriage return in field text is written &#13;, which an XML reader would otherwise turn into a line break; a tab and a line break stay raw, and the text reads back as typed",
+      "source": "@input id=f\n? Notes\n_ notes | longtext | Notes",
+      "expect": {
+        "stamp": {
+          "answer": { "fields": { "notes": "one\r\ntwo\tthree\r" } },
+          "xml": "<stamp block=\"f\" kind=\"input\">\n  <field name=\"notes\">one&#13;\ntwo\tthree&#13;</field>\nI filled it in.\n</stamp>"
+        },
+        "read": [
+          {
+            "text": "<stamp block=\"f\" kind=\"input\">\n  <field name=\"notes\">one&#13;\ntwo\tthree&#13;</field>\nI filled it in.\n</stamp>",
+            "tags": [
+              {
+                "block": "f",
+                "kind": "input",
+                "attrs": [],
+                "children": [{ "name": "field", "attrs": [["name", "notes"]], "text": "one\r\ntwo\tthree\r" }],
+                "body": "I filled it in."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "stamp-writes-a-carriage-return-in-the-body-as-a-character-reference",
+      "spec": "6.2",
+      "title": "a carriage return in the body is written &#13;, which an XML reader would otherwise turn into a line break; it reads back as written",
+      "source": "@choice id=c query=\"menu.items\"\n? Pick one\n- a | A",
+      "expect": {
+        "stamp": {
+          "answer": { "picks": ["a"] },
+          "offered": { "fn": "menu.items", "rows": [{ "value": "a", "label": "car\rriage" }] },
+          "xml": "<stamp block=\"c\" kind=\"choice\" value=\"a\" label=\"car&#13;riage\" query=\"menu.items\">\n  <offered value=\"a\" label=\"car&#13;riage\"/>\nI picked car&#13;riage.\n</stamp>"
+        },
+        "read": [
+          {
+            "text": "<stamp block=\"c\" kind=\"choice\" value=\"a\" label=\"car&#13;riage\" query=\"menu.items\">\n  <offered value=\"a\" label=\"car&#13;riage\"/>\nI picked car&#13;riage.\n</stamp>",
+            "tags": [
+              {
+                "block": "c",
+                "kind": "choice",
+                "attrs": [["value", "a"], ["label", "car\rriage"], ["query", "menu.items"]],
+                "children": [{ "name": "offered", "attrs": [["value", "a"], ["label", "car\rriage"]], "text": null }],
+                "body": "I picked car\rriage."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": "stamp-replaces-control-characters-in-a-typed-field",
       "spec": "6.2",
-      "title": "an escape, a NUL and a DEL pasted into a field are written U+FFFD; its tab, line break and carriage return stay",
+      "title": "an escape, a NUL and a DEL pasted into a field are written U+FFFD; its tab and line break stay, and its carriage return is written &#13;",
       "source": "@input id=f\n? Paste it here\n_ note | longtext | Note",
       "expect": {
         "stamp": {
           "answer": { "fields": { "note": "a\u001b[31mred\u0000\u007f\ttab\nline\rend" } },
-          "xml": "<stamp block=\"f\" kind=\"input\">\n  <field name=\"note\">a�[31mred��\ttab\nline\rend</field>\nI filled it in.\n</stamp>"
+          "xml": "<stamp block=\"f\" kind=\"input\">\n  <field name=\"note\">a�[31mred��\ttab\nline&#13;end</field>\nI filled it in.\n</stamp>"
         }
       }
     },

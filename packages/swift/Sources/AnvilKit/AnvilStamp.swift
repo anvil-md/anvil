@@ -154,12 +154,13 @@ public struct AnvilStamp: Identifiable, Sendable, Hashable {
         attributes.map { " \($0.key)=\"\(escape($0.value, inAttribute: true))\"" }.joined()
     }
 
-    /// The one escaping policy (SPEC 6.2). `&` `"` `<` `>` everywhere. In an
-    /// attribute value also a tab, a line break and a carriage return, as
-    /// `&#9;` `&#10;` `&#13;`: an XML reader folds a raw one there into a
-    /// space. Every other C0 control, and DEL, is written U+FFFD everywhere:
-    /// no XML document may hold one, and an ESC pasted into a field reaches a
-    /// terminal as a command.
+    /// The one escaping policy (SPEC 6.2). `&` `"` `<` `>` and a carriage
+    /// return everywhere, the CR as `&#13;`: an XML reader turns a raw one
+    /// into a line break, in text as in an attribute. In an attribute value
+    /// also a tab and a line break, as `&#9;` `&#10;`: a reader folds a raw
+    /// one there into a space. Every other C0 control, and DEL, is written
+    /// U+FFFD everywhere: no XML document may hold one, and an ESC pasted into
+    /// a field reaches a terminal as a command.
     ///
     /// Scalar by scalar, as the reference escapes: matched as Characters, a
     /// `"` with a combining mark on it was not a quote, went out raw, and a
@@ -172,10 +173,10 @@ public struct AnvilStamp: Identifiable, Sendable, Hashable {
             case "\"": out += "&quot;"
             case "<": out += "&lt;"
             case ">": out += "&gt;"
+            case "\r": out += "&#13;"
             case "\t" where inAttribute: out += "&#9;"
             case "\n" where inAttribute: out += "&#10;"
-            case "\r" where inAttribute: out += "&#13;"
-            case "\t", "\n", "\r": out.unicodeScalars.append(scalar)
+            case "\t", "\n": out.unicodeScalars.append(scalar)
             case "\u{0}" ... "\u{1F}", "\u{7F}": out.unicodeScalars.append("\u{FFFD}")
             default: out.unicodeScalars.append(scalar)
             }
