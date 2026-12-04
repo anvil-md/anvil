@@ -90,6 +90,11 @@ delimiter. A source is cut into lines at `\n` alone (U+2028 and U+0085 break
 no line), and "trim" and "whitespace" mean JavaScript's `\s`: U+FEFF is
 whitespace and U+0085 is not.
 
+Ids, row values, and field and dial names are compared the same way: code
+point by code point, never normalised. `é` written as one code point and `e`
+followed by U+0301 are two ids, two rows and two fields, and an answer names
+exactly the one it spells.
+
 ### 3.3 Why `~~~` and not backticks
 
 An ANVIL fence is itself delimited by ` ``` `. **A backtick fence cannot nest

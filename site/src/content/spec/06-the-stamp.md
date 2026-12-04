@@ -245,3 +245,12 @@ several names are wrong at once (two stray fields), which one the sentence
 names is not part of the contract; the code is. The conformance corpus pins
 every code but `badShape` (§14): its answers are typed, so a malformed one
 cannot be written there, and the reference's own tests pin it instead.
+
+These checks are for the three answers a common writer takes: rows picked,
+fields filled and dials set, on a `@choice`, `@gallery`, `@input` or `@scale`.
+The other stamps in §6.2 (a `@card ask=` or `@message ask=` answer, `@upload`,
+`@link`, `@order`, `@connect`) are written by the host's own flow, through the
+same serializer and in the shape §6.2 shows (AnvilKit writes `@connect`'s for
+the host, §4.18.3). Rows picked on a `@card ask=`,
+handed to the common writer, are `wrongKind`, as on any block with no rows: the
+card's stamp names a task ref, never a row.

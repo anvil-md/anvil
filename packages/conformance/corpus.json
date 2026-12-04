@@ -2103,6 +2103,32 @@
       }
     },
     {
+      "id": "stamp-refuses-picks-on-a-card-that-asks",
+      "spec": "6.5",
+      "title": "rows picked on a @card ask= are wrongKind: the card's stamp names a task ref and is the host's to write",
+      "source": "@card id=ANV-114 ask=\"Which one next?\"\n? Runbook\n- [ ] ANV-120 | Runbook entry\n- [ ] ANV-121 | Alerts",
+      "expect": {
+        "warnings": [],
+        "stamp": {
+          "answer": { "picks": ["ANV-120"] },
+          "refused": "wrongKind"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-picks-on-a-message-that-asks",
+      "spec": "6.5",
+      "title": "rows picked on a @message ask= are wrongKind: the send gate's stamp is the host's to write",
+      "source": "@message id=m channel=email to=a@example.com ask=\"Send it?\"\n> Hello",
+      "expect": {
+        "warnings": [],
+        "stamp": {
+          "answer": { "picks": ["send"] },
+          "refused": "wrongKind"
+        }
+      }
+    },
+    {
       "id": "stamp-refuses-a-notch-past-every-integer-type",
       "spec": "6.5",
       "title": "a notch of 1e300, a whole number no machine integer holds: notANotch, never a crash",
