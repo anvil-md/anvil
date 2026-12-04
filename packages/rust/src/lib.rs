@@ -63,3 +63,8 @@ pub use stamp::{
     read_stamps,
 };
 pub use task::Progress;
+
+/// The README's example compiles and runs as a doctest (RS-TEST-5).
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;

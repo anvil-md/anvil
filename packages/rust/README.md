@@ -3,19 +3,29 @@
 ANVIL in Rust: the parser and the stamp. Zero dependencies, no `unsafe`, MSRV 1.95.
 
 ```rust
-use anvil_md::{Answer, Fence, StampOptions, parse};
+use anvil_md::{Answer, Fence, Kind, Refusal, StampOptions, parse, read_stamps};
 
-let doc = parse(fence_body, Fence::Partial);   // still streaming: draw, do not answer
-for block in &doc.blocks {
-    for warning in &block.warnings { /* never ignore these */ }
-}
+fn main() -> Result<(), Refusal> {
+    let fence_body = "@choice id=env\n? Deploy where?\n- prod | Production\n- stage | Staging";
 
-let doc = parse(fence_body, Fence::Complete);  // the closing fence arrived
-let stamp = doc.blocks[0].stamp(&Answer::Pick(vec!["prod".into()]), &StampOptions::new())?;
-send(stamp.to_xml());                           // the one serializer (SPEC 6.2)
+    // Still streaming: draw what arrived, do not answer it.
+    let doc = parse(&fence_body[..32], Fence::Partial);
+    for block in &doc.blocks {
+        for warning in &block.warnings {
+            eprintln!("{warning}"); // never ignore these
+        }
+    }
 
-for tag in read_stamps(user_turn) {             // and its one reader
-    let (block, kind) = (tag.block(), tag.kind().parse::<Kind>());
+    // The closing fence arrived and the human picked: the stamp goes back.
+    let doc = parse(fence_body, Fence::Complete);
+    let stamp = doc.blocks[0].stamp(&Answer::Pick(vec!["prod".into()]), &StampOptions::new())?;
+    let user_turn = stamp.to_xml(); // the one serializer (SPEC 6.2)
+
+    // And its one reader, on the agent's side.
+    let tags = read_stamps(&user_turn);
+    assert_eq!(tags[0].block(), "env");
+    assert_eq!(tags[0].kind().parse::<Kind>(), Ok(Kind::Choice));
+    Ok(())
 }
 ```
 
