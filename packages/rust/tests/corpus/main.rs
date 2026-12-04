@@ -10,7 +10,10 @@
 //! `cargo test --test corpus -- --nocapture` prints the table in the README.
 
 mod block;
+#[path = "../common/corpus.rs"]
+mod common;
 mod guard;
+mod read;
 mod stamp;
 
 use std::panic;
@@ -19,11 +22,10 @@ use anvil_md::{Block, Doc, Fence, parse};
 use serde_json::{Map, Value};
 
 use self::block::{check_block, compare, id_of, strings};
+use self::read::check_read;
 use self::stamp::check_stamp;
 
-const CORPUS: &str = include_str!("../../../conformance/corpus.json");
-
-const CATEGORIES: [&str; 7] = [
+const CATEGORIES: [&str; 8] = [
     "Totality: no panic on any prefix of any source, partial and complete",
     "Block model: every `blocks` key",
     "Layout: `tree`, `topLevelKinds`, `maxDepth`",
@@ -31,6 +33,7 @@ const CATEGORIES: [&str; 7] = [
     "Required warnings: `warningsContain`",
     "Derived ids: `sameDerivedIdAs`",
     "Stamps: `stamp`, byte for byte, or the refusal's §6.5 code",
+    "Reading stamps: `read`, every tag in a turn, in order",
 ];
 const TOTALITY: usize = 0;
 const BLOCKS: usize = 1;
@@ -39,6 +42,7 @@ const CLEAN: usize = 3;
 const REQUIRED: usize = 4;
 const SAME_ID: usize = 5;
 const STAMP: usize = 6;
+const READ: usize = 7;
 
 const HTML_KEYS: [&str; 3] = ["htmlContains", "htmlExcludes", "htmlCount"];
 
@@ -59,7 +63,7 @@ type Verdicts = [Option<Vec<String>>; CATEGORIES.len()];
 
 #[test]
 fn the_corpus_passes() {
-    let corpus: Value = serde_json::from_str(CORPUS).expect("corpus.json is JSON");
+    let corpus = common::corpus();
     assert_eq!(
         corpus["version"], 1,
         "a corpus version this runner was not written for"
@@ -137,6 +141,10 @@ fn run_case(case: &Map<String, Value>) -> Verdicts {
             "neverThrows" => TOTALITY,
             "stamp" => {
                 verdicts[STAMP] = Some(check_stamp(doc.blocks.first(), want));
+                continue;
+            }
+            "read" => {
+                verdicts[READ] = Some(check_read(want));
                 continue;
             }
             k if HTML_KEYS.contains(&k) => continue,

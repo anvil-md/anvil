@@ -10,10 +10,17 @@
  * reference does, field by field, on inputs nobody wrote a case for. Empty
  * optional text is written as null on both sides: the Rust model has no
  * "present but empty" for a face cell, a hint or a placeholder.
+ *
+ * The reference is this repository's packages/parser, or the index.ts that
+ * ANVIL_PARSER names (an absolute path), to hold the crate to a reference on
+ * a branch that has not landed yet.
  */
-import {
-  type AnvilAnswer,
-  type AnvilBlock,
+import type { AnvilAnswer, AnvilBlock } from '../../../parser/src/index'
+
+const reference: typeof import('../../../parser/src/index') = await import(
+  process.env.ANVIL_PARSER ?? '../../../parser/src/index'
+)
+const {
   blockA11y,
   chartDelta,
   chartDomain,
@@ -30,7 +37,7 @@ import {
   stampAnswer,
   stampXml,
   taskProgress,
-} from '../../../parser/src/index'
+} = reference
 
 /** The values every field is checked against. */
 const PROBES = ['', 'x', 'abc', '12', '-3.5', '1e3', '2026-02-30', '2026-01-15', 'a@b.co', 'https://x.y/z', 'true', 'false', '  ', 'ünï', '😀😀', '9999999999']

@@ -11,6 +11,8 @@
 //! Needs `bun` and the repository's `packages/parser`, so it is ignored by
 //! default: `cargo test --test differential -- --ignored --nocapture`.
 
+#[path = "../common/corpus.rs"]
+mod common;
 #[path = "../fixtures/mod.rs"]
 mod fixtures;
 mod shape;
@@ -22,8 +24,6 @@ use anvil_md::{Fence, parse};
 use serde_json::{Value, json};
 
 use self::shape::record;
-
-const CORPUS: &str = include_str!("../../../conformance/corpus.json");
 
 /// Mutants per source.
 const MUTANTS: usize = 24;
@@ -175,7 +175,7 @@ fn as_the_reference_writes_it(v: &mut Value) {
 /// seeded mutants of each. `ANVIL_DIFF_MUTANTS` and `ANVIL_DIFF_SEED` widen
 /// or move the search for a one-off deeper run.
 fn inputs() -> Vec<(String, Fence)> {
-    let corpus: Value = serde_json::from_str(CORPUS).expect("corpus.json is JSON");
+    let corpus = common::corpus();
     let knob = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u64>().ok());
     let mutants = knob("ANVIL_DIFF_MUTANTS").map_or(MUTANTS, |n| n as usize);
     let mut rng = XorShift(knob("ANVIL_DIFF_SEED").unwrap_or(0x9e37_79b9_7f4a_7c15) | 1);

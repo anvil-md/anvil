@@ -4,9 +4,9 @@
 use std::collections::BTreeMap;
 
 use anvil_md::{Answer, Fence, Json, Kind, LiveRows, StampOptions, StampTag, parse, read_stamps};
-use serde_json::Value;
 
-const CORPUS: &str = include_str!("../../conformance/corpus.json");
+#[path = "common/corpus.rs"]
+mod common;
 
 fn one(text: &str) -> StampTag {
     let mut tags = read_stamps(text);
@@ -60,7 +60,7 @@ fn what_the_stamp_writes_reads_back_as_written() {
 
 #[test]
 fn every_stamp_the_corpus_pins_reads_back_whole() {
-    let corpus: Value = serde_json::from_str(CORPUS).expect("corpus.json is JSON");
+    let corpus = common::corpus();
     let mut read = 0;
     for case in corpus["cases"].as_array().into_iter().flatten() {
         let Some(xml) = case["expect"]["stamp"]["xml"].as_str() else {
