@@ -9,6 +9,16 @@ struct ParserRowTests {
         AnvilParser.parse(source).warnings.map(\.message)
     }
 
+    /// 0.6.0's `parse(_:)` is still there as a function a host can pass along:
+    /// with only `parse(_:partial:)`, `.map(AnvilParser.parse)` stopped
+    /// compiling.
+    @Test("parse can be passed as a one-argument function, as in 0.6.0")
+    func parseIsAFunctionOfOneArgument() {
+        let documents = ["@note\n> a", "@note\n> b"].map(AnvilParser.parse)
+        #expect(documents.map(\.blocks.count) == [1, 1])
+        #expect(documents.allSatisfy { !$0.blocks[0].isPartial })
+    }
+
     /// SPEC 11: parsed into options no renderer of these kinds draws, the rows
     /// were dropped without a word, while the repeat check warned about rows
     /// nobody would see.

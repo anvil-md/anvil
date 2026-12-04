@@ -163,9 +163,15 @@ public enum AnvilParser {
     /// SPEC 4.14. Two deep, and the third is flattened.
     static let maxLayoutDepth = 2
 
+    /// A whole fence. Kept as its own function, beside `parse(_:partial:)`,
+    /// so `sources.map(AnvilParser.parse)` compiles as it did in 0.6.0.
+    public static func parse(_ source: String) -> AnvilDocument {
+        read(source)
+    }
+
     /// - Parameter partial: the fence is still arriving (SPEC 5). Every block
     ///   is marked `isPartial`: drawn, and refused if anyone stamps it.
-    public static func parse(_ source: String, partial: Bool = false) -> AnvilDocument {
+    public static func parse(_ source: String, partial: Bool) -> AnvilDocument {
         let document = read(source)
         return partial ? AnvilDocument(blocks: markPartial(document.blocks), warnings: document.warnings) : document
     }
