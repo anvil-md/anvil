@@ -101,12 +101,19 @@ export interface TreeExpectation {
 
 /**
  * A row a live block was offered (§4.1.2), as a host hands it over. Only the
- * keys a stamp writes are here.
+ * keys a stamp writes are here: its words, its faces, and whether it is
+ * destructive.
  */
 export interface OfferedRow {
   value: string
   label: string
   hint?: string
+  img?: string
+  swatch?: string[]
+  font?: string
+  sample?: string
+  alt?: string
+  danger?: boolean
 }
 
 /**

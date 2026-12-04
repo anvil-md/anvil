@@ -84,10 +84,18 @@ enum Corpus {
             var rows: [Row]
         }
 
+        /// A row as a host hands it over, faces included (SPEC 4.1.2).
         struct Row: Sendable, Decodable {
             var value: String
             var label: String
             var hint: String?
+            var img: String?
+            /// A list, as the reference's row holds it; AnvilKit joins it.
+            var swatch: [String]?
+            var font: String?
+            var sample: String?
+            var alt: String?
+            var danger: Bool?
         }
 
         var answer: Answer

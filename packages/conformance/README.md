@@ -75,7 +75,8 @@ answer that arrived from elsewhere. It answers the **first** block of the source
   `dials` (a notch per dial name).
 - `offered`, also input, is the rows a live block showed and the function they
   came from (§4.1.2). Absent means the block's written rows; a missing `fn` is
-  a host that named no function. The case's own `partial: true` is the fence
+  a host that named no function. A row is `value` and `label`, and may carry
+  `hint`, `img`, `swatch` (a list), `font`, `sample`, `alt` and `danger`. The case's own `partial: true` is the fence
   still arriving.
 - The expectation is exactly one of `xml`, the whole stamp byte for byte with no
   `at=`, `by=` or body of the host's own, and `refused`, one of the §6.5 codes:

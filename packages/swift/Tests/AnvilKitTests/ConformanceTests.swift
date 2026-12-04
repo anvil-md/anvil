@@ -21,7 +21,7 @@ import Testing
 struct ConformanceTests {
     @Test("the corpus loaded, so a zero-case pass is impossible")
     func corpusIsPresent() {
-        #expect(Corpus.cases.count == 258, "found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
+        #expect(Corpus.cases.count == 271, "found \(Corpus.cases.count) cases at \(Corpus.repositoryRoot.path)")
     }
 
     /// Prints the score. A conformance suite that can be filtered without
@@ -325,7 +325,14 @@ struct ConformanceTests {
         let offer = want.offered.map { offered in
             AnvilLiveOffer(
                 fn: offered.fn ?? "",
-                rows: offered.rows.map { AnvilOption(id: $0.value, title: $0.label, subtitle: $0.hint) }
+                rows: offered.rows.map { row in
+                    let faces = [("img", row.img), ("swatch", row.swatch?.joined(separator: ",")), ("font", row.font),
+                                 ("sample", row.sample), ("alt", row.alt)]
+                    return AnvilOption(
+                        id: row.value, title: row.label, subtitle: row.hint, destructive: row.danger == true,
+                        attributes: Dictionary(uniqueKeysWithValues: faces.compactMap { key, v in v.map { (key, $0) } })
+                    )
+                }
             )
         }
 

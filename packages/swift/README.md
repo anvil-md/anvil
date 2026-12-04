@@ -17,15 +17,15 @@ Run it:
 swift test
 ```
 
-| What the corpus checks (250 cases, 2026-12-04) | State |
+| What the corpus checks (271 cases, 2026-12-04) | State |
 |---|---|
-| **Totality** -- no throw on every prefix of every source | **250 / 250** |
-| **Block model** -- kinds, ids, derived ids, prompts, options, defaults, fields and their checks, dial names and values, `steps`, task states, refs and labels, chart data and deltas, flow edges, domain, a11y, live rows | **147 / 147** |
+| **Totality** -- no throw on every prefix of every source | **271 / 271** |
+| **Block model** -- kinds, ids, derived ids, prompts, options, defaults, fields and their checks, dial names and values, `steps`, task states, refs and labels, chart data and deltas, flow edges, domain, a11y, live rows | **149 / 149** |
 | **Layout** -- `topLevelKinds`, `tree`, `maxDepth` | **9 / 9** |
 | **Warnings** -- `warningsContain` | **53 / 53** |
-| **Warnings** -- the exact list (`warnings`) | **91 / 91** |
-| **Stamps** -- the exact XML, or the SPEC 6.5 refusal code (`stamp`) | **47 / 47** |
-| **Reading stamps back** -- every tag taken out of a turn (`read`) | **13 / 13** |
+| **Warnings** -- the exact list (`warnings`) | **98 / 98** |
+| **Stamps** -- the exact XML, or the SPEC 6.5 refusal code (`stamp`) | **67 / 67** |
+| **Reading stamps back** -- every tag taken out of a turn (`read`) | **14 / 14** |
 
 `swift test` prints these counts from the corpus itself; the table is copied
 from that output.

@@ -2129,6 +2129,275 @@
       }
     },
     {
+      "id": "stamp-order-picked-twice-before-wrong-count",
+      "spec": "6.5",
+      "title": "two picks of one row on a select=one are pickedTwice, checked before wrongCount",
+      "source": "@choice id=c\n- a | A\n- b | B",
+      "expect": {
+        "stamp": {
+          "answer": {
+            "picks": [
+              "a",
+              "a"
+            ]
+          },
+          "refused": "pickedTwice"
+        }
+      }
+    },
+    {
+      "id": "stamp-order-not-offered-before-wrong-count",
+      "spec": "6.5",
+      "title": "a known and an unknown pick on a select=one are notOffered, checked before wrongCount",
+      "source": "@choice id=c\n- a | A\n- b | B",
+      "expect": {
+        "stamp": {
+          "answer": {
+            "picks": [
+              "a",
+              "z"
+            ]
+          },
+          "refused": "notOffered"
+        }
+      }
+    },
+    {
+      "id": "stamp-order-not-queried-before-not-offered",
+      "spec": "6.5",
+      "title": "rows from a foreign function and a pick none of them holds are notQueried, checked before notOffered",
+      "source": "@choice id=c query=\"cal.free\"\n- a | A",
+      "expect": {
+        "stamp": {
+          "answer": {
+            "picks": [
+              "z"
+            ]
+          },
+          "offered": {
+            "fn": "cal.busy",
+            "rows": [
+              {
+                "value": "a",
+                "label": "A"
+              }
+            ]
+          },
+          "refused": "notQueried"
+        }
+      }
+    },
+    {
+      "id": "stamp-order-not-a-field-before-fails-check",
+      "spec": "6.5",
+      "title": "a stray field with a required one left out is notAField, checked before failsCheck",
+      "source": "@input id=i\n_ name* | text | Name",
+      "expect": {
+        "stamp": {
+          "answer": {
+            "fields": {
+              "stray": "x"
+            }
+          },
+          "refused": "notAField"
+        }
+      }
+    },
+    {
+      "id": "stamp-order-not-a-dial-before-not-a-notch",
+      "spec": "6.5",
+      "title": "a stray dial with a known one off its track is notADial, checked before notANotch",
+      "source": "@scale id=s steps=5\n% a | Lo | Hi",
+      "expect": {
+        "stamp": {
+          "answer": {
+            "dials": {
+              "z": 3,
+              "a": 9
+            }
+          },
+          "refused": "notADial"
+        }
+      }
+    },
+    {
+      "id": "stamp-order-streaming-before-no-id",
+      "spec": "6.5",
+      "title": "a @grid from a fence still arriving is streaming, checked before noId",
+      "source": "@grid\n@choice id=c\n- a | A",
+      "partial": true,
+      "expect": {
+        "stamp": {
+          "answer": {
+            "picks": [
+              "a"
+            ]
+          },
+          "refused": "streaming"
+        }
+      }
+    },
+    {
+      "id": "stamp-order-no-id-before-wrong-kind",
+      "spec": "6.5",
+      "title": "fields on a @grid are noId, checked before wrongKind",
+      "source": "@grid\n@note\n> x\n@end",
+      "expect": {
+        "stamp": {
+          "answer": {
+            "fields": {
+              "a": "x"
+            }
+          },
+          "refused": "noId"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-fields-while-streaming",
+      "spec": "6.5",
+      "title": "fields for an @input still arriving are streaming",
+      "source": "@input id=i\n_ n | text | N",
+      "partial": true,
+      "expect": {
+        "stamp": {
+          "answer": {
+            "fields": {
+              "n": "x"
+            }
+          },
+          "refused": "streaming"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-dials-while-streaming",
+      "spec": "6.5",
+      "title": "dials for a @scale still arriving are streaming",
+      "source": "@scale id=s\n% a | Lo | Hi",
+      "partial": true,
+      "expect": {
+        "stamp": {
+          "answer": {
+            "dials": {
+              "a": 2
+            }
+          },
+          "refused": "streaming"
+        }
+      }
+    },
+    {
+      "id": "stamp-refuses-dials-on-a-stack",
+      "spec": "6.5",
+      "title": "dials on a @stack are noId: layout is never answered",
+      "source": "@stack\n@note\n> x\n@end",
+      "expect": {
+        "stamp": {
+          "answer": {
+            "dials": {
+              "a": 2
+            }
+          },
+          "refused": "noId"
+        }
+      }
+    },
+    {
+      "id": "stamp-gallery-select-many",
+      "spec": "6.2",
+      "title": "a @gallery select=many stamps values= and labels= in row order, not click order",
+      "source": "@gallery id=g select=many\n? Which feel right?\n- ed | Editorial | img=https://example.com/ed.jpg\n- br | Brutal | img=https://example.com/br.jpg\n- sw | Swiss | img=https://example.com/sw.jpg",
+      "expect": {
+        "warnings": [],
+        "stamp": {
+          "answer": {
+            "picks": [
+              "br",
+              "ed"
+            ]
+          },
+          "xml": "<stamp block=\"g\" kind=\"gallery\" values=\"ed,br\" labels=\"Editorial,Brutal\">\nI picked Editorial and Brutal.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "stamp-offered-rows-carry-their-faces",
+      "spec": "4.1.2",
+      "title": "each offered row is written with its faces, img, swatch, font, sample and alt in that order, and danger when it is destructive",
+      "source": "@gallery id=g query=\"art.pick\"\n? Which one?",
+      "expect": {
+        "stamp": {
+          "answer": {
+            "picks": [
+              "b"
+            ]
+          },
+          "offered": {
+            "fn": "art.pick",
+            "rows": [
+              {
+                "value": "a",
+                "label": "Photo",
+                "img": "https://example.com/a.jpg",
+                "alt": "A harbour at dusk"
+              },
+              {
+                "value": "b",
+                "label": "Ink",
+                "swatch": [
+                  "#111111",
+                  "#fafafa"
+                ]
+              },
+              {
+                "value": "c",
+                "label": "Grotesk",
+                "font": "Inter",
+                "sample": "Aa"
+              },
+              {
+                "value": "d",
+                "label": "Delete all",
+                "danger": true
+              }
+            ]
+          },
+          "xml": "<stamp block=\"g\" kind=\"gallery\" value=\"b\" label=\"Ink\" query=\"art.pick\">\n  <offered value=\"a\" label=\"Photo\" img=\"https://example.com/a.jpg\" alt=\"A harbour at dusk\"/>\n  <offered value=\"b\" label=\"Ink\" swatch=\"#111111,#fafafa\"/>\n  <offered value=\"c\" label=\"Grotesk\" font=\"Inter\" sample=\"Aa\"/>\n  <offered value=\"d\" label=\"Delete all\" danger=\"true\"/>\nI picked Ink.\n</stamp>"
+        }
+      }
+    },
+    {
+      "id": "stamp-defaults-count-only-the-offered-rows",
+      "spec": "4.1.3",
+      "title": "with rows offered, only the defaults the human was shown count: default=a,b with b not offered, a kept, is accepted",
+      "source": "@choice id=c select=many default=a,b query=\"f.rows\"\n? Which?\n- a | A\n- b | B",
+      "expect": {
+        "warnings": [],
+        "stamp": {
+          "answer": {
+            "picks": [
+              "a"
+            ]
+          },
+          "offered": {
+            "fn": "f.rows",
+            "rows": [
+              {
+                "value": "a",
+                "label": "A"
+              },
+              {
+                "value": "c",
+                "label": "C"
+              }
+            ]
+          },
+          "xml": "<stamp block=\"c\" kind=\"choice\" values=\"a\" labels=\"A\" default=\"accepted\" query=\"f.rows\">\n  <offered value=\"a\" label=\"A\"/>\n  <offered value=\"c\" label=\"C\"/>\nI kept the defaults: A.\n</stamp>"
+        }
+      }
+    },
+    {
       "id": "stamp-refuses-a-notch-past-every-integer-type",
       "spec": "6.5",
       "title": "a notch of 1e300, a whole number no machine integer holds: notANotch, never a crash",
