@@ -60,9 +60,15 @@ impl<'t> Reader<'t> {
     }
 
     /// A stamp after its `<stamp`: attributes, children, body, `</stamp>`.
+    /// A `block=` or `kind=` that is empty once trimmed names nothing, as an
+    /// id that is empty once trimmed is no id (SPEC 11), so it refuses the tag.
     pub(super) fn stamp(&mut self) -> Option<StampTag> {
         let (attrs, closed) = self.attrs()?;
-        let named = |key| attrs.get(key).is_some_and(|v| !v.is_empty());
+        let named = |key| {
+            attrs
+                .get(key)
+                .is_some_and(|v| !crate::js::trim(v).is_empty())
+        };
         if closed || !named("block") || !named("kind") {
             return None;
         }

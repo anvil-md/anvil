@@ -159,3 +159,38 @@ fn a_hostile_turn_reads_in_one_pass() {
     let many = "<stamp block=\"a\" kind=\"b\">x</stamp>".repeat(N);
     assert_eq!(read_stamps(&many).len(), N);
 }
+
+/// A `block=` or `kind=` that is empty once trimmed names nothing, as an
+/// `id=` that is empty once trimmed is no id (SPEC 11): refused like an
+/// empty one.
+#[test]
+fn a_block_or_kind_that_is_only_white_space_is_refused() {
+    for bad in [
+        "<stamp block=\" \" kind=\"choice\">\n</stamp>",
+        "<stamp block=\"a\" kind=\" \">\n</stamp>",
+        "<stamp block=\"&#9;&#10;\" kind=\"choice\">\n</stamp>",
+        "<stamp block=\"\u{a0}\" kind=\"choice\">\n</stamp>",
+    ] {
+        assert!(read_stamps(bad).is_empty(), "{bad:?}");
+    }
+    let kept = read_stamps("<stamp block=\" a \" kind=\"choice\">\n</stamp>");
+    assert_eq!(
+        kept.iter().map(StampTag::block).collect::<Vec<_>>(),
+        [" a "]
+    );
+}
+
+/// The body is trimmed of XML's four white-space characters and nothing
+/// else (SPEC 6.2): U+0085 and a no-break space stay, and a return the
+/// writer escaped survives the trim, which comes before the decoding.
+#[test]
+fn the_body_is_trimmed_of_xml_white_space_only() {
+    let body = |text: &str| read_stamps(text).first().map(|t| t.body().to_owned());
+    let stamp = |inner: &str| format!("<stamp block=\"a\" kind=\"choice\">{inner}</stamp>");
+    assert_eq!(body(&stamp(" \t\r\nx\r\n\t ")).as_deref(), Some("x"));
+    assert_eq!(
+        body(&stamp("\u{85}x\u{a0}")).as_deref(),
+        Some("\u{85}x\u{a0}")
+    );
+    assert_eq!(body(&stamp("\n&#13;x&#13;\n")).as_deref(), Some("\rx\r"));
+}

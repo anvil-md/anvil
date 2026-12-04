@@ -10,13 +10,14 @@ use self::reader::Reader;
 /// the courtesy.
 ///
 /// A tag is read only when it is the shape the stamp writes: double-quoted
-/// attributes, a non-empty `block=` and `kind=` among them, each named once; child
-/// elements, each self-closing or closed by its own name; then the body; then
-/// `</stamp>`. Anything else is not a stamp and is skipped, so a label that
-/// tried to close the tag and forge a second `by=` makes the tag unreadable
-/// instead of letting one of the two win. `&amp;` `&quot;` `&lt;` `&gt;`
-/// `&#10;` `&#13;` `&#9;` are unescaped, by character; any other `&` is kept
-/// as written. Never panics, and linear in `text`.
+/// attributes, a `block=` and a `kind=` among them that are not empty once
+/// trimmed, each named once; child elements, each self-closing or closed by
+/// its own name; then the body, trimmed of XML's four white-space characters
+/// only; then `</stamp>`. Anything else is not a stamp and is skipped, so a
+/// label that tried to close the tag and forge a second `by=` makes the tag
+/// unreadable instead of letting one of the two win. `&amp;` `&quot;` `&lt;`
+/// `&gt;` `&#10;` `&#13;` `&#9;` are unescaped, by character; any other `&`
+/// is kept as written. Never panics, and linear in `text`.
 ///
 /// ```
 /// use anvil_md::{Answer, Fence, Kind, StampOptions, parse, read_stamps};
