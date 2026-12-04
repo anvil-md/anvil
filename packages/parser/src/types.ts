@@ -738,7 +738,7 @@ interface Settled {
 function settleDefaults(block: AnvilBlock): Settled {
   if (block.attrs.default === undefined) return { kept: [], problems: [] }
   const names = defaultNames(block)
-  if (block.kind === 'input') return settleSwitches(block, names)
+  if (FIELD_KINDS.has(block.kind)) return settleSwitches(block, names)
   if (!PICK_KINDS.has(block.kind)) {
     return {
       kept: [],

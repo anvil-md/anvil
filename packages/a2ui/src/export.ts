@@ -28,6 +28,8 @@ import {
   attrString,
   blockA11y,
   defaulted,
+  DIAL_KINDS,
+  FIELD_KINDS,
   firstOfEach,
   galleryRender,
   isContainer,
@@ -137,8 +139,8 @@ class Build {
     let tail: string[] = []
     if (STAMP_KINDS.has(b.kind) && !this.owners.has(b)) controls = this.taken(b, s)
     else if (PICK_KINDS.has(b.kind)) [controls, tail] = this.pick(b, s, head)
-    else if (b.kind === 'input') [controls, tail] = this.input(b, s, head)
-    else if (b.kind === 'scale') [controls, tail] = this.scale(b, s, head)
+    else if (FIELD_KINDS.has(b.kind)) [controls, tail] = this.input(b, s, head)
+    else if (DIAL_KINDS.has(b.kind)) [controls, tail] = this.scale(b, s, head)
     else controls = this.show(b, s)
     const bodyId = `${s}_body`
     this.add({ id: bodyId, component: 'Column', children: [...head, ...controls, ...tail] })
@@ -293,7 +295,7 @@ class Build {
   private taken(b: AnvilBlock, s: string): string[] {
     const lines = PICK_KINDS.has(b.kind)
       ? b.options.map(r => `- ${md(r.label)}${r.hint ? ` · ${md(r.hint)}` : ''}`)
-      : b.kind === 'input'
+      : FIELD_KINDS.has(b.kind)
         ? b.fields.map(f => `- ${md(f.label)}`)
         : b.dials.map(d => `- ${md(d.name)}: ${md(d.left)} to ${md(d.right)}`)
     this.warn(b, 'an earlier block has this id, and an id takes one answer (§11); drawn as text, it cannot be answered')

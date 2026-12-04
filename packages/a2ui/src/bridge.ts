@@ -24,6 +24,8 @@ import {
   type AnvilAnswer,
   type AnvilBlock,
   isMulti,
+  DIAL_KINDS,
+  FIELD_KINDS,
   PICK_KINDS,
   type StampOptions,
   type StampRefusal,
@@ -165,7 +167,7 @@ function readAnswer(b: AnvilBlock, c: Record<string, unknown>): AnvilAnswer | st
   // Entries, then fromEntries, which DEFINES each key: assigned, a field or dial
   // the agent named `__proto__` hit Object.prototype's setter, so the renderer's
   // value was dropped and the dial stamped its default instead.
-  if (b.kind === 'input') {
+  if (FIELD_KINDS.has(b.kind)) {
     const raw = record(c.fields)
     if (!raw) return 'the action carries no fields'
     const fields: [string, string][] = []
@@ -176,7 +178,7 @@ function readAnswer(b: AnvilBlock, c: Record<string, unknown>): AnvilAnswer | st
     }
     return { kind: 'input', fields: Object.fromEntries(fields) }
   }
-  if (b.kind === 'scale') {
+  if (DIAL_KINDS.has(b.kind)) {
     const raw = record(c.dials)
     if (!raw) return 'the action carries no dials'
     const values: [string, number][] = []

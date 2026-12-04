@@ -277,7 +277,7 @@ function openBlock(line: string): Cursor {
   if (known) block.attrs = parseAttrs(m?.[2] ?? '')
   if (PICK_KINDS.has(block.kind)) readBounds(block)
   // steps= is a @scale's (§4.8): read, clamped and warned about there only.
-  return { block, steps: block.kind === 'scale' ? readSteps(block) : DEFAULT_STEPS, fields: new Set(), dials: new Set(), attached: false }
+  return { block, steps: DIAL_KINDS.has(block.kind) ? readSteps(block) : DEFAULT_STEPS, fields: new Set(), dials: new Set(), attached: false }
 }
 
 /**

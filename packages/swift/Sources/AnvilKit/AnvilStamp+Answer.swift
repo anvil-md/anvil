@@ -4,29 +4,21 @@ public extension AnvilAnswer {
     /// The stamp this answer sends back for `block`, per SPEC 6.2.
     ///
     /// - Parameters:
+    ///   - offered: the rows a live block showed and the function they came
+    ///     from (SPEC 4.1.2). Nil: the written rows were shown. Only a pick
+    ///     reads it: no function offers fields or dials.
     ///   - at: when the human answered. Written as ISO 8601, so a stamp read
     ///     back days later still knows which day.
     ///   - by: who answered, where more than one human can act.
     ///   - body: the courtesy sentence. Nil writes the default one.
     /// - Throws: ``AnvilRefusal``, as the reference refuses and in its order
-    ///   (SPEC 6.5): a block of a fence still arriving, a block with no id, an
-    ///   answer for another kind of block, then the answer's own checks.
-    func stamp(
-        for block: AnvilDocument.Parsed, at: Date? = nil, by: String? = nil, body: String? = nil
-    ) throws(AnvilRefusal) -> AnvilStamp {
-        try stamp(for: block, offered: nil, at: at, by: by, body: body)
-    }
-
-    /// The stamp for a block whose rows came from `offered` (SPEC 4.1.2). Nil
-    /// `offered` means the written rows were shown. Only a pick reads it: no
-    /// function offers fields or dials.
-    ///
-    /// - Throws: ``AnvilRefusal`` as `stamp(for:at:by:body:)` does, and
-    ///   ``AnvilRefusal/notQueried(function:)`` for rows from a function the
-    ///   block's `query=` does not call.
+    ///   (SPEC 6.5): a block of a fence still arriving, a block with no id, a
+    ///   malformed answer, an answer for another kind of block, rows from a
+    ///   function the block's `query=` does not call, then the answer's own
+    ///   checks.
     func stamp(
         for block: AnvilDocument.Parsed,
-        offered: AnvilLiveOffer?,
+        offered: AnvilLiveOffer? = nil,
         at: Date? = nil,
         by: String? = nil,
         body: String? = nil
@@ -97,7 +89,7 @@ public extension AnvilAnswer {
 
         case let .scale(values):
             let given = try Self.once(values)
-            guard block.kind == AnvilKind.scale.rawValue else { throw .wrongKind(kind: block.kind, lacks: "dials") }
+            guard AnvilKind(rawValue: block.kind)?.drawsDialRows == true else { throw .wrongKind(kind: block.kind, lacks: "dials") }
             let steps = Self.steps(of: block)
             let dials = try Self.dials(values, given, of: block)
             let children = dials.map { dial, notch in
@@ -209,7 +201,7 @@ public extension AnvilAnswer {
     /// default, the way a dial left alone keeps its notch.
     private static func fill(_ values: Named<String>, on block: AnvilDocument.Parsed) throws(AnvilRefusal) -> Payload {
         let given = try once(values)
-        guard block.kind == AnvilKind.input.rawValue else { throw .wrongKind(kind: block.kind, lacks: "fields") }
+        guard AnvilKind(rawValue: block.kind)?.drawsFieldRows == true else { throw .wrongKind(kind: block.kind, lacks: "fields") }
         let names = Set(block.fields.map { AnvilKey($0.name) })
         // The first stray in the order given, as the reference names the
         // first key of its object.

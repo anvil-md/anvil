@@ -1,16 +1,17 @@
 /**
  * The stamp (§6): what a client sends back when a human answers a block.
  *
- * ONE serializer and one escaping policy (§6.2). A port of AnvilKit's
- * `AnvilStamp`, held to the same SPEC 6.2 literals, so a stamp written by the
- * phone and one written by a bridge on a server are the same bytes.
+ * ONE serializer and one escaping policy (§6.2), and the reference: AnvilKit
+ * and the Rust crate are held to these bytes and refusals through the
+ * conformance corpus, so a stamp written by the phone and one written by a
+ * bridge on a server are the same bytes.
  *
- * Unlike the Swift client, which stamps what its own controls produced, this
- * one is also the SERVER's: an answer arriving from another renderer (an A2UI
- * action, §4.1.2's offered rows) is untrusted input. So `stampAnswer` checks
- * it against the block and refuses what the block could never have produced:
- * a value nobody was offered, two picks on a select=one, a field that fails
- * its own check (§4.3.1), a notch off the end of the track.
+ * An answer is untrusted input (§8.1), from this client's controls or from
+ * another renderer (an A2UI action, §4.1.2's offered rows). So `stampAnswer`
+ * checks it against the block and refuses, with a §6.5 code, what the block
+ * could never have produced: a malformed answer, a value nobody was offered,
+ * two picks on a select=one, a field that fails its own check (§4.3.1), a
+ * notch off the end of the track. It never throws.
  */
 import { checkField } from './checks'
 import { firstOfEach } from './first'

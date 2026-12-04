@@ -9,7 +9,7 @@
  * The bridge refuses a second action anyway (law III); this is what makes the
  * refusal visible instead of a button that silently does nothing.
  */
-import { type AnvilOption, type AnvilStamp, isMulti, PICK_KINDS, scaleSteps } from '@anvil-md/parser'
+import { type AnvilOption, type AnvilStamp, DIAL_KINDS, FIELD_KINDS, isMulti, PICK_KINDS, scaleSteps } from '@anvil-md/parser'
 import type { Slot } from './export'
 import { md } from './text'
 import type { Component } from './types'
@@ -28,12 +28,12 @@ export function frozenComponents(slot: Slot, stamp: AnvilStamp): Component[] {
     } else {
       out.push(...slot.rows.map((row, i) => recordRow(`${s}_r${i}`, row, picked.has(row.value))))
     }
-  } else if (b.kind === 'input') {
+  } else if (FIELD_KINDS.has(b.kind)) {
     b.fields.forEach((f, i) => {
       const held = stamp.children.find(c => c.name === 'field' && c.attrs.some(([k, v]) => k === 'name' && v === f.name))
       out.push({ id: `${s}_f${i}`, component: 'Text', text: `**${md(f.label)}**: ${held?.text ? md(held.text) : '—'}` })
     })
-  } else if (b.kind === 'scale') {
+  } else if (DIAL_KINDS.has(b.kind)) {
     const steps = scaleSteps(b)
     b.dials.forEach((d, i) => {
       const dial = stamp.children.find(c => c.name === 'dial' && c.attrs.some(([k, v]) => k === 'name' && v === d.name))
