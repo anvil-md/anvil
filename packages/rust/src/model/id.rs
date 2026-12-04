@@ -7,6 +7,9 @@ use std::fmt;
 /// Authored with `id=`, or derived from the block's kind and content, never
 /// its position, so it survives a re-render and a reload (§11). A derived id
 /// is the reference parser's, hash for hash: another client's stamp names it.
+/// An `id=` that is empty once trimmed, or holds a C0 control or DEL, is no
+/// id and the block derives one, so a stamp's `block=` reads back as the id
+/// the block was given.
 ///
 /// Two ids are equal when their text is: the text is all a stamp carries, so
 /// an authored id that spells a derived one names the same block on the wire.

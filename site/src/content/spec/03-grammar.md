@@ -70,8 +70,9 @@ A key written twice keeps the later value.
 
 A bare key is present and has no value. It is not the text `true`. An
 attribute that takes text reads a bare key as no text: a bare `id` (or `id=`)
-is no id, and neither is an id that is empty once trimmed (`id=" "`), so the
-block derives its own (§11) and two of them are two blocks; a
+is no id, and neither is an id that is empty once trimmed (`id=" "`) or one
+that holds a C0 control or DEL (§11), so the block derives its own and two of
+them are two blocks; a
 bare `default`, `query`, `alt` or `ask` names nothing. A switch such as
 `decorative` reads a bare key as on. `query="true"` and `alt="true"` are the
 text `true`. A warning that quotes a bare key quotes it as `true`

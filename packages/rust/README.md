@@ -51,13 +51,13 @@ cargo test --test corpus -- --nocapture
 
 | What the corpus checks | Passed |
 |---|---|
-| Totality: no panic on any prefix of any source, partial and complete | 275 / 275 |
-| Block model: every `blocks` key | 149 / 149 |
+| Totality: no panic on any prefix of any source, partial and complete | 277 / 277 |
+| Block model: every `blocks` key | 151 / 151 |
 | Layout: `tree`, `topLevelKinds`, `maxDepth` | 9 / 9 |
-| Clean parse: `warnings` exactly | 98 / 98 |
+| Clean parse: `warnings` exactly | 100 / 100 |
 | Required warnings: `warningsContain` | 53 / 53 |
 | Derived ids: `sameDerivedIdAs` | 1 / 1 |
-| Stamps: `stamp`, byte for byte, or the refusal's §6.5 code | 69 / 69 |
+| Stamps: `stamp`, byte for byte, or the refusal's §6.5 code | 70 / 70 |
 | Reading stamps: `read`, every tag in a turn, in order, and its `prose` | 18 / 18 |
 | HTML: `htmlContains`, `htmlExcludes`, `htmlCount` | not run (55 cases) |
 
@@ -81,7 +81,7 @@ surrogate pair, so here a prefix is cut on every character boundary.
 | Suite | What it pins | Runs |
 |---|---|---|
 | `tests/stamp/` | Every test in the reference's `stamp.test.ts`: SPEC 6.2's literals, `default=` verdicts, offered rows, refusals and their codes; and what this crate refuses beyond it | 35 tests, `cargo test` |
-| `tests/read.rs` | `read_turn`: every stamp the corpus pins and a hostile one read back as written; every shape that is not a stamp skipped without hiding the next; a `block=` or `kind=` of white space refused; the body trimmed of XML's white space only; a return in field text and body read back; turns built to make a reader rescan; the prose joined from between the stamps, refused tags in it, trimmed as JavaScript trims; only stamps | 12 tests, `cargo test` |
+| `tests/read.rs` | `read_turn`: every stamp the corpus pins and a hostile one read back as written; a stamp's `block=` finds the block it answered, whatever control character its `id=` held; every shape that is not a stamp skipped without hiding the next; a `block=` or `kind=` of white space refused; the body trimmed of XML's white space only; a return in field text and body read back; turns built to make a reader rescan; the prose joined from between the stamps, refused tags in it, trimmed as JavaScript trims; only stamps | 13 tests, `cargo test` |
 | `tests/totality.rs` | The reference's `FIXTURES`, `HOSTILE` and `HUGE` inputs, every prefix; a 200k-row chart, a 20k-edge flow, 10k nested grids, each shape that was once quadratic, a 40k-name answer | 8 tests, `cargo test` |
 | `tests/api.rs` | What a block id's equality means, how a doc is walked, and that what the crate returns as `impl Trait` is `Send`, `Sync`, `UnwindSafe` and `RefUnwindSafe` | 3 tests, `cargo test` |
 | `tests/scaling.rs` | That what a renderer reads per row stays one lookup however long the header: the same work at n and 4n, compared as a ratio | 1 test, `cargo test` |

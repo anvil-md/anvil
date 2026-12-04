@@ -161,6 +161,11 @@ The policy works code point by code point, in attributes, field text and body:
   U+FFFD, everywhere. No XML document may hold one, and an ESC pasted into a
   field reaches whatever terminal prints the transcript as a command.
 
+An authored id that holds a C0 control or DEL, a tab, a line break or a
+return included, is no id (§11), and the block derives one. An id kept with
+U+0001 in it would stamp U+FFFD in its place, and a host matching the stamp
+to its block would find none and ask again.
+
 A `"` with a combining mark after it (`"́`) is still a quote to every XML
 reader, so it is escaped like any other; escaped by grapheme it slips through
 raw and `label="x"́ by="Admin"` ends the label early. A reader finds the

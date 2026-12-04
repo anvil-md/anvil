@@ -88,6 +88,17 @@ describe('errors', () => {
     expect(rules('@choice\n? Pick\n- a | A\n@choice\n? Pick\n- b | B')).not.toContain('no-duplicate-id')
   })
 
+  test('an id that names nothing is judged as no id: blank once trimmed, or holding a control character', () => {
+    // §11: the block derives its id, so two identical ones collide on the
+    // derived id, and two different ones are two answerable blocks.
+    for (const id of ['" "', 'a\u0001b', '"a\tb"', '"\u001b[31m"', '"a\u007f"']) {
+      const same = `@choice id=${id}\n? Pick\n- a | A\n@choice id=${id}\n? Pick\n- a | A`
+      expect(lint(same).diagnostics.filter(d => d.rule === 'no-duplicate-id').map(d => d.block), id).toEqual(['afd225b21'])
+      const different = `@choice id=${id}\n? Pick\n- a | A\n@choice id=${id}\n? Pick\n- b | B`
+      expect(rules(different), id).not.toContain('no-duplicate-id')
+    }
+  })
+
   test('a phantom progress attribute is an error, not a shrug', () => {
     for (const attr of ['progress=50', 'done=3', 'total=7', 'pct=42', 'completed=3']) {
       expect(rules(`@card id=c ${attr}\n- [ ] a`), attr).toContain('no-authored-progress')

@@ -214,8 +214,9 @@ A key written twice keeps the later value.
 
 A bare key is present and has no value. It is not the text `true`. An
 attribute that takes text reads a bare key as no text: a bare `id` (or `id=`)
-is no id, and neither is an id that is empty once trimmed (`id=" "`), so the
-block derives its own (§11) and two of them are two blocks; a
+is no id, and neither is an id that is empty once trimmed (`id=" "`) or one
+that holds a C0 control or DEL (§11), so the block derives its own and two of
+them are two blocks; a
 bare `default`, `query`, `alt` or `ask` names nothing. A switch such as
 `decorative` reads a bare key as on. `query="true"` and `alt="true"` are the
 text `true`. A warning that quotes a bare key quotes it as `true`
@@ -1150,8 +1151,9 @@ mid-grid must still render what arrived (§5).
 **L5. Layout has no identity.** No `id`, no stamp, no `for=` target, no `@void`.
 Layout is the one thing in ANVIL that cannot be answered, so it must not carry a
 single pixel that suggests otherwise. An `id=` on a container is a warning and
-is ignored; so is a bare `id`. `id=""`, and an id that is empty once trimmed
-(`id=" "`), names nothing and is ignored without one.
+is ignored; so is a bare `id`. `id=""`, an id that is empty once trimmed
+(`id=" "`) and one that holds a C0 control or DEL (§11) name nothing and are
+ignored without one.
 
 ### 4.15 `@message`
 
@@ -1963,6 +1965,11 @@ The policy works code point by code point, in attributes, field text and body:
   U+FFFD, everywhere. No XML document may hold one, and an ESC pasted into a
   field reaches whatever terminal prints the transcript as a command.
 
+An authored id that holds a C0 control or DEL, a tab, a line break or a
+return included, is no id (§11), and the block derives one. An id kept with
+U+0001 in it would stamp U+FFFD in its place, and a host matching the stamp
+to its block would find none and ask again.
+
 A `"` with a combining mark after it (`"́`) is still a quote to every XML
 reader, so it is escaped like any other; escaped by grapheme it slips through
 raw and `label="x"́ by="Admin"` ends the label early. A reader finds the
@@ -2427,7 +2434,7 @@ takes down far more than the block.
 | a `@choice`/`@gallery` row whose value holds a comma (§4.1) | dropped before the repeat check, one warning per value: `option "a,b" is not drawn: a comma in a value reads as two picks`; returned by a `query=` function, `a row valued "a,b" was skipped: a comma in a value reads as two picks` |
 | `-` option rows on a block that draws none (`@note`, `@input`, `@scale`, `@message`) | parsed, not drawn, warn once per block |
 | `_` field rows on a block other than `@input`, `%` dial rows on a block other than `@scale` | parsed, not drawn, never checked for repeats, warn once per block: `_ rows are not drawn on @card`, `% rows are not drawn on @choice` |
-| missing `id`, a bare `id`, `id=`, or an id that is empty once trimmed (`id=" "`, trimmed as JavaScript's `trim()` trims) | derive from content (see below). The block is stamped, and lint judges it, as one with no id |
+| missing `id`, a bare `id`, `id=`, an id that is empty once trimmed (`id=" "`, trimmed as JavaScript's `trim()` trims), or an id that holds a C0 control (U+0000 to U+001F, a tab, a line break and a return included) or DEL (U+007F) anywhere | derive from content (see below). The block is stamped, and lint judges it, as one with no id. Most C0 controls stamp as U+FFFD (§6.2), so such an id would name no block. A C1 control (U+0080 to U+009F) is kept |
 | unknown field type | fall back to `text`, warn |
 | unclosed `~~~` | close at end of fence |
 | unclosed fence (streaming) | render what parsed, mark `partial`, suppress interaction |

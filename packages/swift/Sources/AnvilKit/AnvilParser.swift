@@ -1143,9 +1143,15 @@ public enum AnvilParser {
 
     /// The id an author wrote, or nil for none (SPEC 11). `id=`, a bare `id`
     /// and an id that is empty once trimmed (`id=" "`) name nothing:
-    /// `block=" "` was a stamp no reader could tell from one with no id.
+    /// `block=" "` was a stamp no reader could tell from one with no id. Nor
+    /// does an id holding a C0 control or DEL, a tab included: the stamp
+    /// writes most of them U+FFFD (SPEC 6.2), so `id=a\u{1}b` stamped
+    /// `block="a\u{FFFD}b"`, and a host matching answered ids never found the
+    /// block and asked it again.
     static func authoredID(_ attribute: AnvilAttribute?) -> String? {
-        attribute?.text.flatMap { $0.jsTrimmed.isEmpty ? nil : $0 }
+        attribute?.text.flatMap { id in
+            id.jsTrimmed.isEmpty || id.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7F } ? nil : id
+        }
     }
 
     /// A whole number as SPEC 11 reads one, the reference's `wholeNumber`: an

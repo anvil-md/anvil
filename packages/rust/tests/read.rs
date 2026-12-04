@@ -81,6 +81,26 @@ fn every_stamp_the_corpus_pins_reads_back_whole() {
     assert!(read > 10, "only {read} stamps in the corpus");
 }
 
+/// A host finds the block a stamp answered by its `block=`. An authored id
+/// holding a control character was kept as the id while the stamp wrote it
+/// U+FFFD, so the answered block was never found and was asked again after a
+/// resume (§11).
+#[test]
+fn a_stamp_names_the_block_it_answered_whatever_its_id_held() {
+    let answer = Answer::Pick(vec!["x".to_owned()]);
+    for c in ('\0'..='\u{1f}').chain(['\u{7f}', '\u{80}', '\u{85}']) {
+        let doc = parse(&format!("@choice id=\"a{c}b\"\n- x | X"), Fence::Complete);
+        let Ok(stamp) = doc.blocks[0].stamp(&answer, &StampOptions::new()) else {
+            // A return in the header makes it no header: nothing to answer.
+            assert_eq!(c, '\r');
+            continue;
+        };
+        let tag = one(&stamp.to_xml());
+        let found = doc.block(tag.block()).map(|b| &b.id);
+        assert_eq!(found, Some(&doc.blocks[0].id), "{c:?}");
+    }
+}
+
 #[test]
 fn several_stamps_in_one_turn_read_in_order_and_prose_is_skipped() {
     let turn = "Done.\n<stamp block=\"a\" kind=\"choice\" value=\"x\" label=\"X\">\nI picked X.\n</stamp>\nthen\n<stamp block=\"b\"\n       kind=\"connect\" state=\"declined\">I would rather not.</stamp >";

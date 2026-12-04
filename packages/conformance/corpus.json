@@ -2156,6 +2156,37 @@
       }
     },
     {
+      "id": "control-character-id-is-no-id",
+      "spec": "11",
+      "title": "an id that holds a C0 control or DEL, a tab included, is no id: the id is derived, as for id=\" \". A C1 control is kept",
+      "source": "@choice id=a\u0001b\n? One\n- a | A\n@choice id=\"\u0000\"\n? Two\n- a | A\n@choice id=\"a\tb\"\n? Three\n- a | A\n@choice id=\"\u001b[31m\"\n? Four\n- a | A\n@choice id=\"a\u007f\"\n? Five\n- a | A\n@choice id=\"a\u0080b\"\n? Six\n- a | A",
+      "expect": {
+        "blocks": [
+          { "kind": "choice", "id": "a26ee92d6", "derivedId": true },
+          { "kind": "choice", "id": "ac56d9040", "derivedId": true },
+          { "kind": "choice", "id": "a0a9cb236", "derivedId": true },
+          { "kind": "choice", "id": "a15a4e58c", "derivedId": true },
+          { "kind": "choice", "id": "a2b7fea30", "derivedId": true },
+          { "kind": "choice", "id": "a\u0080b", "derivedId": false }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "stamp-of-a-control-character-id-names-the-derived-id",
+      "spec": "6.2",
+      "title": "a block whose id holds a control character stamps the id it derived, which reads back as written; the id as parsed would have stamped U+FFFD and named no block",
+      "source": "@choice id=a\u0001b\n- x | X",
+      "expect": {
+        "blocks": [{ "kind": "choice", "id": "a5026cac7", "derivedId": true }],
+        "warnings": [],
+        "stamp": {
+          "answer": { "picks": ["x"] },
+          "xml": "<stamp block=\"a5026cac7\" kind=\"choice\" value=\"x\" label=\"X\">\nI picked X.\n</stamp>"
+        }
+      }
+    },
+    {
       "id": "stamp-refuses-picks-on-a-card-that-asks",
       "spec": "6.5",
       "title": "rows picked on a @card ask= are wrongKind: the card's stamp names a task ref and is the host's to write",

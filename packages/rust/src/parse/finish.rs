@@ -123,9 +123,14 @@ fn undrawn(block: &Block) -> Vec<String> {
 
 /// The id an author wrote, as written (§11). `id=`, a bare `id` and one that
 /// is empty once trimmed (`id=" "`) name nothing: `block=" "` was a stamp no
-/// reader could tell from one with no id at all.
+/// reader could tell from one with no id at all. Nor does one holding a C0
+/// control or DEL, a tab included: the stamp writes most of them U+FFFD
+/// (§6.2), so `id=a\u{1}b` stamped `block="a\u{fffd}b"`, and a host matching
+/// answered ids never found the block and asked it again.
 pub(super) fn authored_id(block: &Block) -> Option<&str> {
-    block.attr("id").filter(|id| !js::trim(id).is_empty())
+    block
+        .attr("id")
+        .filter(|id| !js::trim(id).is_empty() && !id.contains(|c: char| c.is_ascii_control()))
 }
 
 /// Content-derived, never positional: streaming reorders blocks, and another
@@ -160,7 +165,7 @@ mod tests {
 
     #[test]
     fn an_empty_or_bare_id_is_no_id_and_the_block_derives_one() {
-        let id = |source| {
+        let id = |source: &str| {
             let doc = parse(source, Fence::Complete);
             doc.blocks[0].id.clone()
         };
@@ -173,9 +178,25 @@ mod tests {
         // Empty once trimmed is empty: `block=" "` names nothing (§11).
         assert_eq!(id("@choice id=\" \"\n- a | A"), derived);
         assert_eq!(id("@choice id=\"\t\u{a0}\"\n- a | A"), derived);
-        // Anything else is kept as written, spaces and all.
+        // A C0 control or DEL anywhere is no id, a tab included (§11): the
+        // stamp writes most of them U+FFFD, a `block=` that names no block.
+        // A line break or a return ends or breaks the header, so none holds one.
+        for c in ('\0'..='\u{1f}')
+            .chain(['\u{7f}'])
+            .filter(|c| !matches!(c, '\n' | '\r'))
+        {
+            assert_eq!(
+                id(&format!("@choice id=\"a{c}b\"\n- a | A")),
+                derived,
+                "{c:?}"
+            );
+        }
+        assert_eq!(id("@choice id=a\u{1}b\n- a | A"), derived);
+        // Anything else is kept as written, spaces and C1 controls and all.
         let kept = id("@choice id=\" a \"\n- a | A");
         assert_eq!(kept.as_ref().map(BlockId::as_str), Some(" a "));
+        let kept = id("@choice id=\"a\u{80}\u{85}b\"\n- a | A");
+        assert_eq!(kept.as_ref().map(BlockId::as_str), Some("a\u{80}\u{85}b"));
     }
 
     /// A layout's id earns the warning only when it names something.
@@ -189,6 +210,7 @@ mod tests {
         assert_eq!(warnings("@grid id=\n@end"), said);
         assert!(warnings("@grid id=\" \"\n@end").is_empty());
         assert!(warnings("@grid id=\"\"\n@end").is_empty());
+        assert!(warnings("@grid id=\"a\u{1b}b\"\n@end").is_empty());
     }
 
     /// `min=`/`max=` a pick cannot use as whole numbers are said (§11), as

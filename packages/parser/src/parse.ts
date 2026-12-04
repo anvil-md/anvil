@@ -238,13 +238,19 @@ function readSteps(block: AnvilBlock): number {
   return steps
 }
 
+/** A C0 control or DEL: what §6.2's writer never puts in an attribute as is. */
+const CONTROL = /[\u0000-\u001f\u007f]/
+
 /**
  * The id an author wrote, or `''` for none (§11). `id=`, a bare `id` and an id
  * that is empty once trimmed (`id=" "`) name nothing: `block=" "` was a stamp
- * no reader could tell from one with no id at all.
+ * no reader could tell from one with no id at all. Nor does an id holding a C0
+ * control or DEL, a tab included: the stamp writes most of them U+FFFD (§6.2),
+ * so `id=a\u0001b` stamped `block="a�b"`, and a host matching answered
+ * ids never found the block and asked it again.
  */
 function authoredId(v: string | boolean | undefined): string {
-  return typeof v === 'string' && v.trim() ? v : ''
+  return typeof v === 'string' && v.trim() && !CONTROL.test(v) ? v : ''
 }
 
 /**
