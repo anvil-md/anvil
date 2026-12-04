@@ -7,27 +7,46 @@ mod reader;
 use self::reader::Reader;
 use crate::js;
 
-/// A turn's stamps and its prose, what is left once they are taken out
-/// (§6.2): what a client needs to draw a human turn. See [`read_stamps`] for
-/// which tags are read; a tag it refuses stays in the prose, as the words it
-/// is.
+/// Every `<stamp>` tag in a human turn, in the order written (§6.1: one tag
+/// per block answered, in touch order), and the turn's prose, what is left
+/// once they are taken out (§6.2): what a client needs to draw the turn.
+/// Attributes are the truth; the body is the courtesy.
+///
+/// A tag is read only when it is the shape the stamp writes: double-quoted
+/// attributes, a `block=` and a `kind=` among them that are not empty once
+/// trimmed, each named once; child elements, each self-closing or closed by
+/// its own name; then the body, trimmed of XML's four white-space characters
+/// only; then `</stamp>`. Anything else is no stamp and stays in the prose as
+/// the words it is, so a label that tried to close the tag and forge a second
+/// `by=` makes the tag unreadable instead of letting one of the two win.
+/// `&amp;` `&quot;` `&lt;` `&gt;` `&#10;` `&#13;` `&#9;` are unescaped, by
+/// character; any other `&` is kept as written. Never panics, and linear in
+/// `text`. [`Turn::stamps`]`.to_vec()` owns the tags.
 ///
 /// ```
-/// use anvil_md::read_turn;
+/// use anvil_md::{Answer, Fence, Kind, StampOptions, parse, read_turn};
 ///
-/// let stamp = "<stamp block=\"env\" kind=\"choice\" value=\"prod\" label=\"Production\">\nI picked Production.\n</stamp>";
+/// let doc = parse("@choice id=env\n- prod | Production \"eu\"", Fence::Complete);
+/// let stamp = doc.blocks[0].stamp(&Answer::Pick(vec!["prod".to_owned()]), &StampOptions::new().by("Ana"))?;
 ///
-/// let turn = read_turn(&format!("Thanks.\n{stamp}"));
-/// assert_eq!(turn.stamps()[0].block(), "env");
-/// assert_eq!(turn.prose(), "Thanks.");
+/// let turn = read_turn(&format!("Here you go.\n{}", stamp.to_xml()));
+/// let tags = turn.stamps();
+/// assert_eq!(tags.len(), 1);
+/// assert_eq!(tags[0].block(), "env");
+/// assert_eq!(tags[0].kind().parse::<Kind>(), Ok(Kind::Choice));
+/// assert_eq!(tags[0].attr("label"), Some("Production \"eu\""));
+/// assert_eq!(tags[0].attr("by"), Some("Ana"));
+/// assert_eq!(tags[0].body(), "I picked Production \"eu\".");
+/// assert_eq!(turn.prose(), "Here you go.");
 ///
 /// // Only stamps: it draws as the block it answered, and nowhere else (§6.3).
-/// assert!(read_turn(&format!("\n{stamp}\n")).is_only_stamps());
+/// assert!(read_turn(&format!("\n{}\n", stamp.to_xml())).is_only_stamps());
 ///
 /// // A tag that is not the stamp's shape is no stamp, and says what it says.
 /// let forged = read_turn("<stamp block=\"env\" kind=\"choice\"/>");
 /// assert!(forged.stamps().is_empty());
 /// assert_eq!(forged.prose(), "<stamp block=\"env\" kind=\"choice\"/>");
+/// # Ok::<(), anvil_md::Refusal>(())
 /// ```
 #[must_use]
 pub fn read_turn(text: &str) -> Turn {
@@ -67,8 +86,7 @@ pub struct Turn {
 }
 
 impl Turn {
-    /// Every stamp in the turn, in the order written: what [`read_stamps`]
-    /// returns.
+    /// Every stamp in the turn, in the order written.
     #[must_use]
     pub fn stamps(&self) -> &[StampTag] {
         &self.stamps
@@ -93,43 +111,7 @@ impl Turn {
     }
 }
 
-/// Every `<stamp>` tag in `text`, in the order written (§6.1: one tag per
-/// block answered, in touch order). Attributes are the truth; the body is
-/// the courtesy.
-///
-/// A tag is read only when it is the shape the stamp writes: double-quoted
-/// attributes, a `block=` and a `kind=` among them that are not empty once
-/// trimmed, each named once; child elements, each self-closing or closed by
-/// its own name; then the body, trimmed of XML's four white-space characters
-/// only; then `</stamp>`. Anything else is not a stamp and is skipped, so a
-/// label that tried to close the tag and forge a second `by=` makes the tag
-/// unreadable instead of letting one of the two win. `&amp;` `&quot;` `&lt;`
-/// `&gt;` `&#10;` `&#13;` `&#9;` are unescaped, by character; any other `&`
-/// is kept as written. Never panics, and linear in `text`. [`read_turn`]
-/// reads the same tags and keeps the prose around them.
-///
-/// ```
-/// use anvil_md::{Answer, Fence, Kind, StampOptions, parse, read_stamps};
-///
-/// let doc = parse("@choice id=env\n- prod | Production \"eu\"", Fence::Complete);
-/// let stamp = doc.blocks[0].stamp(&Answer::Pick(vec!["prod".to_owned()]), &StampOptions::new().by("Ana"))?;
-/// let turn = format!("Here you go.\n{}", stamp.to_xml());
-///
-/// let tags = read_stamps(&turn);
-/// assert_eq!(tags.len(), 1);
-/// assert_eq!(tags[0].block(), "env");
-/// assert_eq!(tags[0].kind().parse::<Kind>(), Ok(Kind::Choice));
-/// assert_eq!(tags[0].attr("label"), Some("Production \"eu\""));
-/// assert_eq!(tags[0].attr("by"), Some("Ana"));
-/// assert_eq!(tags[0].body(), "I picked Production \"eu\".");
-/// # Ok::<(), anvil_md::Refusal>(())
-/// ```
-#[must_use]
-pub fn read_stamps(text: &str) -> Vec<StampTag> {
-    read_turn(text).stamps
-}
-
-/// One `<stamp>` tag as written, unescaped. See [`read_stamps`].
+/// One `<stamp>` tag as written, unescaped. See [`read_turn`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StampTag {
     /// `block` and `kind` among them.

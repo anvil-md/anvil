@@ -1,4 +1,4 @@
-//! The cursor [`read_stamps`](super::read_stamps) reads a tag with, and the
+//! The cursor [`read_turn`](super::read_turn) reads a tag with, and the
 //! inverse of the stamp's escaping.
 
 use std::collections::HashSet;

@@ -1084,7 +1084,6 @@ impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Was
 impl core::panic::unwind_safe::UnwindSafe for anvil_md::Was
 pub const anvil_md::STAMP_MASK: &str
 pub fn anvil_md::parse(&str, anvil_md::Fence) -> anvil_md::Doc
-pub fn anvil_md::read_stamps(&str) -> alloc::vec::Vec<anvil_md::StampTag>
 pub fn anvil_md::read_turn(&str) -> anvil_md::Turn
 pub fn anvil_md::safe_color(&str) -> core::option::Option<&str>
 pub fn anvil_md::safe_font(&str) -> core::option::Option<&str>

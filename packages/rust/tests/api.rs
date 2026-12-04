@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 use std::panic::{RefUnwindSafe, UnwindSafe};
 
-use anvil_md::{Answer, Block, BlockId, Doc, Fence, StampOptions, parse, read_stamps};
+use anvil_md::{Answer, Block, BlockId, Doc, Fence, StampOptions, parse, read_turn};
 
 fn id(source: &str) -> BlockId {
     let doc = parse(source, Fence::Complete);
@@ -51,9 +51,9 @@ fn what_the_crate_returns_as_impl_trait_is_send_sync_and_unwind_safe() {
     let options = StampOptions::new().offered("x.y", Vec::new());
     let stamp = block.stamp(&Answer::Pick(vec!["x".to_owned()]), &StampOptions::new());
     let xml = stamp.map(|s| s.to_xml()).unwrap_or_default();
-    let tags = read_stamps(&xml);
-    auto_traits(&tags[0].attrs());
+    let turn = read_turn(&xml);
+    auto_traits(&turn.stamps()[0].attrs());
     auto_traits(&options);
-    let child = "<stamp block=\"a\" kind=\"scale\">\n  <dial name=\"d\"/>\n</stamp>";
-    auto_traits(&read_stamps(child)[0].children()[0].attrs());
+    let child = read_turn("<stamp block=\"a\" kind=\"scale\">\n  <dial name=\"d\"/>\n</stamp>");
+    auto_traits(&child.stamps()[0].children()[0].attrs());
 }

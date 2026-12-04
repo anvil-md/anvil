@@ -15,7 +15,7 @@ mod refusal;
 use std::collections::BTreeMap;
 use std::fmt;
 
-pub use self::read::{StampElement, StampTag, Turn, read_stamps, read_turn};
+pub use self::read::{StampElement, StampTag, Turn, read_turn};
 pub use self::refusal::{Refusal, RefusalCode};
 use crate::model::Kind;
 use crate::row::OptionRow;
@@ -187,7 +187,7 @@ impl Stamp {
     /// an XML reader would otherwise fold into a space, and a return as
     /// `&#13;` everywhere, which it would read as a line feed. Every other C0
     /// control character, and DEL, is written U+FFFD everywhere.
-    /// [`read_stamps`](crate::read_stamps) undoes the entities; a replaced
+    /// [`read_turn`](crate::read_turn) undoes the entities; a replaced
     /// control character stays U+FFFD.
     #[must_use]
     pub fn to_xml(&self) -> String {

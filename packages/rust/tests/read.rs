@@ -1,18 +1,19 @@
-//! `read_stamps` and `read_turn`: the stamp read back exactly as
-//! `Stamp::to_xml` wrote it, nothing read that is not a stamp, and the prose
-//! left around it.
+//! `read_turn`: the stamp read back exactly as `Stamp::to_xml` wrote it,
+//! nothing read that is not a stamp, and the prose left around it.
 
 use std::collections::BTreeMap;
 
-use anvil_md::{
-    Answer, Fence, Json, Kind, LiveRows, StampOptions, StampTag, parse, read_stamps, read_turn,
-};
+use anvil_md::{Answer, Fence, Json, Kind, LiveRows, StampOptions, StampTag, parse, read_turn};
 
 #[path = "common/corpus.rs"]
 mod common;
 
+fn stamps(text: &str) -> Vec<StampTag> {
+    read_turn(text).stamps().to_vec()
+}
+
 fn one(text: &str) -> StampTag {
-    let mut tags = read_stamps(text);
+    let mut tags = stamps(text);
     assert_eq!(tags.len(), 1, "{text:?}");
     tags.remove(0)
 }
@@ -83,7 +84,7 @@ fn every_stamp_the_corpus_pins_reads_back_whole() {
 #[test]
 fn several_stamps_in_one_turn_read_in_order_and_prose_is_skipped() {
     let turn = "Done.\n<stamp block=\"a\" kind=\"choice\" value=\"x\" label=\"X\">\nI picked X.\n</stamp>\nthen\n<stamp block=\"b\"\n       kind=\"connect\" state=\"declined\">I would rather not.</stamp >";
-    let tags = read_stamps(turn);
+    let tags = stamps(turn);
     let blocks: Vec<&str> = tags.iter().map(StampTag::block).collect();
     assert_eq!(blocks, ["a", "b"]);
     assert_eq!(tags[1].kind(), "connect");
@@ -120,9 +121,9 @@ fn what_is_not_the_stamp_shape_is_not_read() {
         "<stamp block=\"a\" kind=\"input\">\n  <field name=\"n\">x</dial>\n</stamp>",
         "<stamp block=\"a\" kind=\"input\">\n  <field name=\"n\">x\n</stamp>",
     ] {
-        assert!(read_stamps(bad).is_empty(), "{bad:?}");
+        assert!(stamps(bad).is_empty(), "{bad:?}");
         // A malformed tag does not hide a good one after it.
-        let tags = read_stamps(&format!("{bad}\n{good}"));
+        let tags = stamps(&format!("{bad}\n{good}"));
         assert_eq!(
             tags.iter().map(StampTag::block).collect::<Vec<_>>(),
             ["ok"],
@@ -136,7 +137,7 @@ fn what_is_not_the_stamp_shape_is_not_read() {
 #[test]
 fn a_nested_stamp_is_its_own_tag_and_never_a_child() {
     let nested = "<stamp block=\"a\" kind=\"choice\">\n  <stamp block=\"b\" kind=\"choice\">x</stamp>\n</stamp>";
-    let tags = read_stamps(nested);
+    let tags = stamps(nested);
     assert_eq!(tags.iter().map(StampTag::block).collect::<Vec<_>>(), ["b"]);
 }
 
@@ -157,10 +158,10 @@ fn a_hostile_turn_reads_in_one_pass() {
         ),
         format!("<stamp block=\"a\" kind=\"b\" x=\"{}", "<stamp ".repeat(N)),
     ] {
-        let _ = read_stamps(&turn);
+        let _ = read_turn(&turn);
     }
     let many = "<stamp block=\"a\" kind=\"b\">x</stamp>".repeat(N);
-    assert_eq!(read_stamps(&many).len(), N);
+    assert_eq!(read_turn(&many).stamps().len(), N);
 }
 
 /// A `block=` or `kind=` that is empty once trimmed names nothing, as an
@@ -174,9 +175,9 @@ fn a_block_or_kind_that_is_only_white_space_is_refused() {
         "<stamp block=\"&#9;&#10;\" kind=\"choice\">\n</stamp>",
         "<stamp block=\"\u{a0}\" kind=\"choice\">\n</stamp>",
     ] {
-        assert!(read_stamps(bad).is_empty(), "{bad:?}");
+        assert!(stamps(bad).is_empty(), "{bad:?}");
     }
-    let kept = read_stamps("<stamp block=\" a \" kind=\"choice\">\n</stamp>");
+    let kept = stamps("<stamp block=\" a \" kind=\"choice\">\n</stamp>");
     assert_eq!(
         kept.iter().map(StampTag::block).collect::<Vec<_>>(),
         [" a "]
@@ -188,7 +189,7 @@ fn a_block_or_kind_that_is_only_white_space_is_refused() {
 /// writer escaped survives the trim, which comes before the decoding.
 #[test]
 fn the_body_is_trimmed_of_xml_white_space_only() {
-    let body = |text: &str| read_stamps(text).first().map(|t| t.body().to_owned());
+    let body = |text: &str| stamps(text).first().map(|t| t.body().to_owned());
     let stamp = |inner: &str| format!("<stamp block=\"a\" kind=\"choice\">{inner}</stamp>");
     assert_eq!(body(&stamp(" \t\r\nx\r\n\t ")).as_deref(), Some("x"));
     assert_eq!(
