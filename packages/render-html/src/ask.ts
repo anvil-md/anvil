@@ -61,13 +61,18 @@ export interface Ask {
 
 const DISPLAY: Ask = { mode: 'display', answer: null, error: '', foot: '' }
 
-/** One block's state. `partial` wins over everything: a streaming block is never answerable (§5). */
-export function askFor(block: AnvilBlock, partial: boolean, stamping: AnvilStamping | undefined): Ask {
+/**
+ * One block's state. `partial` wins over everything: a streaming block is never
+ * answerable (§5). `owner` is false for a block an earlier one with the same id
+ * answers for (§11, `answerable`): it shows that answer and never takes one.
+ */
+export function askFor(block: AnvilBlock, partial: boolean, stamping: AnvilStamping | undefined, owner = true): Ask {
   if (!stamping || partial || !STAMP_KINDS.has(block.kind) || !block.id) return DISPLAY
   const s = stamping.resolve(block.id)
   if (!s) return DISPLAY
   if (s.state === 'stamped') return { mode: 'stamped', answer: answerOf(s.stamp), error: '', foot: receipt(s.stamp, stamping) }
   if (s.state === 'pending') return { mode: 'pending', answer: s.answer, error: '', foot: 'sending' }
+  if (!owner) return { ...DISPLAY, foot: 'answered by the block above with this id' }
   if (!stamping.canStamp) return { ...DISPLAY, foot: stamping.waitingOn ?? '' }
   return { mode: 'open', answer: null, error: s.error ?? '', foot: 'open' }
 }

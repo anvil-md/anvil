@@ -10,7 +10,7 @@ import { A2UIBridge } from './bridge'
 import { a2uiSafe, fieldChecks } from './checks'
 import { toA2UI } from './export'
 import { FakeRenderer } from './fake-renderer'
-import type { Component } from './types'
+import { type Component, STAMP_EVENT } from './types'
 
 const AT = '2026-11-12T14:02:00Z'
 
@@ -101,6 +101,40 @@ describe('every refusal carries a code a host can match on', () => {
     expect(!again.ok && again.code).toBe('alreadyStamped')
     const junk = bridge.receive({ version: '0.9' })
     expect(!junk.ok && junk.code).toBe('badAction')
+  })
+})
+
+describe('an id takes one answer: only the first block with it can be answered (§11)', () => {
+  // Every block with the id got a slot, so a press on a later @input id=x
+  // stamped x as an input, and the @choice the id first named could never
+  // be answered.
+  const SHARED = '@choice id=x\n? Which?\n- a | A\n- b | B\n\n@input id=x\n? Name\n_ name | text | Name'
+
+  test('a later block with the id has no slot and nothing to press, and the export says why', () => {
+    const bridge = new A2UIBridge(SHARED)
+    expect(bridge.slots.map(s => s.block.kind)).toEqual(['choice'])
+    const later = bridge.surfaces[1]
+    if (!later) throw new Error('no second surface')
+    const r = new FakeRenderer(later.message)
+    expect([...onScreen(r, 'Button'), ...onScreen(r, 'TextField')]).toEqual([])
+    expect(r.reachable().some(c => c.component === 'Text' && String(c.text).includes('Name'))).toBe(true)
+    expect(bridge.warnings).toContain(
+      'x: an earlier block has this id, and an id takes one answer (§11); drawn as text, it cannot be answered',
+    )
+  })
+
+  test('an action naming the id on the later surface is refused, and the first block stays answerable', () => {
+    const bridge = new A2UIBridge(SHARED)
+    const [first, later] = bridge.surfaces
+    if (!first || !later) throw new Error('two surfaces expected')
+    const forged = {
+      version: '1.0',
+      action: { name: STAMP_EVENT, surfaceId: later.surfaceId, timestamp: AT, context: { block: 'x', fields: { name: 'Ana' } } },
+    }
+    const reply = bridge.receive(forged)
+    expect(!reply.ok && reply.code).toBe('badAction')
+    expect(bridge.isStamped('x')).toBe(false)
+    expect(bridge.receive(new FakeRenderer(first.message).press('b0_r0', AT)).ok).toBe(true)
   })
 })
 

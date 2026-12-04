@@ -458,6 +458,30 @@ export const DIAL_KINDS: ReadonlySet<AnvilKind> = new Set<AnvilKind>(['scale'])
 /** The kinds a stamp can be written for (§6.2): picked rows, fields and dials. */
 export const STAMP_KINDS: ReadonlySet<AnvilKind> = new Set<AnvilKind>([...PICK_KINDS, ...FIELD_KINDS, ...DIAL_KINDS])
 
+/** Every block, depth first, containers and their children included. */
+export function flatten(doc: AnvilDoc): AnvilBlock[] {
+  const out: AnvilBlock[] = []
+  const walk = (bs: AnvilBlock[]): void => {
+    for (const b of bs) {
+      out.push(b)
+      walk(b.children)
+    }
+  }
+  walk(doc.blocks)
+  return out
+}
+
+/**
+ * The blocks that take an answer (§11). A host keeps the first answer to an
+ * id (§7.3), so of the blocks a stamp can be written for, only the first with
+ * each id, in document order, is answerable. A later one with the same id
+ * shows that answer and never takes one.
+ */
+export function answerable(doc: AnvilDoc): ReadonlySet<AnvilBlock> {
+  const asks = flatten(doc).filter(b => STAMP_KINDS.has(b.kind) && b.id !== '')
+  return new Set(firstOfEach(asks, b => b.id).kept)
+}
+
 export function galleryRender(block: AnvilBlock): GalleryRender {
   const v = attrString(block, 'render', 'image')
   return v === 'swatch' || v === 'type' || v === 'card' ? v : 'image'

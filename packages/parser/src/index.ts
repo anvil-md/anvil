@@ -19,6 +19,7 @@ export { compilePattern, matchPattern, MAX_MATCH_LENGTH, MAX_PATTERN_BOUND, MAX_
 export type { Pattern, PatternVerdict } from './pattern'
 export {
   ANVIL_KINDS,
+  answerable,
   CHART_BETTER,
   CHART_RENDERS,
   CONTAINER_KINDS,
@@ -47,6 +48,7 @@ export {
   defaulted,
   defaultProblems,
   deltaText,
+  flatten,
   flowGraph,
   galleryRender,
   isContainer,

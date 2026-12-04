@@ -10,6 +10,8 @@
  * - ONE STAMP PER BLOCK (§7.1, law III). A2UI surfaces stay live after an
  *   action. The second action on a block is refused, not queued and not
  *   overwritten, and the surface is frozen so there is nothing left to press.
+ *   An id takes one answer (§11): only the first block with it has a slot, and
+ *   a later one is exported as text.
  * - THE OFFER IS THE RECORD (§4.1.2). A live block's rows are fixed at export;
  *   a value outside them is refused, and the stamp carries them.
  * - WHO answered comes from the host, never from the renderer's payload.

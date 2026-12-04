@@ -24,6 +24,7 @@
 import {
   type AnvilBlock,
   type AnvilOption,
+  answerable,
   attrString,
   blockA11y,
   defaulted,
@@ -39,6 +40,7 @@ import {
   recommended,
   safeUrl,
   scaleSteps,
+  STAMP_KINDS,
 } from '@anvil-md/parser'
 import { fieldChecks } from './checks'
 import { md, ptr } from './text'
@@ -87,12 +89,13 @@ export function toA2UI(source: string, opts: ExportOptions = {}): ExportResult {
   const warnings: string[] = []
   const surfaces: Surface[] = []
   const used = new Set<string>()
+  const owners = answerable(doc)
   for (const block of doc.blocks) {
     const base = `${opts.surfacePrefix ?? 'anvil_'}${(block.id || 'layout').replace(/[^A-Za-z0-9_]/g, '_')}`
     let surfaceId = base
     for (let n = 2; used.has(surfaceId); n++) surfaceId = `${base}_${n}`
     used.add(surfaceId)
-    const build = new Build(warnings, opts)
+    const build = new Build(warnings, opts, owners)
     build.block(block, 'root')
     surfaces.push({
       surfaceId,
@@ -115,6 +118,8 @@ class Build {
   constructor(
     private readonly warnings: string[],
     private readonly opts: ExportOptions,
+    /** The first block with each id (§11): only these get a slot. */
+    private readonly owners: ReadonlySet<AnvilBlock>,
   ) {}
 
   /** Draws `b` and returns the id of its outermost component. */
@@ -130,7 +135,8 @@ class Build {
     const head = this.head(b, s)
     let controls: string[]
     let tail: string[] = []
-    if (PICK_KINDS.has(b.kind)) [controls, tail] = this.pick(b, s, head)
+    if (STAMP_KINDS.has(b.kind) && !this.owners.has(b)) controls = this.taken(b, s)
+    else if (PICK_KINDS.has(b.kind)) [controls, tail] = this.pick(b, s, head)
     else if (b.kind === 'input') [controls, tail] = this.input(b, s, head)
     else if (b.kind === 'scale') [controls, tail] = this.scale(b, s, head)
     else controls = this.show(b, s)
@@ -276,6 +282,21 @@ class Build {
     if (b.prose) lines.push(md(b.prose))
     const asks = attrString(b, 'ask') !== ''
     this.warn(b, `@${b.kind} has no basic-catalog equivalent; it is drawn as text${asks ? ' and cannot be answered through A2UI' : ''}`)
+    return lines.length ? [this.text(`${s}_text`, lines.join('\n'))] : []
+  }
+
+  /**
+   * A block whose id an earlier block already answers to (§11): a host keeps
+   * the first answer to an id, so this one is its words, with no slot and
+   * nothing to press.
+   */
+  private taken(b: AnvilBlock, s: string): string[] {
+    const lines = PICK_KINDS.has(b.kind)
+      ? b.options.map(r => `- ${md(r.label)}${r.hint ? ` · ${md(r.hint)}` : ''}`)
+      : b.kind === 'input'
+        ? b.fields.map(f => `- ${md(f.label)}`)
+        : b.dials.map(d => `- ${md(d.name)}: ${md(d.left)} to ${md(d.right)}`)
+    this.warn(b, 'an earlier block has this id, and an id takes one answer (§11); drawn as text, it cannot be answered')
     return lines.length ? [this.text(`${s}_text`, lines.join('\n'))] : []
   }
 

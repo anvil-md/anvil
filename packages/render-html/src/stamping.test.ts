@@ -112,6 +112,30 @@ describe('what each state draws', () => {
     expect(root.querySelector('[role="alert"]')?.textContent).toBe('already answered elsewhere')
     expect(section(root).hasAttribute('data-anvil-interactive')).toBe(true)
   })
+
+  // §11: a host keeps the first answer to an id, so a later block reusing it
+  // shows that answer and cannot be answered. Both drew open, and a click on
+  // the later one, inside a @grid or not, answered the id for the first.
+  const SHARED = `${ONE}\n\n@grid\n@choice id=db select=one\n? Again?\n- sqlite | SQLite\n- pg | Postgres\n@end`
+  const sections = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLElement>('.anvil-block'))
+
+  test('open: only the first block with an id is answerable, the later one says why (11)', () => {
+    const root = draw(SHARED, stamping({ state: 'open' }))
+    const [first, later] = sections(root)
+    expect(first?.hasAttribute('data-anvil-interactive')).toBe(true)
+    expect(later?.hasAttribute('data-anvil-interactive')).toBe(false)
+    expect(later?.dataset.stampState).toBeUndefined()
+    expect(Array.from(later?.querySelectorAll<HTMLButtonElement>('[data-anvil-value]') ?? []).every(r => r.disabled)).toBe(true)
+    expect(later?.querySelector('.anvil-foot')?.textContent?.trim()).toBe('answered by the block above with this id')
+  })
+
+  test('stamped: the later block shows the same answer, inert (11)', () => {
+    const stamp = stampOf(ONE, { kind: 'pick', values: ['pg'] })
+    const root = draw(SHARED, stamping({ state: 'stamped', stamp }))
+    const later = sections(root)[1]
+    expect(later?.dataset.stampState).toBe('stamped')
+    expect(Array.from(later?.querySelectorAll<HTMLButtonElement>('[data-picked="yes"]') ?? []).map(r => r.dataset.anvilValue)).toEqual(['pg'])
+  })
 })
 
 /**

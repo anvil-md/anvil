@@ -9,11 +9,13 @@
  * Nothing here throws. Same reason as the parser: this runs over agent-authored
  * text, and a linter that dies on bad input is the least useful kind.
  */
-import { type AnvilBlock, type AnvilDoc, parseAnvil } from '@anvil-md/parser'
+import { type AnvilBlock, type AnvilDoc, flatten, parseAnvil } from '@anvil-md/parser'
 import { type Diagnostic, RULES, type Rule, type Severity } from './rules'
 
 export type { Diagnostic, Rule, Severity } from './rules'
 export { RULES, RULE_IDS } from './rules'
+/** Depth first, containers included: a rule must see blocks inside a @grid. */
+export { flatten } from '@anvil-md/parser'
 
 export interface LintOptions {
   /** Rule ids to skip. Unknown ids are ignored rather than an error. */
@@ -27,19 +29,6 @@ export interface LintResult {
   counts: Record<Severity, number>
   /** True when nothing at `error` severity was found. */
   ok: boolean
-}
-
-/** Depth-first, containers included: a rule must see blocks inside a @grid. */
-export function flatten(doc: AnvilDoc): AnvilBlock[] {
-  const out: AnvilBlock[] = []
-  const walk = (bs: AnvilBlock[]): void => {
-    for (const b of bs) {
-      out.push(b)
-      walk(b.children)
-    }
-  }
-  walk(doc.blocks)
-  return out
 }
 
 const PARSE_RULE = 'parse-warning'

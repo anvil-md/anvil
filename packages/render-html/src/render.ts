@@ -16,6 +16,7 @@
 import {
   type AnvilBlock,
   type AnvilKind,
+  answerable,
   attrNumber,
   attrString,
   cardStatus,
@@ -160,8 +161,8 @@ function blockIcon(block: AnvilBlock): IconName {
 
 /* ── the ordinary ASK frame ──────────────────────────────────────────────── */
 
-function shell(block: AnvilBlock, partial: boolean, host?: AnvilHost): string {
-  const ask = askFor(block, partial, host?.stamping)
+function shell(block: AnvilBlock, partial: boolean, host: AnvilHost | undefined, owners: Owners): string {
+  const ask = askFor(block, partial, host?.stamping, owners.has(block))
   const body = (BODIES[block.kind] ?? renderNote)(block, ask)
 
   // A note is chrome-less: it is prose, not a question. It also renders its own
@@ -535,7 +536,7 @@ function safeLength(v: string): string | null {
  * measuring the wrong box. `cols` is a MAXIMUM; the track formula in anvil.css
  * collapses against the container's own width.
  */
-function layoutShell(block: AnvilBlock, partial: boolean, host?: AnvilHost): string {
+function layoutShell(block: AnvilBlock, partial: boolean, host: AnvilHost | undefined, owners: Owners): string {
   // pick(), not `?? fallback`: `gap=constructor` otherwise substitutes a
   // function's source text into the track formula and collapses the grid.
   const gap = pick(GAPS, attrString(block, 'gap', 'normal').toLowerCase(), GAPS.normal as string)
@@ -549,7 +550,7 @@ function layoutShell(block: AnvilBlock, partial: boolean, host?: AnvilHost): str
 
   const title = block.prompt ? `<div class="anvil-layout-title">${esc(block.prompt)}</div>` : ''
   const framed = block.attrs.frame ? ' anvil-layout-framed' : ''
-  const inner = block.children.map(c => renderBlock(c, partial, host)).join('')
+  const inner = block.children.map(c => renderBlock(c, partial, host, owners)).join('')
   const shape = block.kind === 'grid' ? 'anvil-auto' : 'anvil-stack'
   // `decorative` never reaches here as hidden: blockA11y refuses it on layout.
   const a11y = a11yAttrs(block)
@@ -562,7 +563,10 @@ function layoutShell(block: AnvilBlock, partial: boolean, host?: AnvilHost): str
 
 /* ── dispatch ────────────────────────────────────────────────────────────── */
 
-const SHELLS: Partial<Record<AnvilKind, (b: AnvilBlock, partial: boolean, host?: AnvilHost) => string>> = {
+/** The first block with each id (§11): the only ones that may be answered. */
+type Owners = ReadonlySet<AnvilBlock>
+
+const SHELLS: Partial<Record<AnvilKind, (b: AnvilBlock, partial: boolean, host: AnvilHost | undefined, owners: Owners) => string>> = {
   card: recordShell,
   board: recordShell,
   chart: dataShell,
@@ -572,8 +576,8 @@ const SHELLS: Partial<Record<AnvilKind, (b: AnvilBlock, partial: boolean, host?:
   stack: layoutShell,
 }
 
-function renderBlock(block: AnvilBlock, partial: boolean, host?: AnvilHost): string {
-  return (SHELLS[block.kind] ?? shell)(block, partial, host)
+function renderBlock(block: AnvilBlock, partial: boolean, host: AnvilHost | undefined, owners: Owners): string {
+  return (SHELLS[block.kind] ?? shell)(block, partial, host, owners)
 }
 
 /**
@@ -603,6 +607,7 @@ export function renderAnvilFence(source: string, closed: boolean, host?: AnvilHo
     return `<div class="anvil-fallback"><pre><code>${esc(source)}</code></pre></div>`
   }
 
-  const inner = doc.blocks.map(b => renderBlock(b, doc.partial, host)).join('')
+  const owners = answerable(doc)
+  const inner = doc.blocks.map(b => renderBlock(b, doc.partial, host, owners)).join('')
   return `<div class="anvil-doc${doc.partial ? ' anvil-doc-streaming' : ''}">${inner}</div>`
 }
