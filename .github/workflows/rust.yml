@@ -1,0 +1,120 @@
+# Checks the Rust crate (packages/rust) on every push to main and every pull
+# request that can change it: format, lints, tests and the conformance corpus
+# on stable and on the MSRV, the docs as docs.rs builds them, the record
+# against the TypeScript reference, and the public API against its snapshot.
+# Why: the crate's gates ran by hand only, and a README example that did not
+# compile reached a pre-publish review (review of baf3462, F2 and F6).
+name: Rust
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/rust/**"
+      - "packages/conformance/**"
+      - "packages/parser/src/**"
+      - ".github/workflows/rust.yml"
+  pull_request:
+    paths:
+      - "packages/rust/**"
+      - "packages/conformance/**"
+      - "packages/parser/src/**"
+      - ".github/workflows/rust.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    working-directory: packages/rust
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+
+  # `cargo test` runs the conformance corpus (tests/corpus reads
+  # packages/conformance/corpus.json) and the README's example as a doctest.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # 1.95 is the MSRV in Cargo.toml's rust-version.
+        toolchain: [stable, "1.95"]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.toolchain }}
+      - run: cargo test
+      - name: corpus score
+        run: cargo test --test corpus -- --nocapture
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@nightly
+      - run: cargo doc --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings --cfg docsrs
+
+  # Every corpus case, every reference test input, every prefix of each and
+  # seeded mutations, recorded by packages/parser and compared field by field.
+  differential:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: oven-sh/setup-bun@v2
+      - run: cargo test --test differential -- --ignored --nocapture
+
+  # The committed snapshot is the public API until a release exists; a change
+  # to it is a change to the snapshot in the same commit, read line by line.
+  # cargo-public-api reads rustdoc's JSON, whose format moves with nightly:
+  # the nightly and the tool version below are the pair the snapshot was
+  # made with, and are bumped together.
+  public-api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-10-23
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-public-api@0.52.0
+      - run: cargo +nightly-2026-10-23 public-api -s > ${{ runner.temp }}/public-api.txt
+      - run: diff -u public-api.txt ${{ runner.temp }}/public-api.txt
+
+  # Against the last release, once there is one: rust-v0.1.0 and after.
+  semver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-semver-checks
+      - name: semver-checks against the last rust-v tag
+        run: |
+          last=$(git tag --list 'rust-v*' --sort=-version:refname | head -n 1)
+          if [ -z "$last" ]; then
+            echo "No rust-v tag yet: public-api.txt is the baseline."
+            exit 0
+          fi
+          cargo semver-checks --baseline-rev "$last"

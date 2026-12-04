@@ -1,0 +1,1069 @@
+pub mod anvil_md
+#[non_exhaustive] pub enum anvil_md::Answer
+pub anvil_md::Answer::Input(alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>)
+pub anvil_md::Answer::Pick(alloc::vec::Vec<alloc::string::String>)
+pub anvil_md::Answer::Scale(alloc::collections::btree::map::BTreeMap<alloc::string::String, i64>)
+impl core::clone::Clone for anvil_md::Answer
+pub fn anvil_md::Answer::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Answer
+impl core::cmp::PartialEq for anvil_md::Answer
+pub fn anvil_md::Answer::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Answer
+pub fn anvil_md::Answer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::Answer
+impl core::marker::Freeze for anvil_md::Answer
+impl core::marker::Send for anvil_md::Answer
+impl core::marker::Sync for anvil_md::Answer
+impl core::marker::Unpin for anvil_md::Answer
+impl core::marker::UnsafeUnpin for anvil_md::Answer
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Answer
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Answer
+pub enum anvil_md::Attr
+pub anvil_md::Attr::Bare
+pub anvil_md::Attr::Value(alloc::string::String)
+impl anvil_md::Attr
+pub fn anvil_md::Attr::as_str(&self) -> core::option::Option<&str>
+impl core::clone::Clone for anvil_md::Attr
+pub fn anvil_md::Attr::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Attr
+impl core::cmp::PartialEq for anvil_md::Attr
+pub fn anvil_md::Attr::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Attr
+pub fn anvil_md::Attr::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::Attr
+impl core::marker::Freeze for anvil_md::Attr
+impl core::marker::Send for anvil_md::Attr
+impl core::marker::Sync for anvil_md::Attr
+impl core::marker::Unpin for anvil_md::Attr
+impl core::marker::UnsafeUnpin for anvil_md::Attr
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Attr
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Attr
+#[non_exhaustive] pub enum anvil_md::Better
+pub anvil_md::Better::Down
+pub anvil_md::Better::Up
+impl anvil_md::Better
+pub const fn anvil_md::Better::as_str(self) -> &'static str
+impl core::clone::Clone for anvil_md::Better
+pub fn anvil_md::Better::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Better
+impl core::cmp::PartialEq for anvil_md::Better
+pub fn anvil_md::Better::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Better
+pub fn anvil_md::Better::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for anvil_md::Better
+pub fn anvil_md::Better::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for anvil_md::Better
+impl core::marker::StructuralPartialEq for anvil_md::Better
+impl core::str::traits::FromStr for anvil_md::Better
+pub type anvil_md::Better::Err = anvil_md::UnknownName
+pub fn anvil_md::Better::from_str(&str) -> core::result::Result<Self, Self::Err>
+impl core::marker::Freeze for anvil_md::Better
+impl core::marker::Send for anvil_md::Better
+impl core::marker::Sync for anvil_md::Better
+impl core::marker::Unpin for anvil_md::Better
+impl core::marker::UnsafeUnpin for anvil_md::Better
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Better
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Better
+#[non_exhaustive] pub enum anvil_md::Bound
+#[non_exhaustive] pub anvil_md::Bound::Date
+pub anvil_md::Bound::Date::raw: alloc::string::String
+#[non_exhaustive] pub anvil_md::Bound::Length
+pub anvil_md::Bound::Length::chars: u32
+pub anvil_md::Bound::Length::raw: alloc::string::String
+#[non_exhaustive] pub anvil_md::Bound::Number
+pub anvil_md::Bound::Number::raw: alloc::string::String
+pub anvil_md::Bound::Number::value: f64
+impl anvil_md::Bound
+pub fn anvil_md::Bound::raw(&self) -> &str
+impl core::clone::Clone for anvil_md::Bound
+pub fn anvil_md::Bound::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Bound
+impl core::cmp::PartialEq for anvil_md::Bound
+pub fn anvil_md::Bound::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Bound
+pub fn anvil_md::Bound::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for anvil_md::Bound
+impl core::marker::Send for anvil_md::Bound
+impl core::marker::Sync for anvil_md::Bound
+impl core::marker::Unpin for anvil_md::Bound
+impl core::marker::UnsafeUnpin for anvil_md::Bound
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Bound
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Bound
+pub enum anvil_md::Direction
+pub anvil_md::Direction::Down
+pub anvil_md::Direction::Flat
+pub anvil_md::Direction::Up
+impl anvil_md::Direction
+pub const fn anvil_md::Direction::as_str(self) -> &'static str
+impl core::clone::Clone for anvil_md::Direction
+pub fn anvil_md::Direction::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Direction
+impl core::cmp::PartialEq for anvil_md::Direction
+pub fn anvil_md::Direction::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Direction
+pub fn anvil_md::Direction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for anvil_md::Direction
+pub fn anvil_md::Direction::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for anvil_md::Direction
+impl core::marker::StructuralPartialEq for anvil_md::Direction
+impl core::marker::Freeze for anvil_md::Direction
+impl core::marker::Send for anvil_md::Direction
+impl core::marker::Sync for anvil_md::Direction
+impl core::marker::Unpin for anvil_md::Direction
+impl core::marker::UnsafeUnpin for anvil_md::Direction
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Direction
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Direction
+pub enum anvil_md::Fence
+pub anvil_md::Fence::Complete
+pub anvil_md::Fence::Partial
+impl core::clone::Clone for anvil_md::Fence
+pub fn anvil_md::Fence::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Fence
+impl core::cmp::PartialEq for anvil_md::Fence
+pub fn anvil_md::Fence::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Fence
+pub fn anvil_md::Fence::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for anvil_md::Fence
+pub fn anvil_md::Fence::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for anvil_md::Fence
+impl core::marker::StructuralPartialEq for anvil_md::Fence
+impl core::marker::Freeze for anvil_md::Fence
+impl core::marker::Send for anvil_md::Fence
+impl core::marker::Sync for anvil_md::Fence
+impl core::marker::Unpin for anvil_md::Fence
+impl core::marker::UnsafeUnpin for anvil_md::Fence
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Fence
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Fence
+#[non_exhaustive] pub enum anvil_md::FieldType
+pub anvil_md::FieldType::Bool
+pub anvil_md::FieldType::Date
+pub anvil_md::FieldType::Email
+pub anvil_md::FieldType::LongText
+pub anvil_md::FieldType::Number
+pub anvil_md::FieldType::Path
+pub anvil_md::FieldType::Secret
+pub anvil_md::FieldType::Text
+pub anvil_md::FieldType::Url
+impl anvil_md::FieldType
+pub const fn anvil_md::FieldType::as_str(self) -> &'static str
+impl core::clone::Clone for anvil_md::FieldType
+pub fn anvil_md::FieldType::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::FieldType
+impl core::cmp::PartialEq for anvil_md::FieldType
+pub fn anvil_md::FieldType::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::FieldType
+pub fn anvil_md::FieldType::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for anvil_md::FieldType
+pub fn anvil_md::FieldType::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for anvil_md::FieldType
+impl core::marker::StructuralPartialEq for anvil_md::FieldType
+impl core::str::traits::FromStr for anvil_md::FieldType
+pub type anvil_md::FieldType::Err = anvil_md::UnknownName
+pub fn anvil_md::FieldType::from_str(&str) -> core::result::Result<Self, Self::Err>
+impl core::marker::Freeze for anvil_md::FieldType
+impl core::marker::Send for anvil_md::FieldType
+impl core::marker::Sync for anvil_md::FieldType
+impl core::marker::Unpin for anvil_md::FieldType
+impl core::marker::UnsafeUnpin for anvil_md::FieldType
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::FieldType
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::FieldType
+pub enum anvil_md::Json
+pub anvil_md::Json::Array(alloc::vec::Vec<Self>)
+pub anvil_md::Json::Bool(bool)
+pub anvil_md::Json::Null
+pub anvil_md::Json::Number(f64)
+pub anvil_md::Json::Object(alloc::collections::btree::map::BTreeMap<alloc::string::String, Self>)
+pub anvil_md::Json::String(alloc::string::String)
+impl core::clone::Clone for anvil_md::Json
+pub fn anvil_md::Json::clone(&self) -> Self
+impl core::cmp::PartialEq for anvil_md::Json
+pub fn anvil_md::Json::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Json
+pub fn anvil_md::Json::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::Json
+impl core::marker::Freeze for anvil_md::Json
+impl core::marker::Send for anvil_md::Json
+impl core::marker::Sync for anvil_md::Json
+impl core::marker::Unpin for anvil_md::Json
+impl core::marker::UnsafeUnpin for anvil_md::Json
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Json
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Json
+#[non_exhaustive] pub enum anvil_md::Kind
+pub anvil_md::Kind::Board
+pub anvil_md::Kind::Card
+pub anvil_md::Kind::Chart
+pub anvil_md::Kind::Choice
+pub anvil_md::Kind::Flow
+pub anvil_md::Kind::Gallery
+pub anvil_md::Kind::Grid
+pub anvil_md::Kind::Input
+pub anvil_md::Kind::Message
+pub anvil_md::Kind::Note
+pub anvil_md::Kind::Scale
+pub anvil_md::Kind::Stack
+impl anvil_md::Kind
+pub const fn anvil_md::Kind::as_str(self) -> &'static str
+pub const fn anvil_md::Kind::is_container(self) -> bool
+impl core::clone::Clone for anvil_md::Kind
+pub fn anvil_md::Kind::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Kind
+impl core::cmp::PartialEq for anvil_md::Kind
+pub fn anvil_md::Kind::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Kind
+pub fn anvil_md::Kind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for anvil_md::Kind
+pub fn anvil_md::Kind::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for anvil_md::Kind
+impl core::marker::StructuralPartialEq for anvil_md::Kind
+impl core::str::traits::FromStr for anvil_md::Kind
+pub type anvil_md::Kind::Err = anvil_md::UnknownName
+pub fn anvil_md::Kind::from_str(&str) -> core::result::Result<Self, Self::Err>
+impl core::marker::Freeze for anvil_md::Kind
+impl core::marker::Send for anvil_md::Kind
+impl core::marker::Sync for anvil_md::Kind
+impl core::marker::Unpin for anvil_md::Kind
+impl core::marker::UnsafeUnpin for anvil_md::Kind
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Kind
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Kind
+pub enum anvil_md::Live
+pub anvil_md::Live::Assertive
+pub anvil_md::Live::Off
+pub anvil_md::Live::Polite
+impl anvil_md::Live
+pub const fn anvil_md::Live::as_str(self) -> &'static str
+impl core::clone::Clone for anvil_md::Live
+pub fn anvil_md::Live::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Live
+impl core::cmp::PartialEq for anvil_md::Live
+pub fn anvil_md::Live::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Live
+pub fn anvil_md::Live::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for anvil_md::Live
+pub fn anvil_md::Live::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for anvil_md::Live
+impl core::marker::StructuralPartialEq for anvil_md::Live
+impl core::str::traits::FromStr for anvil_md::Live
+pub type anvil_md::Live::Err = anvil_md::UnknownName
+pub fn anvil_md::Live::from_str(&str) -> core::result::Result<Self, Self::Err>
+impl core::marker::Freeze for anvil_md::Live
+impl core::marker::Send for anvil_md::Live
+impl core::marker::Sync for anvil_md::Live
+impl core::marker::Unpin for anvil_md::Live
+impl core::marker::UnsafeUnpin for anvil_md::Live
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Live
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Live
+#[non_exhaustive] pub enum anvil_md::Reason
+pub anvil_md::Reason::Format
+pub anvil_md::Reason::Max
+pub anvil_md::Reason::Min
+pub anvil_md::Reason::Pattern
+pub anvil_md::Reason::Required
+impl anvil_md::Reason
+pub const fn anvil_md::Reason::as_str(self) -> &'static str
+impl core::clone::Clone for anvil_md::Reason
+pub fn anvil_md::Reason::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Reason
+impl core::cmp::PartialEq for anvil_md::Reason
+pub fn anvil_md::Reason::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Reason
+pub fn anvil_md::Reason::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for anvil_md::Reason
+pub fn anvil_md::Reason::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for anvil_md::Reason
+impl core::marker::StructuralPartialEq for anvil_md::Reason
+impl core::marker::Freeze for anvil_md::Reason
+impl core::marker::Send for anvil_md::Reason
+impl core::marker::Sync for anvil_md::Reason
+impl core::marker::Unpin for anvil_md::Reason
+impl core::marker::UnsafeUnpin for anvil_md::Reason
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Reason
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Reason
+#[non_exhaustive] pub enum anvil_md::Refusal
+pub anvil_md::Refusal::Field
+pub anvil_md::Refusal::Field::name: alloc::string::String
+pub anvil_md::Refusal::Field::source: anvil_md::FieldError
+pub anvil_md::Refusal::NoDials
+pub anvil_md::Refusal::NoDials::kind: anvil_md::Kind
+pub anvil_md::Refusal::NoFields
+pub anvil_md::Refusal::NoFields::kind: anvil_md::Kind
+pub anvil_md::Refusal::NoId
+pub anvil_md::Refusal::NoRows
+pub anvil_md::Refusal::NoRows::kind: anvil_md::Kind
+pub anvil_md::Refusal::NotADial
+pub anvil_md::Refusal::NotADial::name: alloc::string::String
+pub anvil_md::Refusal::NotAField
+pub anvil_md::Refusal::NotAField::name: alloc::string::String
+pub anvil_md::Refusal::NotOffered
+pub anvil_md::Refusal::NotOffered::value: alloc::string::String
+pub anvil_md::Refusal::NotOne
+pub anvil_md::Refusal::NotQueried
+pub anvil_md::Refusal::NotQueried::function: alloc::string::String
+pub anvil_md::Refusal::Notch
+pub anvil_md::Refusal::Notch::name: alloc::string::String
+pub anvil_md::Refusal::Notch::notch: i64
+pub anvil_md::Refusal::Notch::steps: u32
+pub anvil_md::Refusal::PickedTwice
+pub anvil_md::Refusal::Streaming
+pub anvil_md::Refusal::TooFew
+pub anvil_md::Refusal::TooFew::min: i64
+pub anvil_md::Refusal::TooMany
+pub anvil_md::Refusal::TooMany::max: i64
+impl anvil_md::Refusal
+pub const fn anvil_md::Refusal::code(&self) -> anvil_md::RefusalCode
+impl core::clone::Clone for anvil_md::Refusal
+pub fn anvil_md::Refusal::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Refusal
+impl core::cmp::PartialEq for anvil_md::Refusal
+pub fn anvil_md::Refusal::eq(&self, &Self) -> bool
+impl core::error::Error for anvil_md::Refusal
+pub fn anvil_md::Refusal::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Debug for anvil_md::Refusal
+pub fn anvil_md::Refusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for anvil_md::Refusal
+pub fn anvil_md::Refusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::Refusal
+impl core::marker::Freeze for anvil_md::Refusal
+impl core::marker::Send for anvil_md::Refusal
+impl core::marker::Sync for anvil_md::Refusal
+impl core::marker::Unpin for anvil_md::Refusal
+impl core::marker::UnsafeUnpin for anvil_md::Refusal
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Refusal
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Refusal
+#[non_exhaustive] pub enum anvil_md::RefusalCode
+pub anvil_md::RefusalCode::FailsCheck
+pub anvil_md::RefusalCode::NoId
+pub anvil_md::RefusalCode::NotADial
+pub anvil_md::RefusalCode::NotAField
+pub anvil_md::RefusalCode::NotANotch
+pub anvil_md::RefusalCode::NotOffered
+pub anvil_md::RefusalCode::NotQueried
+pub anvil_md::RefusalCode::OutOfRange
+pub anvil_md::RefusalCode::PickedTwice
+pub anvil_md::RefusalCode::Streaming
+pub anvil_md::RefusalCode::WrongCount
+pub anvil_md::RefusalCode::WrongKind
+impl anvil_md::RefusalCode
+pub const fn anvil_md::RefusalCode::as_str(self) -> &'static str
+impl core::clone::Clone for anvil_md::RefusalCode
+pub fn anvil_md::RefusalCode::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::RefusalCode
+impl core::cmp::PartialEq for anvil_md::RefusalCode
+pub fn anvil_md::RefusalCode::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::RefusalCode
+pub fn anvil_md::RefusalCode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for anvil_md::RefusalCode
+pub fn anvil_md::RefusalCode::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for anvil_md::RefusalCode
+impl core::marker::StructuralPartialEq for anvil_md::RefusalCode
+impl core::str::traits::FromStr for anvil_md::RefusalCode
+pub type anvil_md::RefusalCode::Err = anvil_md::UnknownName
+pub fn anvil_md::RefusalCode::from_str(&str) -> core::result::Result<Self, Self::Err>
+impl core::marker::Freeze for anvil_md::RefusalCode
+impl core::marker::Send for anvil_md::RefusalCode
+impl core::marker::Sync for anvil_md::RefusalCode
+impl core::marker::Unpin for anvil_md::RefusalCode
+impl core::marker::UnsafeUnpin for anvil_md::RefusalCode
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::RefusalCode
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::RefusalCode
+#[non_exhaustive] pub enum anvil_md::Shape
+pub anvil_md::Shape::Box
+pub anvil_md::Shape::Diamond
+pub anvil_md::Shape::Round
+impl anvil_md::Shape
+pub const fn anvil_md::Shape::as_str(self) -> &'static str
+impl core::clone::Clone for anvil_md::Shape
+pub fn anvil_md::Shape::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Shape
+impl core::cmp::PartialEq for anvil_md::Shape
+pub fn anvil_md::Shape::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Shape
+pub fn anvil_md::Shape::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for anvil_md::Shape
+pub fn anvil_md::Shape::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for anvil_md::Shape
+impl core::marker::StructuralPartialEq for anvil_md::Shape
+impl core::str::traits::FromStr for anvil_md::Shape
+pub type anvil_md::Shape::Err = anvil_md::UnknownName
+pub fn anvil_md::Shape::from_str(&str) -> core::result::Result<Self, Self::Err>
+impl core::marker::Freeze for anvil_md::Shape
+impl core::marker::Send for anvil_md::Shape
+impl core::marker::Sync for anvil_md::Shape
+impl core::marker::Unpin for anvil_md::Shape
+impl core::marker::UnsafeUnpin for anvil_md::Shape
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Shape
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Shape
+#[non_exhaustive] pub enum anvil_md::TaskState
+pub anvil_md::TaskState::Blocked
+pub anvil_md::TaskState::Done
+pub anvil_md::TaskState::Flight
+pub anvil_md::TaskState::Todo
+impl anvil_md::TaskState
+pub const fn anvil_md::TaskState::as_str(self) -> &'static str
+impl core::clone::Clone for anvil_md::TaskState
+pub fn anvil_md::TaskState::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::TaskState
+impl core::cmp::PartialEq for anvil_md::TaskState
+pub fn anvil_md::TaskState::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::TaskState
+pub fn anvil_md::TaskState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for anvil_md::TaskState
+pub fn anvil_md::TaskState::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for anvil_md::TaskState
+impl core::marker::StructuralPartialEq for anvil_md::TaskState
+impl core::str::traits::FromStr for anvil_md::TaskState
+pub type anvil_md::TaskState::Err = anvil_md::UnknownName
+pub fn anvil_md::TaskState::from_str(&str) -> core::result::Result<Self, Self::Err>
+impl core::marker::Freeze for anvil_md::TaskState
+impl core::marker::Send for anvil_md::TaskState
+impl core::marker::Sync for anvil_md::TaskState
+impl core::marker::Unpin for anvil_md::TaskState
+impl core::marker::UnsafeUnpin for anvil_md::TaskState
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::TaskState
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::TaskState
+pub enum anvil_md::Tone
+pub anvil_md::Tone::Bad
+pub anvil_md::Tone::Good
+pub anvil_md::Tone::Neutral
+impl anvil_md::Tone
+pub const fn anvil_md::Tone::as_str(self) -> &'static str
+impl core::clone::Clone for anvil_md::Tone
+pub fn anvil_md::Tone::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Tone
+impl core::cmp::PartialEq for anvil_md::Tone
+pub fn anvil_md::Tone::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Tone
+pub fn anvil_md::Tone::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for anvil_md::Tone
+pub fn anvil_md::Tone::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for anvil_md::Tone
+impl core::marker::StructuralPartialEq for anvil_md::Tone
+impl core::marker::Freeze for anvil_md::Tone
+impl core::marker::Send for anvil_md::Tone
+impl core::marker::Sync for anvil_md::Tone
+impl core::marker::Unpin for anvil_md::Tone
+impl core::marker::UnsafeUnpin for anvil_md::Tone
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Tone
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Tone
+#[non_exhaustive] pub struct anvil_md::A11y
+pub anvil_md::A11y::description: alloc::string::String
+pub anvil_md::A11y::hidden: bool
+pub anvil_md::A11y::label: alloc::string::String
+pub anvil_md::A11y::live: anvil_md::Live
+impl core::clone::Clone for anvil_md::A11y
+pub fn anvil_md::A11y::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::A11y
+impl core::cmp::PartialEq for anvil_md::A11y
+pub fn anvil_md::A11y::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::A11y
+pub fn anvil_md::A11y::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::A11y
+impl core::marker::Freeze for anvil_md::A11y
+impl core::marker::Send for anvil_md::A11y
+impl core::marker::Sync for anvil_md::A11y
+impl core::marker::Unpin for anvil_md::A11y
+impl core::marker::UnsafeUnpin for anvil_md::A11y
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::A11y
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::A11y
+pub struct anvil_md::Attrs
+impl anvil_md::Attrs
+pub fn anvil_md::Attrs::get(&self, &str) -> core::option::Option<&anvil_md::Attr>
+pub fn anvil_md::Attrs::iter(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&str, &anvil_md::Attr)> + use<'_>
+impl core::clone::Clone for anvil_md::Attrs
+pub fn anvil_md::Attrs::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Attrs
+impl core::cmp::PartialEq for anvil_md::Attrs
+pub fn anvil_md::Attrs::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Attrs
+pub fn anvil_md::Attrs::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for anvil_md::Attrs
+impl core::marker::Send for anvil_md::Attrs
+impl core::marker::Sync for anvil_md::Attrs
+impl core::marker::Unpin for anvil_md::Attrs
+impl core::marker::UnsafeUnpin for anvil_md::Attrs
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Attrs
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Attrs
+#[non_exhaustive] pub struct anvil_md::Block
+pub anvil_md::Block::attrs: anvil_md::Attrs
+pub anvil_md::Block::children: alloc::vec::Vec<Self>
+pub anvil_md::Block::data: alloc::vec::Vec<anvil_md::Datum>
+pub anvil_md::Block::dials: alloc::vec::Vec<anvil_md::Dial>
+pub anvil_md::Block::edges: alloc::vec::Vec<anvil_md::Edge>
+pub anvil_md::Block::fields: alloc::vec::Vec<anvil_md::Field>
+pub anvil_md::Block::id: core::option::Option<anvil_md::BlockId>
+pub anvil_md::Block::kind: anvil_md::Kind
+pub anvil_md::Block::meta: alloc::vec::Vec<alloc::vec::Vec<alloc::string::String>>
+pub anvil_md::Block::nodes: alloc::vec::Vec<anvil_md::Node>
+pub anvil_md::Block::options: alloc::vec::Vec<anvil_md::OptionRow>
+pub anvil_md::Block::prompt: alloc::string::String
+pub anvil_md::Block::prose: alloc::string::String
+pub anvil_md::Block::subtext: alloc::string::String
+pub anvil_md::Block::tasks: alloc::vec::Vec<anvil_md::Task>
+pub anvil_md::Block::warnings: alloc::vec::Vec<alloc::string::String>
+impl anvil_md::Block
+pub fn anvil_md::Block::a11y(&self) -> anvil_md::A11y
+impl anvil_md::Block
+pub fn anvil_md::Block::attr(&self, &str) -> core::option::Option<&str>
+pub fn anvil_md::Block::is_multi(&self) -> bool
+pub fn anvil_md::Block::pick_bounds(&self) -> (i64, core::option::Option<i64>)
+pub fn anvil_md::Block::steps(&self) -> u32
+impl anvil_md::Block
+pub fn anvil_md::Block::defaulted(&self) -> alloc::vec::Vec<&str>
+pub fn anvil_md::Block::recommended(&self) -> core::option::Option<&str>
+impl anvil_md::Block
+pub fn anvil_md::Block::delta(&self, &anvil_md::Datum) -> core::option::Option<anvil_md::Delta>
+pub fn anvil_md::Block::domain(&self) -> anvil_md::Domain
+impl anvil_md::Block
+pub fn anvil_md::Block::flow(&self) -> anvil_md::FlowLayout
+impl anvil_md::Block
+pub fn anvil_md::Block::live_source(&self) -> core::option::Option<anvil_md::LiveSource>
+impl anvil_md::Block
+pub fn anvil_md::Block::progress(&self) -> anvil_md::Progress
+impl anvil_md::Block
+pub fn anvil_md::Block::stamp(&self, &anvil_md::Answer, &anvil_md::StampOptions) -> core::result::Result<anvil_md::Stamp, anvil_md::Refusal>
+impl core::clone::Clone for anvil_md::Block
+pub fn anvil_md::Block::clone(&self) -> Self
+impl core::cmp::PartialEq for anvil_md::Block
+pub fn anvil_md::Block::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Block
+pub fn anvil_md::Block::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::Block
+impl core::marker::Freeze for anvil_md::Block
+impl core::marker::Send for anvil_md::Block
+impl core::marker::Sync for anvil_md::Block
+impl core::marker::Unpin for anvil_md::Block
+impl core::marker::UnsafeUnpin for anvil_md::Block
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Block
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Block
+pub struct anvil_md::BlockId
+impl anvil_md::BlockId
+pub fn anvil_md::BlockId::as_str(&self) -> &str
+pub const fn anvil_md::BlockId::is_derived(&self) -> bool
+impl core::clone::Clone for anvil_md::BlockId
+pub fn anvil_md::BlockId::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::BlockId
+impl core::cmp::PartialEq for anvil_md::BlockId
+pub fn anvil_md::BlockId::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::BlockId
+pub fn anvil_md::BlockId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for anvil_md::BlockId
+pub fn anvil_md::BlockId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for anvil_md::BlockId
+pub fn anvil_md::BlockId::hash<H: core::hash::Hasher>(&self, &mut H)
+impl core::marker::Freeze for anvil_md::BlockId
+impl core::marker::Send for anvil_md::BlockId
+impl core::marker::Sync for anvil_md::BlockId
+impl core::marker::Unpin for anvil_md::BlockId
+impl core::marker::UnsafeUnpin for anvil_md::BlockId
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::BlockId
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::BlockId
+#[non_exhaustive] pub struct anvil_md::Checks
+pub anvil_md::Checks::error: core::option::Option<alloc::string::String>
+pub anvil_md::Checks::max: core::option::Option<anvil_md::Bound>
+pub anvil_md::Checks::min: core::option::Option<anvil_md::Bound>
+pub anvil_md::Checks::pattern: core::option::Option<alloc::string::String>
+impl core::clone::Clone for anvil_md::Checks
+pub fn anvil_md::Checks::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Checks
+impl core::cmp::PartialEq for anvil_md::Checks
+pub fn anvil_md::Checks::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Checks
+pub fn anvil_md::Checks::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for anvil_md::Checks
+impl core::marker::Send for anvil_md::Checks
+impl core::marker::Sync for anvil_md::Checks
+impl core::marker::Unpin for anvil_md::Checks
+impl core::marker::UnsafeUnpin for anvil_md::Checks
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Checks
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Checks
+#[non_exhaustive] pub struct anvil_md::Datum
+pub anvil_md::Datum::better: core::option::Option<anvil_md::Better>
+pub anvil_md::Datum::label: alloc::string::String
+pub anvil_md::Datum::note: alloc::string::String
+pub anvil_md::Datum::raw: alloc::string::String
+pub anvil_md::Datum::value: f64
+pub anvil_md::Datum::was: core::option::Option<anvil_md::Was>
+impl core::clone::Clone for anvil_md::Datum
+pub fn anvil_md::Datum::clone(&self) -> Self
+impl core::cmp::PartialEq for anvil_md::Datum
+pub fn anvil_md::Datum::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Datum
+pub fn anvil_md::Datum::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::Datum
+impl core::marker::Freeze for anvil_md::Datum
+impl core::marker::Send for anvil_md::Datum
+impl core::marker::Sync for anvil_md::Datum
+impl core::marker::Unpin for anvil_md::Datum
+impl core::marker::UnsafeUnpin for anvil_md::Datum
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Datum
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Datum
+#[non_exhaustive] pub struct anvil_md::Delta
+pub anvil_md::Delta::diff: f64
+pub anvil_md::Delta::direction: anvil_md::Direction
+pub anvil_md::Delta::pct: core::option::Option<f64>
+pub anvil_md::Delta::tone: anvil_md::Tone
+impl core::clone::Clone for anvil_md::Delta
+pub fn anvil_md::Delta::clone(&self) -> Self
+impl core::cmp::PartialEq for anvil_md::Delta
+pub fn anvil_md::Delta::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Delta
+pub fn anvil_md::Delta::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for anvil_md::Delta
+impl core::marker::StructuralPartialEq for anvil_md::Delta
+impl core::marker::Freeze for anvil_md::Delta
+impl core::marker::Send for anvil_md::Delta
+impl core::marker::Sync for anvil_md::Delta
+impl core::marker::Unpin for anvil_md::Delta
+impl core::marker::UnsafeUnpin for anvil_md::Delta
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Delta
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Delta
+#[non_exhaustive] pub struct anvil_md::Dial
+pub anvil_md::Dial::left: alloc::string::String
+pub anvil_md::Dial::name: alloc::string::String
+pub anvil_md::Dial::right: alloc::string::String
+pub anvil_md::Dial::value: u32
+impl core::clone::Clone for anvil_md::Dial
+pub fn anvil_md::Dial::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Dial
+impl core::cmp::PartialEq for anvil_md::Dial
+pub fn anvil_md::Dial::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Dial
+pub fn anvil_md::Dial::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::Dial
+impl core::marker::Freeze for anvil_md::Dial
+impl core::marker::Send for anvil_md::Dial
+impl core::marker::Sync for anvil_md::Dial
+impl core::marker::Unpin for anvil_md::Dial
+impl core::marker::UnsafeUnpin for anvil_md::Dial
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Dial
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Dial
+#[non_exhaustive] pub struct anvil_md::Doc
+pub anvil_md::Doc::blocks: alloc::vec::Vec<anvil_md::Block>
+pub anvil_md::Doc::fence: anvil_md::Fence
+impl anvil_md::Doc
+pub fn anvil_md::Doc::block(&self, &str) -> core::option::Option<&anvil_md::Block>
+pub fn anvil_md::Doc::walk(&self) -> impl core::iter::traits::iterator::Iterator<Item = &anvil_md::Block> + use<'_>
+impl core::clone::Clone for anvil_md::Doc
+pub fn anvil_md::Doc::clone(&self) -> Self
+impl core::cmp::PartialEq for anvil_md::Doc
+pub fn anvil_md::Doc::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Doc
+pub fn anvil_md::Doc::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::Doc
+impl core::marker::Freeze for anvil_md::Doc
+impl core::marker::Send for anvil_md::Doc
+impl core::marker::Sync for anvil_md::Doc
+impl core::marker::Unpin for anvil_md::Doc
+impl core::marker::UnsafeUnpin for anvil_md::Doc
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Doc
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Doc
+#[non_exhaustive] pub struct anvil_md::Domain
+pub anvil_md::Domain::authored_floor: bool
+pub anvil_md::Domain::authored_top: bool
+pub anvil_md::Domain::floor: f64
+pub anvil_md::Domain::top: f64
+pub anvil_md::Domain::zero_pct: f64
+impl core::clone::Clone for anvil_md::Domain
+pub fn anvil_md::Domain::clone(&self) -> Self
+impl core::cmp::PartialEq for anvil_md::Domain
+pub fn anvil_md::Domain::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Domain
+pub fn anvil_md::Domain::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for anvil_md::Domain
+impl core::marker::StructuralPartialEq for anvil_md::Domain
+impl core::marker::Freeze for anvil_md::Domain
+impl core::marker::Send for anvil_md::Domain
+impl core::marker::Sync for anvil_md::Domain
+impl core::marker::Unpin for anvil_md::Domain
+impl core::marker::UnsafeUnpin for anvil_md::Domain
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Domain
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Domain
+#[non_exhaustive] pub struct anvil_md::Edge
+pub anvil_md::Edge::from: alloc::string::String
+pub anvil_md::Edge::label: alloc::string::String
+pub anvil_md::Edge::to: alloc::string::String
+pub anvil_md::Edge::undirected: bool
+impl core::clone::Clone for anvil_md::Edge
+pub fn anvil_md::Edge::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Edge
+impl core::cmp::PartialEq for anvil_md::Edge
+pub fn anvil_md::Edge::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Edge
+pub fn anvil_md::Edge::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::Edge
+impl core::marker::Freeze for anvil_md::Edge
+impl core::marker::Send for anvil_md::Edge
+impl core::marker::Sync for anvil_md::Edge
+impl core::marker::Unpin for anvil_md::Edge
+impl core::marker::UnsafeUnpin for anvil_md::Edge
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Edge
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Edge
+#[non_exhaustive] pub struct anvil_md::Field
+pub anvil_md::Field::checks: anvil_md::Checks
+pub anvil_md::Field::kind: anvil_md::FieldType
+pub anvil_md::Field::label: alloc::string::String
+pub anvil_md::Field::name: alloc::string::String
+pub anvil_md::Field::placeholder: core::option::Option<alloc::string::String>
+pub anvil_md::Field::required: bool
+impl anvil_md::Field
+pub fn anvil_md::Field::check(&self, &str) -> core::result::Result<(), anvil_md::FieldError>
+impl core::clone::Clone for anvil_md::Field
+pub fn anvil_md::Field::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Field
+impl core::cmp::PartialEq for anvil_md::Field
+pub fn anvil_md::Field::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Field
+pub fn anvil_md::Field::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::Field
+impl core::marker::Freeze for anvil_md::Field
+impl core::marker::Send for anvil_md::Field
+impl core::marker::Sync for anvil_md::Field
+impl core::marker::Unpin for anvil_md::Field
+impl core::marker::UnsafeUnpin for anvil_md::Field
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Field
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Field
+#[non_exhaustive] pub struct anvil_md::FieldError
+pub anvil_md::FieldError::message: core::option::Option<alloc::string::String>
+pub anvil_md::FieldError::reason: anvil_md::Reason
+impl core::clone::Clone for anvil_md::FieldError
+pub fn anvil_md::FieldError::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::FieldError
+impl core::cmp::PartialEq for anvil_md::FieldError
+pub fn anvil_md::FieldError::eq(&self, &Self) -> bool
+impl core::error::Error for anvil_md::FieldError
+impl core::fmt::Debug for anvil_md::FieldError
+pub fn anvil_md::FieldError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for anvil_md::FieldError
+pub fn anvil_md::FieldError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::FieldError
+impl core::marker::Freeze for anvil_md::FieldError
+impl core::marker::Send for anvil_md::FieldError
+impl core::marker::Sync for anvil_md::FieldError
+impl core::marker::Unpin for anvil_md::FieldError
+impl core::marker::UnsafeUnpin for anvil_md::FieldError
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::FieldError
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::FieldError
+#[non_exhaustive] pub struct anvil_md::FlowEdge
+pub anvil_md::FlowEdge::back: bool
+pub anvil_md::FlowEdge::edge: anvil_md::Edge
+pub anvil_md::FlowEdge::from_rank: usize
+pub anvil_md::FlowEdge::to_rank: usize
+impl core::clone::Clone for anvil_md::FlowEdge
+pub fn anvil_md::FlowEdge::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::FlowEdge
+impl core::cmp::PartialEq for anvil_md::FlowEdge
+pub fn anvil_md::FlowEdge::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::FlowEdge
+pub fn anvil_md::FlowEdge::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::FlowEdge
+impl core::marker::Freeze for anvil_md::FlowEdge
+impl core::marker::Send for anvil_md::FlowEdge
+impl core::marker::Sync for anvil_md::FlowEdge
+impl core::marker::Unpin for anvil_md::FlowEdge
+impl core::marker::UnsafeUnpin for anvil_md::FlowEdge
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::FlowEdge
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::FlowEdge
+#[non_exhaustive] pub struct anvil_md::FlowLayout
+pub anvil_md::FlowLayout::dropped: usize
+pub anvil_md::FlowLayout::edges: alloc::vec::Vec<anvil_md::FlowEdge>
+pub anvil_md::FlowLayout::nodes: alloc::vec::Vec<anvil_md::Node>
+pub anvil_md::FlowLayout::ranks: alloc::vec::Vec<alloc::vec::Vec<usize>>
+impl core::clone::Clone for anvil_md::FlowLayout
+pub fn anvil_md::FlowLayout::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::FlowLayout
+impl core::cmp::PartialEq for anvil_md::FlowLayout
+pub fn anvil_md::FlowLayout::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::FlowLayout
+pub fn anvil_md::FlowLayout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::FlowLayout
+impl core::marker::Freeze for anvil_md::FlowLayout
+impl core::marker::Send for anvil_md::FlowLayout
+impl core::marker::Sync for anvil_md::FlowLayout
+impl core::marker::Unpin for anvil_md::FlowLayout
+impl core::marker::UnsafeUnpin for anvil_md::FlowLayout
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::FlowLayout
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::FlowLayout
+#[non_exhaustive] pub struct anvil_md::LiveRows
+pub anvil_md::LiveRows::options: alloc::vec::Vec<anvil_md::OptionRow>
+pub anvil_md::LiveRows::warnings: alloc::vec::Vec<alloc::string::String>
+impl anvil_md::LiveRows
+pub fn anvil_md::LiveRows::read(&anvil_md::Json) -> Self
+impl core::clone::Clone for anvil_md::LiveRows
+pub fn anvil_md::LiveRows::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::LiveRows
+impl core::cmp::PartialEq for anvil_md::LiveRows
+pub fn anvil_md::LiveRows::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::LiveRows
+pub fn anvil_md::LiveRows::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::LiveRows
+impl core::marker::Freeze for anvil_md::LiveRows
+impl core::marker::Send for anvil_md::LiveRows
+impl core::marker::Sync for anvil_md::LiveRows
+impl core::marker::Unpin for anvil_md::LiveRows
+impl core::marker::UnsafeUnpin for anvil_md::LiveRows
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::LiveRows
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::LiveRows
+#[non_exhaustive] pub struct anvil_md::LiveSource
+pub anvil_md::LiveSource::args: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub anvil_md::LiveSource::function: alloc::string::String
+impl core::clone::Clone for anvil_md::LiveSource
+pub fn anvil_md::LiveSource::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::LiveSource
+impl core::cmp::PartialEq for anvil_md::LiveSource
+pub fn anvil_md::LiveSource::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::LiveSource
+pub fn anvil_md::LiveSource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::LiveSource
+impl core::marker::Freeze for anvil_md::LiveSource
+impl core::marker::Send for anvil_md::LiveSource
+impl core::marker::Sync for anvil_md::LiveSource
+impl core::marker::Unpin for anvil_md::LiveSource
+impl core::marker::UnsafeUnpin for anvil_md::LiveSource
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::LiveSource
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::LiveSource
+#[non_exhaustive] pub struct anvil_md::Node
+pub anvil_md::Node::declared: bool
+pub anvil_md::Node::id: alloc::string::String
+pub anvil_md::Node::label: alloc::string::String
+pub anvil_md::Node::note: alloc::string::String
+pub anvil_md::Node::shape: anvil_md::Shape
+pub anvil_md::Node::state: anvil_md::TaskState
+impl core::clone::Clone for anvil_md::Node
+pub fn anvil_md::Node::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Node
+impl core::cmp::PartialEq for anvil_md::Node
+pub fn anvil_md::Node::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Node
+pub fn anvil_md::Node::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::Node
+impl core::marker::Freeze for anvil_md::Node
+impl core::marker::Send for anvil_md::Node
+impl core::marker::Sync for anvil_md::Node
+impl core::marker::Unpin for anvil_md::Node
+impl core::marker::UnsafeUnpin for anvil_md::Node
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Node
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Node
+#[non_exhaustive] pub struct anvil_md::OptionRow
+pub anvil_md::OptionRow::alt: core::option::Option<alloc::string::String>
+pub anvil_md::OptionRow::danger: bool
+pub anvil_md::OptionRow::font: core::option::Option<alloc::string::String>
+pub anvil_md::OptionRow::hint: core::option::Option<alloc::string::String>
+pub anvil_md::OptionRow::img: core::option::Option<alloc::string::String>
+pub anvil_md::OptionRow::label: alloc::string::String
+pub anvil_md::OptionRow::sample: core::option::Option<alloc::string::String>
+pub anvil_md::OptionRow::swatch: alloc::vec::Vec<alloc::string::String>
+pub anvil_md::OptionRow::value: alloc::string::String
+impl anvil_md::OptionRow
+pub fn anvil_md::OptionRow::accessible_name(&self) -> &str
+pub fn anvil_md::OptionRow::new(impl core::convert::Into<alloc::string::String>) -> Self
+impl core::clone::Clone for anvil_md::OptionRow
+pub fn anvil_md::OptionRow::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::OptionRow
+impl core::cmp::PartialEq for anvil_md::OptionRow
+pub fn anvil_md::OptionRow::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::OptionRow
+pub fn anvil_md::OptionRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::OptionRow
+impl core::marker::Freeze for anvil_md::OptionRow
+impl core::marker::Send for anvil_md::OptionRow
+impl core::marker::Sync for anvil_md::OptionRow
+impl core::marker::Unpin for anvil_md::OptionRow
+impl core::marker::UnsafeUnpin for anvil_md::OptionRow
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::OptionRow
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::OptionRow
+pub struct anvil_md::Progress
+pub anvil_md::Progress::done: u64
+pub anvil_md::Progress::pct: u32
+pub anvil_md::Progress::rollup: bool
+pub anvil_md::Progress::total: u64
+impl anvil_md::Progress
+pub const fn anvil_md::Progress::count(&self, anvil_md::TaskState) -> u64
+impl core::clone::Clone for anvil_md::Progress
+pub fn anvil_md::Progress::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Progress
+impl core::cmp::PartialEq for anvil_md::Progress
+pub fn anvil_md::Progress::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Progress
+pub fn anvil_md::Progress::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for anvil_md::Progress
+impl core::marker::StructuralPartialEq for anvil_md::Progress
+impl core::marker::Freeze for anvil_md::Progress
+impl core::marker::Send for anvil_md::Progress
+impl core::marker::Sync for anvil_md::Progress
+impl core::marker::Unpin for anvil_md::Progress
+impl core::marker::UnsafeUnpin for anvil_md::Progress
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Progress
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Progress
+#[non_exhaustive] pub struct anvil_md::Rollup
+pub anvil_md::Rollup::done: u32
+pub anvil_md::Rollup::total: u32
+impl core::clone::Clone for anvil_md::Rollup
+pub fn anvil_md::Rollup::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Rollup
+impl core::cmp::PartialEq for anvil_md::Rollup
+pub fn anvil_md::Rollup::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Rollup
+pub fn anvil_md::Rollup::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for anvil_md::Rollup
+pub fn anvil_md::Rollup::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for anvil_md::Rollup
+impl core::marker::StructuralPartialEq for anvil_md::Rollup
+impl core::marker::Freeze for anvil_md::Rollup
+impl core::marker::Send for anvil_md::Rollup
+impl core::marker::Sync for anvil_md::Rollup
+impl core::marker::Unpin for anvil_md::Rollup
+impl core::marker::UnsafeUnpin for anvil_md::Rollup
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Rollup
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Rollup
+pub struct anvil_md::Stamp
+impl anvil_md::Stamp
+pub fn anvil_md::Stamp::block(&self) -> &str
+pub const fn anvil_md::Stamp::kind(&self) -> anvil_md::Kind
+pub fn anvil_md::Stamp::to_xml(&self) -> alloc::string::String
+impl core::clone::Clone for anvil_md::Stamp
+pub fn anvil_md::Stamp::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Stamp
+impl core::cmp::PartialEq for anvil_md::Stamp
+pub fn anvil_md::Stamp::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Stamp
+pub fn anvil_md::Stamp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::Stamp
+impl core::marker::Freeze for anvil_md::Stamp
+impl core::marker::Send for anvil_md::Stamp
+impl core::marker::Sync for anvil_md::Stamp
+impl core::marker::Unpin for anvil_md::Stamp
+impl core::marker::UnsafeUnpin for anvil_md::Stamp
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Stamp
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Stamp
+pub struct anvil_md::StampElement
+impl anvil_md::StampElement
+pub fn anvil_md::StampElement::attr(&self, &str) -> core::option::Option<&str>
+pub fn anvil_md::StampElement::attrs(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&str, &str)> + use<'_>
+pub fn anvil_md::StampElement::name(&self) -> &str
+pub fn anvil_md::StampElement::text(&self) -> core::option::Option<&str>
+impl core::clone::Clone for anvil_md::StampElement
+pub fn anvil_md::StampElement::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::StampElement
+impl core::cmp::PartialEq for anvil_md::StampElement
+pub fn anvil_md::StampElement::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::StampElement
+pub fn anvil_md::StampElement::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::StampElement
+impl core::marker::Freeze for anvil_md::StampElement
+impl core::marker::Send for anvil_md::StampElement
+impl core::marker::Sync for anvil_md::StampElement
+impl core::marker::Unpin for anvil_md::StampElement
+impl core::marker::UnsafeUnpin for anvil_md::StampElement
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::StampElement
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::StampElement
+pub struct anvil_md::StampOptions
+impl anvil_md::StampOptions
+pub fn anvil_md::StampOptions::at(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn anvil_md::StampOptions::body(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn anvil_md::StampOptions::by(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn anvil_md::StampOptions::new() -> Self
+pub fn anvil_md::StampOptions::offered(self, impl core::convert::Into<alloc::string::String>, alloc::vec::Vec<anvil_md::OptionRow>) -> Self
+impl core::clone::Clone for anvil_md::StampOptions
+pub fn anvil_md::StampOptions::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::StampOptions
+impl core::cmp::PartialEq for anvil_md::StampOptions
+pub fn anvil_md::StampOptions::eq(&self, &Self) -> bool
+impl core::default::Default for anvil_md::StampOptions
+pub fn anvil_md::StampOptions::default() -> Self
+impl core::fmt::Debug for anvil_md::StampOptions
+pub fn anvil_md::StampOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::StampOptions
+impl core::marker::Freeze for anvil_md::StampOptions
+impl core::marker::Send for anvil_md::StampOptions
+impl core::marker::Sync for anvil_md::StampOptions
+impl core::marker::Unpin for anvil_md::StampOptions
+impl core::marker::UnsafeUnpin for anvil_md::StampOptions
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::StampOptions
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::StampOptions
+pub struct anvil_md::StampTag
+impl anvil_md::StampTag
+pub fn anvil_md::StampTag::attr(&self, &str) -> core::option::Option<&str>
+pub fn anvil_md::StampTag::attrs(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&str, &str)> + use<'_>
+pub fn anvil_md::StampTag::block(&self) -> &str
+pub fn anvil_md::StampTag::body(&self) -> &str
+pub fn anvil_md::StampTag::children(&self) -> &[anvil_md::StampElement]
+pub fn anvil_md::StampTag::kind(&self) -> &str
+impl core::clone::Clone for anvil_md::StampTag
+pub fn anvil_md::StampTag::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::StampTag
+impl core::cmp::PartialEq for anvil_md::StampTag
+pub fn anvil_md::StampTag::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::StampTag
+pub fn anvil_md::StampTag::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::StampTag
+impl core::marker::Freeze for anvil_md::StampTag
+impl core::marker::Send for anvil_md::StampTag
+impl core::marker::Sync for anvil_md::StampTag
+impl core::marker::Unpin for anvil_md::StampTag
+impl core::marker::UnsafeUnpin for anvil_md::StampTag
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::StampTag
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::StampTag
+#[non_exhaustive] pub struct anvil_md::Task
+pub anvil_md::Task::detail: alloc::string::String
+pub anvil_md::Task::label: alloc::string::String
+pub anvil_md::Task::meta: alloc::string::String
+pub anvil_md::Task::reference: alloc::string::String
+pub anvil_md::Task::rollup: core::option::Option<anvil_md::Rollup>
+pub anvil_md::Task::state: anvil_md::TaskState
+impl core::clone::Clone for anvil_md::Task
+pub fn anvil_md::Task::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::Task
+impl core::cmp::PartialEq for anvil_md::Task
+pub fn anvil_md::Task::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Task
+pub fn anvil_md::Task::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::Task
+impl core::marker::Freeze for anvil_md::Task
+impl core::marker::Send for anvil_md::Task
+impl core::marker::Sync for anvil_md::Task
+impl core::marker::Unpin for anvil_md::Task
+impl core::marker::UnsafeUnpin for anvil_md::Task
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Task
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Task
+#[non_exhaustive] pub struct anvil_md::UnknownName
+pub anvil_md::UnknownName::name: alloc::string::String
+impl core::clone::Clone for anvil_md::UnknownName
+pub fn anvil_md::UnknownName::clone(&self) -> Self
+impl core::cmp::Eq for anvil_md::UnknownName
+impl core::cmp::PartialEq for anvil_md::UnknownName
+pub fn anvil_md::UnknownName::eq(&self, &Self) -> bool
+impl core::error::Error for anvil_md::UnknownName
+impl core::fmt::Debug for anvil_md::UnknownName
+pub fn anvil_md::UnknownName::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for anvil_md::UnknownName
+pub fn anvil_md::UnknownName::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::UnknownName
+impl core::marker::Freeze for anvil_md::UnknownName
+impl core::marker::Send for anvil_md::UnknownName
+impl core::marker::Sync for anvil_md::UnknownName
+impl core::marker::Unpin for anvil_md::UnknownName
+impl core::marker::UnsafeUnpin for anvil_md::UnknownName
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::UnknownName
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::UnknownName
+#[non_exhaustive] pub struct anvil_md::Was
+pub anvil_md::Was::raw: alloc::string::String
+pub anvil_md::Was::value: f64
+impl core::clone::Clone for anvil_md::Was
+pub fn anvil_md::Was::clone(&self) -> Self
+impl core::cmp::PartialEq for anvil_md::Was
+pub fn anvil_md::Was::eq(&self, &Self) -> bool
+impl core::fmt::Debug for anvil_md::Was
+pub fn anvil_md::Was::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for anvil_md::Was
+impl core::marker::Freeze for anvil_md::Was
+impl core::marker::Send for anvil_md::Was
+impl core::marker::Sync for anvil_md::Was
+impl core::marker::Unpin for anvil_md::Was
+impl core::marker::UnsafeUnpin for anvil_md::Was
+impl core::panic::unwind_safe::RefUnwindSafe for anvil_md::Was
+impl core::panic::unwind_safe::UnwindSafe for anvil_md::Was
+pub const anvil_md::STAMP_MASK: &str
+pub fn anvil_md::parse(&str, anvil_md::Fence) -> anvil_md::Doc
+pub fn anvil_md::read_stamps(&str) -> alloc::vec::Vec<anvil_md::StampTag>
+pub fn anvil_md::safe_color(&str) -> core::option::Option<&str>
+pub fn anvil_md::safe_font(&str) -> core::option::Option<&str>
+pub fn anvil_md::safe_url(&str) -> core::option::Option<&str>

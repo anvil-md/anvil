@@ -155,3 +155,8 @@ anvil-md = "0.1"
 A release of the crate is tagged `rust-v<version>`, the first `rust-v0.1.0`:
 the bare version tags (`0.6.0`) belong to the TypeScript packages, which
 version on their own.
+
+`public-api.txt` is the crate's public API as `cargo public-api -s` lists
+it, and CI (`.github/workflows/rust.yml`) fails when the two differ: a change
+to the API changes that file in the same commit. Once a `rust-v` tag exists,
+CI also runs `cargo semver-checks` against the latest one.
